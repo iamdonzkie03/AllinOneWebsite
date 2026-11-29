@@ -1848,7 +1848,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
    <label>Type<input type="text" data-variation-attribute="type" placeholder="e.g. Wireless"></label>
    <label>Size<input type="text" data-variation-attribute="size" placeholder="e.g. Large"></label>
    <label>Others<input type="text" data-variation-attribute="others" placeholder="Other attribute"></label>
-   <label class="variation-photo-field">Variation Photo *<input type="file" data-variation-photo required accept=".jpg,.jpeg,.webp,.png,.avif,image/jpeg,image/png,image/webp,image/avif"></label>
+   <label class="variation-photo-field">Variation Photo *<input type="file" data-variation-photo accept=".jpg,.jpeg,.webp,.png,.avif,image/jpeg,image/png,image/webp,image/avif"></label>
    <button type="button" class="btn light marketplace-add-exact-variation">Add Row</button>
   </div></div>
  </div>
@@ -1988,7 +1988,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
   row.insertBefore(nav,panels[0]||row.firstChild);activate(0);
  };
  form?.setAttribute('novalidate','novalidate');
- form?.addEventListener('submit',event=>{const invalid=Array.from(form.querySelectorAll('input,select,textarea')).find(field=>!field.disabled&&!field.checkValidity());if(invalid){event.preventDefault();const row=invalid.closest('.marketplace-product-entry-row');if(row){const panels=Array.from(row.querySelectorAll(':scope > .marketplace-product-panel'));const index=panels.findIndex(panel=>panel.contains(invalid));if(index>=0){const tab=row.querySelectorAll('.marketplace-product-tab')[index];tab?.click();}}invalid.reportValidity();}},true);
+ form?.addEventListener('submit',event=>{form.querySelectorAll('[data-variation-row]').forEach(item=>{const hasAttributes=Array.from(item.querySelectorAll('[data-variation-attribute]')).some(input=>input.value.trim()!=='');const photo=item.querySelector('[data-variation-photo]');if(photo)photo.required=hasAttributes;});const invalid=Array.from(form.querySelectorAll('input,select,textarea')).find(field=>!field.disabled&&!field.checkValidity());if(invalid){event.preventDefault();const row=invalid.closest('.marketplace-product-entry-row');if(row){const panels=Array.from(row.querySelectorAll(':scope > .marketplace-product-panel'));const index=panels.findIndex(panel=>panel.contains(invalid));if(index>=0){const tab=row.querySelectorAll('.marketplace-product-tab')[index];tab?.click();}}invalid.reportValidity();}},true);
  const bindExactVariations=row=>{
   const list=row.querySelector('[data-variation-rows]');if(!list||row.closest('#marketplace-product-edit-modal'))return;
   const reindex=()=>Array.from(list.querySelectorAll('[data-variation-row]')).forEach((item,index)=>{
