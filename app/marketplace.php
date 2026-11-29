@@ -2075,7 +2075,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
   const category=row.querySelector('[name="category_id[]"]'),subcategory=row.querySelector('[name="subcategory_id[]"]');
   if(category){category.value=d.productCategoryId||'';category.dispatchEvent(new Event('change',{bubbles:true}));}
   if(subcategory)subcategory.value=d.productSubcategoryId||'';
-  const variationList=row.querySelector('[data-variation-rows]');if(variationList){variationList.replaceChildren();let savedVariations=[];try{savedVariations=JSON.parse(d.productExactVariations||'[]');}catch(_){}if(!Array.isArray(savedVariations))savedVariations=[];const template=row.querySelector('[data-variation-row]');savedVariations.forEach((saved,index)=>{const item=template.cloneNode(true);item.querySelectorAll('[data-variation-attribute]').forEach(field=>{const key=field.dataset.variationAttribute;const labelMap={color:'Color',size:'Size',storage:'Storage',type:'Type',others:'Others',length:'Length (L)',width:'Width (W)',height:'Height (H)',diameter:'Diameter (Ø)'};let value=saved.attributes?.[labelMap[key]]??'';if(key.endsWith('_unit')){const base=key.slice(0,-5);const dim=saved.attributes?.Dimensions||'';const match=dim.match(new RegExp(labelMap[base]+':\\s*([0-9.]+)\\s*([A-Za-z]+)'));value=match?.[2]||'cm';}field.value=value;});const idField=item.querySelector('[data-existing-variation-id]');if(idField)idField.value=String(saved.id||'');const current=item.querySelector('[data-current-variation-photo]');if(current&&saved.photo){current.hidden=false;const img=document.createElement('img');img.src=saved.photo;img.alt='Current variation photo';img.className='marketplace-product-edit-photo-preview';const remove=document.createElement('button');remove.type='button';remove.className='marketplace-edit-photo-remove';remove.textContent='X';remove.title='Remove current variation photo';remove.addEventListener('click',()=>{current.classList.toggle('is-marked');item.querySelector('[data-remove-variation-photo]').value=current.classList.contains('is-marked')?'1':'0';remove.textContent=current.classList.contains('is-marked')?'Undo':'X';});current.append(img,remove);}const removeRow=document.createElement('button');removeRow.type='button';removeRow.className='btn light marketplace-remove-exact-variation';removeRow.textContent='Remove Row';item.append(removeRow);variationList.append(item);});if(!savedVariations.length){const item=template.cloneNode(true);variationList.append(item);}Array.from(variationList.querySelectorAll('[data-variation-row]')).forEach((item,index)=>{item.querySelectorAll('[data-variation-attribute]').forEach(field=>field.name='product_variations[0]['+index+']['+field.dataset.variationAttribute+']');const id=item.querySelector('[data-existing-variation-id]');if(id)id.name='product_variations[0]['+index+'][id]';const remove=item.querySelector('[data-remove-variation-photo]');if(remove)remove.name='product_variations[0]['+index+'][remove_photo]';const photo=item.querySelector('[data-variation-photo]');if(photo)photo.name='product_variation_photos[0]['+index+']';}); }
+  const variationList=row.querySelector('[data-variation-rows]');if(variationList){const template=variationList.querySelector('[data-variation-row]')?.cloneNode(true);variationList.replaceChildren();let savedVariations=[];try{savedVariations=JSON.parse(d.productExactVariations||'[]');}catch(_){}if(!Array.isArray(savedVariations))savedVariations=[];savedVariations.forEach((saved,index)=>{if(!template)return;const item=template.cloneNode(true);item.querySelectorAll('[data-variation-attribute]').forEach(field=>{const key=field.dataset.variationAttribute;const labelMap={color:'Color',size:'Size',storage:'Storage',type:'Type',others:'Others',length:'Length (L)',width:'Width (W)',height:'Height (H)',diameter:'Diameter (Ø)'};let value=saved.attributes?.[labelMap[key]]??'';if(key.endsWith('_unit')){const base=key.slice(0,-5);const dim=saved.attributes?.Dimensions||'';const match=dim.match(new RegExp(labelMap[base]+':\\s*([0-9.]+)\\s*([A-Za-z]+)'));value=match?.[2]||'cm';}field.value=value;});const idField=item.querySelector('[data-existing-variation-id]');if(idField)idField.value=String(saved.id||'');const current=item.querySelector('[data-current-variation-photo]');if(current&&saved.photo){current.hidden=false;const img=document.createElement('img');img.src=saved.photo;img.alt='Current variation photo';img.className='marketplace-product-edit-photo-preview';const remove=document.createElement('button');remove.type='button';remove.className='marketplace-edit-photo-remove';remove.textContent='X';remove.title='Remove current variation photo';remove.addEventListener('click',()=>{current.classList.toggle('is-marked');item.querySelector('[data-remove-variation-photo]').value=current.classList.contains('is-marked')?'1':'0';remove.textContent=current.classList.contains('is-marked')?'Undo':'X';});current.append(img,remove);}const removeRow=document.createElement('button');removeRow.type='button';removeRow.className='btn light marketplace-remove-exact-variation';removeRow.textContent='Remove Row';item.append(removeRow);variationList.append(item);});if(!savedVariations.length&&template){const item=template.cloneNode(true);variationList.append(item);}Array.from(variationList.querySelectorAll('[data-variation-row]')).forEach((item,index)=>{item.querySelectorAll('[data-variation-attribute]').forEach(field=>field.name='product_variations[0]['+index+']['+field.dataset.variationAttribute+']');const id=item.querySelector('[data-existing-variation-id]');if(id)id.name='product_variations[0]['+index+'][id]';const remove=item.querySelector('[data-remove-variation-photo]');if(remove)remove.name='product_variations[0]['+index+'][remove_photo]';const photo=item.querySelector('[data-variation-photo]');if(photo)photo.name='product_variation_photos[0]['+index+']';}); }
   tagTypes.forEach(type=>{const input=row.querySelector('[data-tag-type="'+type+'"]');if(input)input.dataset.values='[]';renderTagChips(row,type);});syncTagsJson(row);
   const photoLabel=row.querySelector('.marketplace-product-main-photo-names');if(photoLabel)photoLabel.textContent='No new photos selected.';
   const newPhotoPreview=row.querySelector('.marketplace-product-edit-new-photo-previews');if(newPhotoPreview)newPhotoPreview.replaceChildren();
@@ -2132,10 +2132,12 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
   return (Number.isInteger(percentage)?String(percentage):String(Number(percentage.toFixed(2))))+'%';
  };
  const openView=link=>{
-  const d=link.dataset;let photos=[],variationPhotos=[],tags={};
+  const d=link.dataset;let photos=[],variationPhotos=[],exactVariations=[],tags={};
   try{photos=JSON.parse(d.productPhotos||'[]');}catch(e){}
   try{variationPhotos=JSON.parse(d.productVariationPhotos||'[]');}catch(e){}
+  try{exactVariations=JSON.parse(d.productExactVariations||'[]');}catch(e){}
   try{tags=JSON.parse(d.productTags||'{}');}catch(e){}
+  if(!Array.isArray(exactVariations))exactVariations=[];
   viewContent.replaceChildren();
 
   // A. Product details (upper-left)
@@ -2158,24 +2160,39 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
   detailsGrid.append(viewField('Description',d.productDescription));
   viewContent.append(details);
 
-  // B. Variations (lower-left), with the photo assigned to each variation value.
+  // B. Product Variations: show each saved exact combination with its own photo.
   const variations=viewSection('B. Product Variations','view-slot-b');
   const variationList=document.createElement('div');variationList.className='marketplace-product-view-variation-list';
-  [['sizes','Sizes'],['colors','Colors'],['type','Type'],['storage','Storage'],['others','Others']].forEach(([key,label])=>{
-   const group=document.createElement('div');group.className='marketplace-product-view-variation-group';
-   const heading=document.createElement('strong');heading.textContent=label;group.append(heading);
-   const values=Array.isArray(tags[key])?tags[key]:[];
-   if(!values.length){const empty=document.createElement('span');empty.className='marketplace-product-view-empty';empty.textContent='—';group.append(empty);}
-   values.forEach(value=>{
-    const item=document.createElement('div');item.className='marketplace-product-view-variation-item';
-    const name=document.createElement('span');name.textContent=String(value);item.append(name);
-    const photo=variationPhotos.find(p=>String(p.type||'').toLowerCase()===key&&String(p.value||'')===String(value));
-    if(photo&&photo.path){const img=document.createElement('img');img.src=photo.path;img.alt=label+' '+String(value);item.append(img);}
-    else {const noPhoto=document.createElement('small');noPhoto.textContent='No photo';item.append(noPhoto);}
-    group.append(item);
+  if(exactVariations.length){
+   exactVariations.forEach((variation,index)=>{
+    const group=document.createElement('div');group.className='marketplace-product-view-variation-group';
+    const heading=document.createElement('strong');heading.textContent='Variation '+(index+1);group.append(heading);
+    const attributes=variation&&typeof variation.attributes==='object'&&variation.attributes?variation.attributes:{};
+    const attributeGrid=document.createElement('div');attributeGrid.className='marketplace-product-view-grid';
+    Object.entries(attributes).forEach(([label,value])=>{if(value===null||String(value).trim()==='')return;attributeGrid.append(viewField(label,value));});
+    if(attributeGrid.children.length)group.append(attributeGrid);
+    if(variation.photo){const image=document.createElement('img');image.className='marketplace-product-view-variation-photo';image.src=variation.photo;image.alt='Variation '+(index+1)+' photo';group.append(image);}
+    else {const noPhoto=document.createElement('small');noPhoto.className='marketplace-product-view-empty';noPhoto.textContent='No variation photo';group.append(noPhoto);}
+    variationList.append(group);
    });
-   variationList.append(group);
-  });
+  }else{
+   // Backward compatibility for products created before exact variation records existed.
+   [['sizes','Sizes'],['colors','Colors'],['type','Type'],['storage','Storage'],['others','Others']].forEach(([key,label])=>{
+    const group=document.createElement('div');group.className='marketplace-product-view-variation-group';
+    const heading=document.createElement('strong');heading.textContent=label;group.append(heading);
+    const values=Array.isArray(tags[key])?tags[key]:[];
+    if(!values.length){const empty=document.createElement('span');empty.className='marketplace-product-view-empty';empty.textContent='—';group.append(empty);}
+    values.forEach(value=>{
+     const item=document.createElement('div');item.className='marketplace-product-view-variation-item';
+     const name=document.createElement('span');name.textContent=String(value);item.append(name);
+     const photo=variationPhotos.find(p=>String(p.type||'').toLowerCase()===key&&String(p.value||'')===String(value));
+     if(photo&&photo.path){const img=document.createElement('img');img.src=photo.path;img.alt=label+' '+String(value);item.append(img);}
+     else {const noPhoto=document.createElement('small');noPhoto.textContent='No photo';item.append(noPhoto);}
+     group.append(item);
+    });
+    variationList.append(group);
+   });
+  }
   variations.append(variationList);viewContent.append(variations);
 
   // C. Pricing, taxes and discounts (upper-right)
