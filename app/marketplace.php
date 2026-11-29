@@ -150,6 +150,25 @@ foreach ($marketplaceInventoryColumns as $columnName => $columnDefinition) {
     }
 }
 $pdo->exec("UPDATE marketplace_inventory SET batch_number=sku WHERE batch_number IS NULL OR batch_number=''");
+/* Exact sellable combinations are stored independently from the product record. */
+$pdo->exec("CREATE TABLE IF NOT EXISTS marketplace_product_variations (
+ id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ product_id BIGINT UNSIGNED NOT NULL,
+ variation_label VARCHAR(700) NOT NULL,
+ attributes_json JSON NOT NULL,
+ photo_path VARCHAR(500) NULL,
+ sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ INDEX idx_marketplace_variation_product (product_id),
+ CONSTRAINT fk_marketplace_variation_product FOREIGN KEY (product_id) REFERENCES marketplace_products(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+if (!$pdo->query("SHOW COLUMNS FROM marketplace_inventory LIKE 'variation_id'")->fetch(PDO::FETCH_ASSOC)) $pdo->exec("ALTER TABLE marketplace_inventory ADD COLUMN variation_id BIGINT UNSIGNED NULL AFTER product_id");
+if (!$pdo->query("SHOW INDEX FROM marketplace_inventory WHERE Key_name='idx_marketplace_inventory_product_support'")->fetch(PDO::FETCH_ASSOC)) $pdo->exec("ALTER TABLE marketplace_inventory ADD INDEX idx_marketplace_inventory_product_support(product_id)");
+if (!$pdo->query("SHOW INDEX FROM marketplace_inventory WHERE Key_name='idx_marketplace_inventory_variation'")->fetch(PDO::FETCH_ASSOC)) $pdo->exec("ALTER TABLE marketplace_inventory ADD INDEX idx_marketplace_inventory_variation(variation_id)");
+$productUniqueIndex = $pdo->query("SHOW INDEX FROM marketplace_inventory WHERE Key_name='product_id' AND Non_unique=0")->fetch(PDO::FETCH_ASSOC);
+if ($productUniqueIndex) $pdo->exec("ALTER TABLE marketplace_inventory DROP INDEX product_id");
+
 // Convert all pre-existing percentage-point tax values to decimal fractions exactly once.
 $pdo->exec("CREATE TABLE IF NOT EXISTS marketplace_schema_migrations (migration_key VARCHAR(120) NOT NULL PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 // Remove untouched placeholder inventory rows created by the previous auto-create behavior.
@@ -560,22 +579,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 if(!in_array($discountType,['none','percent','fixed'],true)) throw new RuntimeException('Choose a valid discount type.');
                 if(!in_array($productStatus,['Active','Discontinued','Draft'],true)) throw new RuntimeException('Choose a valid product status.');
                 $taxed=$retail*(1+$vat+$percentageTax+$income+$withholding+$other); $discount=$discountType==='percent'?$taxed*$discountValue:($discountType==='fixed'?$discountValue:0); $selling=max(0,round($taxed-$discount,2));
-                $decodedProductTags = json_decode((string)($_POST['product_tags'][$index] ?? '{}'), true);
-                if (!is_array($decodedProductTags)) throw new RuntimeException('The product tags could not be read. Please review the tag fields.');
-                $productTags = [];
-                foreach (['colors','sizes','storage','type','others'] as $tagType) {
-                    $values = $decodedProductTags[$tagType] ?? [];
-                    if (!is_array($values)) $values = [];
-                    $productTags[$tagType] = [];
-                    foreach ($values as $tagValue) {
-                        $tagValue = trim((string)$tagValue);
-                        if ($tagValue !== '' && !in_array($tagValue, $productTags[$tagType], true)) {
-                            if (mb_strlen($tagValue) > 140) throw new RuntimeException('Each product tag must be 140 characters or fewer.');
-                            $productTags[$tagType][] = $tagValue;
-                        }
+                $submittedVariations = $_POST['product_variations'][$index] ?? [];
+                if (!is_array($submittedVariations)) throw new RuntimeException('The product variations could not be read.');
+                $productTags = []; $variationSeen = [];
+                foreach ($submittedVariations as $variationIndex=>$variationInput) {
+                    if (!is_array($variationInput)) continue;
+                    $attributes=[];
+                    foreach (['color'=>'Color','storage'=>'Storage','type'=>'Type','size'=>'Size','others'=>'Others'] as $key=>$label) {
+                        $value=trim((string)($variationInput[$key]??''));
+                        if($value!==''){if(mb_strlen($value)>140)throw new RuntimeException($label.' must be 140 characters or fewer.');$attributes[$label]=$value;}
                     }
+                    if(!$attributes)continue;
+                    ksort($attributes,SORT_NATURAL|SORT_FLAG_CASE);
+                    $label=implode(' / ',array_map(static fn($k,$v)=>$k.': '.$v,array_keys($attributes),array_values($attributes)));
+                    if(isset($variationSeen[$label]))throw new RuntimeException('Duplicate product variation: '.$label.'.');
+                    $variationSeen[$label]=true;
+                    $productTags[]=['attributes'=>$attributes,'label'=>$label,'row'=>(int)$variationIndex];
                 }
-                if ($name === '' && $categoryId === 0 && $brand === '' && $model === '' && $manufacturer === '' && $supplyEntity === '' && $country === '' && $description === '' && !array_filter($productTags)) continue;
+                if ($name === '' && $categoryId === 0 && $brand === '' && $model === '' && $manufacturer === '' && $supplyEntity === '' && $country === '' && $description === '' && !$productTags) continue;
                 if ($name === '') throw new RuntimeException('Product Name is required for every product row.');
                 if (!$isProductEdit && $categoryId < 1) throw new RuntimeException('Category is required for every product row.');
                 if ($brand === '') throw new RuntimeException('Brand is required for every product row.');
@@ -831,7 +852,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 $uploadedProductFiles = [];
                 $createdProductFolders = [];
                 $productPhotoUploads = $_FILES['product_photos'] ?? [];
-                $productTagPhotoUploads = $_FILES['product_tag_photos'] ?? [];
+                $productVariationPhotoUploads = $_FILES['product_variation_photos'] ?? [];
                 $uploadDirectory = dirname(__DIR__) . '/public/uploads/products';
                 if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) throw new RuntimeException('The product photo upload folder could not be created.');
                 $readNestedUpload = static function(array $files, array $keys): array {
@@ -874,18 +895,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                             if($firstPath===null)$firstPath=$relative;$uploadedProductFiles[]=$saved;$count++;
                         }
                         if($count<1)throw new RuntimeException('At least one main photo is required for "'.$row[0].'".');
-                        $photoUpdate->execute([$firstPath,$newProductId]);$tagOrder=0;
-                        foreach(($row[11]??[]) as $tagType=>$values)foreach($values as $tagIndex=>$tagValue){
-                            $tagFile=$readNestedUpload($productTagPhotoUploads,[$uploadIndex,$tagType,$tagIndex]);$tagPath=null;
-                            if((int)($tagFile['error']??UPLOAD_ERR_NO_FILE)===UPLOAD_ERR_NO_FILE)throw new RuntimeException('Upload at least one photo for every product variation ('.$tagValue.').');
-                            if((int)($tagFile['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE){
-                                $tagSlug=trim((string)preg_replace('/[^A-Za-z0-9]+/','_',$tagValue),'_');if($tagSlug==='')$tagSlug='tag';
-                                $taggedPhotoFolder=$folder.'/Variation Photos';
-                                if(!is_dir($taggedPhotoFolder)&&!mkdir($taggedPhotoFolder,0755,true)&&!is_dir($taggedPhotoFolder))throw new RuntimeException('The tagged-photo folder could not be created.');
-                                if((int)($tagFile['size']??0)<1)throw new RuntimeException('Each product variation must have at least one photo.');$savedTag=$saveProductImage($tagFile,$taggedPhotoFolder,$safeName.'_'.$safeBrand.'_'.strtolower($tagType).'_'.$tagSlug);
-                                if($savedTag!==null){$tagPath='uploads/products/'.$folderName.'/Variation Photos/'.basename($savedTag);$uploadedProductFiles[]=$savedTag;}
-                            }
-                            $tagInsert->execute([$newProductId,$tagType,$tagValue,$tagPath,$tagOrder++]);
+                        $photoUpdate->execute([$firstPath,$newProductId]);
+                        $variationInsert=$pdo->prepare('INSERT INTO marketplace_product_variations(product_id,variation_label,attributes_json,photo_path,sort_order) VALUES(?,?,?,?,?)');
+                        foreach(($row[11]??[]) as $variationOrder=>$variationData){
+                            $variationFile=$readNestedUpload($productVariationPhotoUploads,[$uploadIndex,(int)$variationData['row']]);
+                            if((int)($variationFile['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK)throw new RuntimeException('Upload one photo for every variation row: '.$variationData['label'].'.');
+                            $variationFolder=$folder.'/Variation Photos';
+                            if(!is_dir($variationFolder)&&!mkdir($variationFolder,0755,true)&&!is_dir($variationFolder))throw new RuntimeException('The variation-photos folder could not be created.');
+                            $slug=trim((string)preg_replace('/[^A-Za-z0-9]+/','_',$variationData['label']),'_');if($slug==='')$slug='variation';
+                            $saved=$saveProductImage($variationFile,$variationFolder,$safeName.'_'.$safeBrand.'_variation_'.strtolower($slug));
+                            if($saved===null)throw new RuntimeException('A variation photo could not be saved.');
+                            $path='uploads/products/'.$folderName.'/Variation Photos/'.basename($saved);$uploadedProductFiles[]=$saved;
+                            $variationInsert->execute([$newProductId,$variationData['label'],json_encode($variationData['attributes'],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),$path,(int)$variationOrder]);
                         }
                     }
                     $pdo->commit();
@@ -1358,7 +1379,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 
 /* Keep the Add Product dialog compact and show only the selected tab panel. */
 #marketplace-product-add-modal .marketplace-product-add-card{width:min(800px,94vw)!important;max-width:800px!important;max-height:88vh;overflow-x:hidden;overflow-y:auto;box-sizing:border-box}
-#marketplace-product-add-modal .marketplace-product-panel[hidden]{display:none!important}
+#marketplace-product-add-modal .marketplace-exact-variation-rows{display:flex;flex-direction:column;gap:10px}.marketplace-exact-variation-row{display:grid;grid-template-columns:repeat(5,minmax(85px,1fr)) minmax(150px,1.4fr) auto;gap:8px;align-items:end;padding:12px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.025)}.marketplace-exact-variation-row label{min-width:0;font-size:11px}.marketplace-exact-variation-row input{width:100%;min-width:0;box-sizing:border-box}.marketplace-exact-variation-row .marketplace-add-exact-variation{white-space:nowrap;min-height:34px}@media(max-width:1000px){.marketplace-exact-variation-row{grid-template-columns:repeat(2,minmax(0,1fr))}}.marketplace-product-panel[hidden]{display:none!important}
 #marketplace-product-add-modal .marketplace-product-panel:not([hidden]){display:block!important;grid-column:1/-1!important}
 
 /* Tab panels are plain sections (not bordered fieldsets); strictly hide inactive content. */
@@ -1816,7 +1837,17 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 <label>Model<input name="model[]" maxlength="140" value="<?=e((string)($marketplaceProductInputRows[0]['model']??''))?>"></label><label>UOM<select name="uom[]"><option value="">Select UOM</option><?php foreach($marketplaceUoms as $uomOption): ?><option value="<?=e($uomOption)?>"><?=e($uomOption)?></option><?php endforeach; ?></select></label>
 <label class="wide">Description<textarea name="description[]"><?=e((string)($marketplaceProductInputRows[0]['description']??''))?></textarea></label></div>
 <div class="marketplace-product-panel" data-panel-index="1">
-<div class="wide marketplace-product-attribute-grid"><?php foreach(['colors'=>'Colors','sizes'=>'Sizes','storage'=>'Storage','type'=>'Type','others'=>'Others'] as $tagKey=>$tagLabel): ?><div class="marketplace-product-tag-field" data-tag-field="<?=$tagKey?>"><label><?=$tagLabel?><input type="text" class="marketplace-product-tag-input" data-tag-type="<?=$tagKey?>" placeholder="Enter a variation value" autocomplete="off"></label><button type="button" class="btn light marketplace-add-variation" data-variation-type="<?=$tagKey?>">+ Add <?=e(rtrim($tagLabel, 's'))?></button><div class="marketplace-product-tag-chips" aria-live="polite"></div></div><?php endforeach; ?></div>
+ <div class="marketplace-exact-variations"><p class="muted">Each row is one exact product variation. Fill in any combination of attributes and upload one photo for that row. No automatic combinations are generated.</p>
+  <div class="marketplace-exact-variation-rows" data-variation-rows><div class="marketplace-exact-variation-row" data-variation-row>
+   <label>Color<input type="text" data-variation-attribute="color" placeholder="e.g. Black"></label>
+   <label>Storage<input type="text" data-variation-attribute="storage" placeholder="e.g. 1TB"></label>
+   <label>Type<input type="text" data-variation-attribute="type" placeholder="e.g. Wireless"></label>
+   <label>Size<input type="text" data-variation-attribute="size" placeholder="e.g. Large"></label>
+   <label>Others<input type="text" data-variation-attribute="others" placeholder="Other attribute"></label>
+   <label class="variation-photo-field">Variation Photo *<input type="file" data-variation-photo accept=".jpg,.jpeg,.webp,.png,.avif,image/jpeg,image/png,image/webp,image/avif"></label>
+   <button type="button" class="btn light marketplace-add-exact-variation">Add Row</button>
+  </div></div>
+ </div>
 </div>
 <div class="marketplace-product-panel" data-panel-index="2"><div class="wide marketplace-product-commercial-grid"><label>Retail Price (₱) *<input class="marketplace-price-input" name="retail_price[]" type="text" inputmode="decimal" data-format="currency" autocomplete="off" required></label><label>Value-Added Tax (%)<input class="marketplace-rate-input" name="vat_rate[]" type="text" inputmode="decimal" data-format="rate" autocomplete="off"></label><label>Withholding Tax (%)<input class="marketplace-rate-input" name="withholding_tax_rate[]" type="text" inputmode="decimal" data-format="rate" autocomplete="off"></label><label>Percentage Tax (%)<input class="marketplace-rate-input" name="percentage_tax_rate[]" type="text" inputmode="decimal" data-format="rate" autocomplete="off"></label><label>Income Tax (%)<input class="marketplace-rate-input" name="income_tax_rate[]" type="text" inputmode="decimal" data-format="rate" autocomplete="off"></label><label>Other Tax (%)<input class="marketplace-rate-input" name="other_tax_rate[]" type="text" inputmode="decimal" data-format="rate" autocomplete="off"></label><label>Discount<select name="discount_type[]" class="marketplace-discount-type"><option value="none">No Discount</option><option value="percent">Percentage (%)</option><option value="fixed">Fixed Peso (₱)</option></select></label><label>Discount Value<input class="marketplace-discount-value" name="discount_value[]" type="text" inputmode="decimal" data-format="rate" autocomplete="off"></label><label>Selling Price (₱) *<input class="marketplace-add-selling-price" type="text" value="" readonly required aria-readonly="true" tabindex="-1" style="background:#eeeeee!important;color:#666!important;cursor:not-allowed"></label><label>Status *<select name="product_status[]" required><option>Active</option><option>Discontinued</option><option>Draft</option></select></label></div>
 </div>
@@ -1954,13 +1985,26 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
  };
  form?.setAttribute('novalidate','novalidate');
  form?.addEventListener('submit',event=>{const invalid=Array.from(form.querySelectorAll('input,select,textarea')).find(field=>!field.disabled&&!field.checkValidity());if(invalid){event.preventDefault();const row=invalid.closest('.marketplace-product-entry-row');if(row){const panels=Array.from(row.querySelectorAll(':scope > .marketplace-product-panel'));const index=panels.findIndex(panel=>panel.contains(invalid));if(index>=0){const tab=row.querySelectorAll('.marketplace-product-tab')[index];tab?.click();}}invalid.reportValidity();}},true);
+ const bindExactVariations=row=>{
+  const list=row.querySelector('[data-variation-rows]');if(!list||row.closest('#marketplace-product-edit-modal'))return;
+  const reindex=()=>Array.from(list.querySelectorAll('[data-variation-row]')).forEach((item,index)=>{
+   item.querySelectorAll('[data-variation-attribute]').forEach(input=>input.name='product_variations['+Number(row.dataset.rowIndex||0)+']['+index+']['+input.dataset.variationAttribute+']');
+   const photo=item.querySelector('[data-variation-photo]');if(photo)photo.name='product_variation_photos['+Number(row.dataset.rowIndex||0)+']['+index+']';
+  });
+  list.addEventListener('click',event=>{
+   if(event.target.closest('.marketplace-add-exact-variation')){const item=list.querySelector('[data-variation-row]').cloneNode(true);item.querySelectorAll('input').forEach(input=>input.value='');list.append(item);reindex();}
+   if(event.target.closest('.marketplace-remove-exact-variation')){event.target.closest('[data-variation-row]')?.remove();reindex();}
+  });
+  list.addEventListener('change',event=>{const file=event.target.closest('[data-variation-photo]');if(file&&file.files?.[0]&&file.files[0].size>5*1024*1024){file.setCustomValidity('Each variation photo must be no larger than 5 MB.');file.reportValidity();file.value='';}else if(file)file.setCustomValidity('');});
+  reindex();
+ };
  const syncTagsJson=row=>{const data={};tagTypes.forEach(type=>{const input=row.querySelector('[data-tag-type="'+type+'"]');try{data[type]=JSON.parse(input?.dataset.values||'[]');}catch(_){data[type]=[];}});const hidden=row.querySelector('.marketplace-product-tags-json');if(hidden)hidden.value=JSON.stringify(data);};
  const renderTagChips=(row,type)=>{const field=row.querySelector('[data-tag-field="'+type+'"]'),input=field?.querySelector('.marketplace-product-tag-input'),list=field?.querySelector('.marketplace-product-tag-chips');if(!input||!list)return;let values=[];try{values=JSON.parse(input.dataset.values||'[]');}catch(_){}list.innerHTML='';values.forEach((value,index)=>{const chip=document.createElement('span');chip.className='marketplace-product-tag-chip';const label=document.createElement('span');label.textContent=value;chip.append(label);const photo=document.createElement('input');photo.type='file';photo.accept='.jpg,.jpeg,.webp,.png,.avif,image/jpeg,image/png,image/webp,image/avif';photo.className='marketplace-product-tag-photo';photo.required=!row.closest("#marketplace-product-edit-modal");photo.title='Required photo for '+value;photo.name='product_tag_photos['+Number(row.dataset.rowIndex||0)+']['+type+']['+index+']';chip.append(photo);const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.title='Remove '+value;remove.addEventListener('click',()=>{input.dataset.values=JSON.stringify(values.filter((_,i)=>i!==index));renderTagChips(row,type);syncTagsJson(row);});chip.append(remove);list.append(chip);});};
  const addTag=(row,input,value)=>{const clean=value.trim().replace(/,/g,'');if(!clean)return;let values=[];try{values=JSON.parse(input.dataset.values||'[]');}catch(_){}if(!values.some(item=>item.toLowerCase()===clean.toLowerCase()))values.push(clean);input.dataset.values=JSON.stringify(values);renderTagChips(row,input.dataset.tagType);syncTagsJson(row);};
  const bindTags=row=>{row.querySelectorAll('.marketplace-product-tag-input').forEach(input=>{input.dataset.values=input.dataset.values||'[]';input.addEventListener('input',()=>{if(input.value.includes(',')){const parts=input.value.split(',');parts.slice(0,-1).forEach(value=>addTag(row,input,value));input.value=parts[parts.length-1];}});input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addTag(row,input,input.value);input.value='';}});const addButton=input.closest('[data-tag-field]')?.querySelector('.marketplace-add-variation');addButton?.addEventListener('click',()=>{addTag(row,input,input.value);input.value='';input.focus();});input.addEventListener('blur',()=>{if(input.value.trim()){addTag(row,input,input.value);input.value='';}});renderTagChips(row,input.dataset.tagType);});syncTagsJson(row);};
  const reindexRows=()=>{Array.from(rows?.querySelectorAll('.marketplace-product-entry-row')||[]).forEach((row,index)=>{row.dataset.rowIndex=String(index);const photos=row.querySelector('.marketplace-product-main-photo-input');if(photos)photos.name='product_photos['+index+'][]';row.querySelectorAll('.marketplace-product-tag-field').forEach(field=>{const type=field.dataset.tagField;field.querySelectorAll('.marketplace-product-tag-chip').forEach((chip,tagIndex)=>{const photo=chip.querySelector('input[type="file"]');if(photo)photo.name='product_tag_photos['+index+']['+type+']['+tagIndex+']';});});});};
  const bindSubcategory=row=>{const category=row.querySelector('.marketplace-product-category'),subcategory=row.querySelector('.marketplace-product-subcategory');if(!category||!subcategory)return;const sync=()=>{const parentId=category.value;let available=0;Array.from(subcategory.options).forEach(option=>{if(!option.value){option.hidden=false;return;}const matches=option.dataset.parentId===parentId;option.hidden=!matches;if(matches)available++;});if(!parentId||available===0){subcategory.value='';subcategory.disabled=true;subcategory.required=false;subcategory.options[0].textContent=parentId?'No subcategories available':'Select category first';}else{subcategory.disabled=false;subcategory.required=true;subcategory.options[0].textContent='Select subcategory';if(subcategory.selectedOptions[0]?.dataset.parentId!==parentId)subcategory.value='';}};category.addEventListener('change',sync);sync();};
- const bindProductRow=row=>{initProductTabs(row);bindSubcategory(row);bindTags(row);bindPricing(row);const photos=row.querySelector('.marketplace-product-main-photo-input');photos?.addEventListener('change',()=>{const files=Array.from(photos.files||[]),names=row.querySelector('.marketplace-product-main-photo-names'),isEdit=!!row.closest('#marketplace-product-edit-modal'),maxFiles=5;if(files.length>maxFiles||files.some(file=>file.size>5*1024*1024)){photos.setCustomValidity('Upload no more than 5 main photos, each no larger than 5 MB.');photos.reportValidity();photos.value='';if(names)names.textContent=isEdit?'No replacement photo selected.':'No photos selected.';return;}photos.setCustomValidity(isEdit?'':(files.length?'':'At least one main photo is required.'));if(names)names.textContent=files.length?(isEdit?'Replacement photo: ':'')+files.map(file=>file.name).join(', '):(isEdit?'No new photos selected.':'No photos selected.');});};
+ const bindProductRow=row=>{initProductTabs(row);bindSubcategory(row);bindTags(row);bindExactVariations(row);bindPricing(row);const photos=row.querySelector('.marketplace-product-main-photo-input');photos?.addEventListener('change',()=>{const files=Array.from(photos.files||[]),names=row.querySelector('.marketplace-product-main-photo-names'),isEdit=!!row.closest('#marketplace-product-edit-modal'),maxFiles=5;if(files.length>maxFiles||files.some(file=>file.size>5*1024*1024)){photos.setCustomValidity('Upload no more than 5 main photos, each no larger than 5 MB.');photos.reportValidity();photos.value='';if(names)names.textContent=isEdit?'No replacement photo selected.':'No photos selected.';return;}photos.setCustomValidity(isEdit?'':(files.length?'':'At least one main photo is required.'));if(names)names.textContent=files.length?(isEdit?'Replacement photo: ':'')+files.map(file=>file.name).join(', '):(isEdit?'No new photos selected.':'No photos selected.');});};
  const resetForm=()=>{if(!rows)return;form?.reset();rows.innerHTML=initialRowMarkup;rows.querySelectorAll('.marketplace-product-entry-row').forEach((row,index)=>{row.dataset.rowIndex=String(index);row.querySelectorAll('.marketplace-product-tag-input').forEach(input=>input.dataset.values='[]');bindProductRow(row);});reindexRows();};
  const close=()=>{resetForm();if(modal)modal.hidden=true;};
  document.getElementById('marketplace-product-add-open')?.addEventListener('click',()=>{resetForm();if(modal)modal.hidden=false;});
