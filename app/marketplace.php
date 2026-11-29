@@ -163,6 +163,10 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS marketplace_product_variations (
  INDEX idx_marketplace_variation_product (product_id),
  CONSTRAINT fk_marketplace_variation_product FOREIGN KEY (product_id) REFERENCES marketplace_products(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+/* Upgrade databases where the variation table existed before photo support was added. */
+if (!$pdo->query("SHOW COLUMNS FROM marketplace_product_variations LIKE 'photo_path'")->fetch(PDO::FETCH_ASSOC)) {
+    $pdo->exec("ALTER TABLE marketplace_product_variations ADD COLUMN photo_path VARCHAR(500) NULL AFTER attributes_json");
+}
 if (!$pdo->query("SHOW COLUMNS FROM marketplace_inventory LIKE 'variation_id'")->fetch(PDO::FETCH_ASSOC)) $pdo->exec("ALTER TABLE marketplace_inventory ADD COLUMN variation_id BIGINT UNSIGNED NULL AFTER product_id");
 if (!$pdo->query("SHOW INDEX FROM marketplace_inventory WHERE Key_name='idx_marketplace_inventory_product_support'")->fetch(PDO::FETCH_ASSOC)) $pdo->exec("ALTER TABLE marketplace_inventory ADD INDEX idx_marketplace_inventory_product_support(product_id)");
 if (!$pdo->query("SHOW INDEX FROM marketplace_inventory WHERE Key_name='idx_marketplace_inventory_variation'")->fetch(PDO::FETCH_ASSOC)) $pdo->exec("ALTER TABLE marketplace_inventory ADD INDEX idx_marketplace_inventory_variation(variation_id)");
