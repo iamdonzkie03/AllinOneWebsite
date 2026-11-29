@@ -583,22 +583,40 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 if(!in_array($discountType,['none','percent','fixed'],true)) throw new RuntimeException('Choose a valid discount type.');
                 if(!in_array($productStatus,['Active','Discontinued','Draft'],true)) throw new RuntimeException('Choose a valid product status.');
                 $taxed=$retail*(1+$vat+$percentageTax+$income+$withholding+$other); $discount=$discountType==='percent'?$taxed*$discountValue:($discountType==='fixed'?$discountValue:0); $selling=max(0,round($taxed-$discount,2));
-                $submittedVariations = $_POST['product_variations'][$index] ?? [];
-                if (!is_array($submittedVariations)) throw new RuntimeException('The product variations could not be read.');
-                $productTags = []; $variationSeen = [];
-                foreach ($submittedVariations as $variationIndex=>$variationInput) {
-                    if (!is_array($variationInput)) continue;
-                    $attributes=[];
-                    foreach (['color'=>'Color','storage'=>'Storage','type'=>'Type','size'=>'Size','others'=>'Others'] as $key=>$label) {
-                        $value=trim((string)($variationInput[$key]??''));
-                        if($value!==''){if(mb_strlen($value)>140)throw new RuntimeException($label.' must be 140 characters or fewer.');$attributes[$label]=$value;}
+                if ($isProductEdit) {
+                    $decodedProductTags = json_decode((string)($_POST['product_tags'][$index] ?? '{}'), true);
+                    if (!is_array($decodedProductTags)) throw new RuntimeException('The product tags could not be read. Please review the tag fields.');
+                    $productTags = [];
+                    foreach (['colors','sizes','storage','type','others'] as $tagType) {
+                        $values = $decodedProductTags[$tagType] ?? [];
+                        if (!is_array($values)) $values = [];
+                        $productTags[$tagType] = [];
+                        foreach ($values as $tagValue) {
+                            $tagValue = trim((string)$tagValue);
+                            if ($tagValue !== '' && !in_array($tagValue, $productTags[$tagType], true)) {
+                                if (mb_strlen($tagValue) > 140) throw new RuntimeException('Each product tag must be 140 characters or fewer.');
+                                $productTags[$tagType][] = $tagValue;
+                            }
+                        }
                     }
-                    if(!$attributes)continue;
-                    ksort($attributes,SORT_NATURAL|SORT_FLAG_CASE);
-                    $label=implode(' / ',array_map(static fn($k,$v)=>$k.': '.$v,array_keys($attributes),array_values($attributes)));
-                    if(isset($variationSeen[$label]))throw new RuntimeException('Duplicate product variation: '.$label.'.');
-                    $variationSeen[$label]=true;
-                    $productTags[]=['attributes'=>$attributes,'label'=>$label,'row'=>(int)$variationIndex];
+                } else {
+                    $submittedVariations = $_POST['product_variations'][$index] ?? [];
+                    if (!is_array($submittedVariations)) throw new RuntimeException('The product variations could not be read.');
+                    $productTags = []; $variationSeen = [];
+                    foreach ($submittedVariations as $variationIndex=>$variationInput) {
+                        if (!is_array($variationInput)) continue;
+                        $attributes=[];
+                        foreach (['color'=>'Color','storage'=>'Storage','type'=>'Type','size'=>'Size','others'=>'Others'] as $key=>$label) {
+                            $value=trim((string)($variationInput[$key]??''));
+                            if($value!==''){if(mb_strlen($value)>140)throw new RuntimeException($label.' must be 140 characters or fewer.');$attributes[$label]=$value;}
+                        }
+                        if(!$attributes)continue;
+                        ksort($attributes,SORT_NATURAL|SORT_FLAG_CASE);
+                        $label=implode(' / ',array_map(static fn($k,$v)=>$k.': '.$v,array_keys($attributes),array_values($attributes)));
+                        if(isset($variationSeen[$label]))throw new RuntimeException('Duplicate product variation: '.$label.'.');
+                        $variationSeen[$label]=true;
+                        $productTags[]=['attributes'=>$attributes,'label'=>$label,'row'=>(int)$variationIndex];
+                    }
                 }
                 if ($name === '' && $categoryId === 0 && $brand === '' && $model === '' && $manufacturer === '' && $supplyEntity === '' && $country === '' && $description === '' && !$productTags) continue;
                 if ($name === '') throw new RuntimeException('Product Name is required for every product row.');
