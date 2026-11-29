@@ -166,6 +166,9 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS marketplace_product_variations (
 if (!$pdo->query("SHOW COLUMNS FROM marketplace_inventory LIKE 'variation_id'")->fetch(PDO::FETCH_ASSOC)) $pdo->exec("ALTER TABLE marketplace_inventory ADD COLUMN variation_id BIGINT UNSIGNED NULL AFTER product_id");
 if (!$pdo->query("SHOW INDEX FROM marketplace_inventory WHERE Key_name='idx_marketplace_inventory_product_support'")->fetch(PDO::FETCH_ASSOC)) $pdo->exec("ALTER TABLE marketplace_inventory ADD INDEX idx_marketplace_inventory_product_support(product_id)");
 if (!$pdo->query("SHOW INDEX FROM marketplace_inventory WHERE Key_name='idx_marketplace_inventory_variation'")->fetch(PDO::FETCH_ASSOC)) $pdo->exec("ALTER TABLE marketplace_inventory ADD INDEX idx_marketplace_inventory_variation(variation_id)");
+/* Preserve existing product-level stock by assigning it to the first defined variation. */
+$pdo->exec("UPDATE marketplace_inventory i INNER JOIN (SELECT product_id,MIN(id) AS variation_id FROM marketplace_product_variations GROUP BY product_id) v ON v.product_id=i.product_id SET i.variation_id=v.variation_id WHERE i.variation_id IS NULL");
+
 $productUniqueIndex = $pdo->query("SHOW INDEX FROM marketplace_inventory WHERE Key_name='product_id' AND Non_unique=0")->fetch(PDO::FETCH_ASSOC);
 if ($productUniqueIndex) $pdo->exec("ALTER TABLE marketplace_inventory DROP INDEX product_id");
 
@@ -1845,7 +1848,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
    <label>Type<input type="text" data-variation-attribute="type" placeholder="e.g. Wireless"></label>
    <label>Size<input type="text" data-variation-attribute="size" placeholder="e.g. Large"></label>
    <label>Others<input type="text" data-variation-attribute="others" placeholder="Other attribute"></label>
-   <label class="variation-photo-field">Variation Photo *<input type="file" data-variation-photo accept=".jpg,.jpeg,.webp,.png,.avif,image/jpeg,image/png,image/webp,image/avif"></label>
+   <label class="variation-photo-field">Variation Photo *<input type="file" data-variation-photo required accept=".jpg,.jpeg,.webp,.png,.avif,image/jpeg,image/png,image/webp,image/avif"></label>
    <button type="button" class="btn light marketplace-add-exact-variation">Add Row</button>
   </div></div>
  </div>
@@ -1993,7 +1996,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
    const photo=item.querySelector('[data-variation-photo]');if(photo)photo.name='product_variation_photos['+Number(row.dataset.rowIndex||0)+']['+index+']';
   });
   list.addEventListener('click',event=>{
-   if(event.target.closest('.marketplace-add-exact-variation')){const item=list.querySelector('[data-variation-row]').cloneNode(true);item.querySelectorAll('input').forEach(input=>input.value='');list.append(item);reindex();}
+   if(event.target.closest('.marketplace-add-exact-variation')){const item=list.querySelector('[data-variation-row]').cloneNode(true);item.querySelectorAll('input').forEach(input=>input.value='');const remove=document.createElement('button');remove.type='button';remove.className='btn light marketplace-remove-exact-variation';remove.textContent='Remove';item.append(remove);list.append(item);reindex();}
    if(event.target.closest('.marketplace-remove-exact-variation')){event.target.closest('[data-variation-row]')?.remove();reindex();}
   });
   list.addEventListener('change',event=>{const file=event.target.closest('[data-variation-photo]');if(file&&file.files?.[0]&&file.files[0].size>5*1024*1024){file.setCustomValidity('Each variation photo must be no larger than 5 MB.');file.reportValidity();file.value='';}else if(file)file.setCustomValidity('');});
