@@ -1409,6 +1409,39 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 #marketplace-product-add-modal .marketplace-product-panel[data-panel-index="0"]>label:nth-of-type(4){grid-column:auto}
 @media(max-width:900px){#marketplace-product-add-modal .marketplace-product-panel[data-panel-index="0"]:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){#marketplace-product-add-modal .marketplace-product-panel[data-panel-index="0"]:not([hidden]){grid-template-columns:minmax(0,1fr)}}
+
+/* Keep Edit Product's exact-variation panel dimensionally identical to Add Product. */
+#marketplace-product-edit-modal .marketplace-product-add-card{width:min(800px,94vw)!important;max-width:800px!important;max-height:88vh;overflow-x:hidden;overflow-y:auto;box-sizing:border-box}
+#marketplace-product-edit-modal .marketplace-exact-variation-rows{display:flex;flex-direction:column;gap:10px}
+#marketplace-product-edit-modal .marketplace-exact-variation-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;align-items:end;padding:10px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.025);min-width:0;box-sizing:border-box}
+#marketplace-product-edit-modal .marketplace-exact-variation-row>label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:10px}
+#marketplace-product-edit-modal .marketplace-exact-variation-row input,#marketplace-product-edit-modal .marketplace-exact-variation-row select{width:100%;min-width:0;max-width:100%;height:34px;box-sizing:border-box;padding:5px 6px;font-size:10px}
+#marketplace-product-edit-modal .marketplace-variation-dimensions{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;min-width:0;padding:8px;border:1px solid rgba(255,255,255,.1);border-radius:8px}
+#marketplace-product-edit-modal .marketplace-variation-dimensions>strong{grid-column:1/-1;font-size:11px}
+#marketplace-product-edit-modal .marketplace-variation-dimensions>label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:10px}
+#marketplace-product-edit-modal .marketplace-dimension-control{display:flex;gap:4px;min-width:0}
+#marketplace-product-edit-modal .marketplace-dimension-control input{flex:1 1 auto;width:50%;min-width:0}
+#marketplace-product-edit-modal .marketplace-dimension-control select{flex:0 0 64px;width:64px}
+#marketplace-product-edit-modal .marketplace-exact-variation-row .variation-photo-field{grid-column:span 2}
+#marketplace-product-edit-modal .marketplace-exact-variation-row .marketplace-add-exact-variation{align-self:end;justify-self:stretch;width:100%;min-width:0;max-width:100%;height:34px;min-height:34px;padding:5px 7px!important;font-size:10px!important;line-height:1.1;white-space:normal;box-sizing:border-box}
+#marketplace-product-edit-modal .marketplace-exact-variation-row .marketplace-remove-exact-variation{grid-column:4;justify-self:stretch;width:100%;min-width:0;height:34px;padding:5px 7px!important;font-size:10px!important}
+#marketplace-product-edit-modal .marketplace-product-panel[hidden]{display:none!important}
+#marketplace-product-edit-modal .marketplace-product-panel:not([hidden]){grid-column:1/-1!important}
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="0"]:not([hidden]){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:12px}
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="0"]>.marketplace-product-category-group,
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="0"]>label:nth-of-type(1),
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="0"]>label.wide{grid-column:1/-1}
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="0"]>label:nth-of-type(2),
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="0"]>label:nth-of-type(3),
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="0"]>label:nth-of-type(4){grid-column:auto}
+@media(max-width:900px){#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="0"]:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){
+ #marketplace-product-edit-modal .marketplace-exact-variation-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #marketplace-product-edit-modal .marketplace-variation-dimensions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #marketplace-product-edit-modal .marketplace-exact-variation-row .variation-photo-field{grid-column:1/-1}
+ #marketplace-product-edit-modal .marketplace-exact-variation-row .marketplace-remove-exact-variation{grid-column:1/-1}
+ #marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="0"]:not([hidden]){grid-template-columns:minmax(0,1fr)}
+}
 </style>
 <nav class="marketplace-tabs" aria-label="Marketplace sections">
 <?php foreach (['overview'=>'Overview','products'=>'Products','inventory'=>'Inventory','purchases'=>'Purchases','invoices'=>'Invoices'] as $key=>$label): ?>
@@ -1968,7 +2001,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 .marketplace-product-view-variation-group:last-child{border-bottom:0;padding-bottom:0}
 .marketplace-product-view-variation-group>strong,.marketplace-product-view-photo-group>strong{color:#fff;font-size:11px;font-weight:800}
 .marketplace-product-view-variation-item{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#f3d34a;font-size:11px;font-weight:400}
-.marketplace-product-view-variation-item img{width:54px;height:48px;object-fit:cover;border-radius:6px;border:1px solid rgba(232,190,200,.2)}
+.marketplace-product-view-variation-item img{width:38px;height:34px;object-fit:cover;border-radius:5px;border:1px solid rgba(232,190,200,.2)}
 .marketplace-product-view-variation-item small,.marketplace-product-view-empty{color:#f3d34a;font-size:10px}
 .marketplace-product-view-photo-group+.marketplace-product-view-photo-group{margin-top:14px}
 .marketplace-product-view-photos{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
