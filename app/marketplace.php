@@ -1149,6 +1149,7 @@ $numberToWords = static function(int $number): string {
 .marketplace-form .marketplace-inventory-formula-fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:2px 0;padding:14px;border:1px solid rgba(190,65,91,.48);border-radius:10px;background:rgba(90,24,42,.12);min-width:0}
 .marketplace-form .marketplace-inventory-formula-fieldset legend{padding:0 8px;color:#f0c5d0;font-size:13px;font-weight:700;letter-spacing:.02em}
 .marketplace-form .marketplace-inventory-formula-note{grid-column:1/-1;margin:0;color:#bbaeb4;font-size:11px;line-height:1.5}
+.marketplace-form .marketplace-inventory-formula-equation{grid-column:1/-1;margin:-6px 0 2px;padding:9px 11px;border-left:3px solid #a83b55;border-radius:4px;background:rgba(168,59,85,.10);color:#f1dce2;font-size:11px;font-weight:600;line-height:1.6;overflow-wrap:anywhere}
 @media(max-width:640px){.marketplace-form .marketplace-inventory-formula-fieldset{grid-template-columns:1fr}}
 .marketplace-table{width:100%;min-width:850px;border-collapse:collapse}.marketplace-table th,.marketplace-table td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:11px}.marketplace-table th{color:#cbbdc2;font-size:10px;text-transform:uppercase;letter-spacing:.06em}.marketplace-table td strong{font-size:12px;color:#f4e9ed}.marketplace-table small{display:block;color:var(--muted);line-height:1.55;margin-top:3px}.marketplace-photo{width:58px;height:58px;object-fit:cover;border-radius:9px;background:#211a20;border:1px solid var(--line)}.marketplace-actions{display:flex;gap:6px;flex-wrap:wrap}.marketplace-actions a,.marketplace-actions button{font-size:10px;padding:6px 8px}.marketplace-empty{padding:25px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}.marketplace-alert{padding:12px 14px;border-radius:10px;margin:0 0 15px;font-size:12px}.marketplace-alert.success{background:rgba(45,150,99,.13);border:1px solid rgba(45,190,125,.25);color:#b5f0d0}.marketplace-alert.error{background:rgba(190,55,65,.14);border:1px solid rgba(220,75,85,.3);color:#ffc2c7}
 @media(max-width:700px){.marketplace-form{grid-template-columns:1fr}.marketplace-form .wide{grid-column:auto}}
@@ -2350,6 +2351,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <fieldset class="wide marketplace-inventory-formula-fieldset">
     <legend>A. Safety Stock Level</legend>
     <p class="marketplace-inventory-formula-note">Calculated automatically using maximum demand and lead time compared with average demand and lead time.</p>
+    <p class="marketplace-inventory-formula-equation">Safety Stock Level = (Max Daily Usage * Max Lead Time) - (Average Daily Usage * Average Lead Time)</p>
     <label>Average Daily Usage (quantity/day)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="average_daily_usage" id="marketplace-average-daily-usage" value=""></label>
     <label>Max Daily Usage (quantity/day)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="max_daily_usage" id="marketplace-max-daily-usage" value=""></label>
     <label>Average Lead Time (number of days)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="average_lead_time" id="marketplace-average-lead-time" value=""></label>
@@ -2360,6 +2362,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <fieldset class="wide marketplace-inventory-formula-fieldset">
     <legend>B. Reorder Quantity</legend>
     <p class="marketplace-inventory-formula-note">Calculated automatically from target stock, stock on hand, incoming stock, and backorders.</p>
+    <p class="marketplace-inventory-formula-equation">Reorder Quantity = Target Stock Level - (Stock on Hand + On Order Stock - Backorders)</p>
     <label>Stock on Hand<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="stock_on_hand" id="marketplace-stock-on-hand" readonly value=""></label>
     <label>Target Stock Level<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="target_stock_level" id="marketplace-target-stock-level" value=""></label>
     <label>On Order Stock<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="on_order_stock" id="marketplace-on-order-stock" value=""></label>
