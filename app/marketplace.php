@@ -270,6 +270,7 @@ $marketplaceEditInventoryId = max(0, (int)($_GET['edit_inventory'] ?? 0));
 $marketplaceViewInventoryId = max(0, (int)($_GET['view_inventory'] ?? 0));
 $marketplaceInventoryReadOnly = $marketplaceViewInventoryId > 0 && $marketplaceEditInventoryId === 0;
 $marketplaceAddInventoryProductId = max(0, (int)($_GET['add_inventory_product'] ?? 0));
+$marketplaceAddInventoryVariationId = max(0, (int)($_GET['add_inventory_variation'] ?? 0));
 $marketplaceSupplyEntities = ['Manufacturer', 'Importer', 'Distributor', 'Retailer', 'Vendor'];
 $marketplaceInventoryStatuses = ['Available', 'Reserved', 'On Order', 'Low Stock', 'On Hold', 'Quarantined', 'Damaged/Rejected', 'Out of Stock', 'Dead Stock'];
 $marketplaceUoms = ['Piece (pc)','Pieces (pcs)','Unit','Set','Pair','Dozen','Pack','Packet','Box','Carton','Case','Bottle','Can','Jar','Bag','Sack','Roll','Ream','Sheet','Meter (m)','Centimeter (cm)','Millimeter (mm)','Kilometer (km)','Square meter (m²)','Cubic meter (m³)','Gram (g)','Kilogram (kg)','Milligram (mg)','Metric ton (t)','Ounce (oz)','Pound (lb)','Liter (L)','Milliliter (mL)','Gallon (gal)','Hour (hr)','Day','Month','Service','Other'];
@@ -927,6 +928,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
         } elseif ($action === 'marketplace_save_inventory') {
             $inventoryId = max(0, (int)($_POST['inventory_id'] ?? 0));
             $productId = max(0, (int)($_POST['inventory_product_id'] ?? 0));
+            $variationId = max(0, (int)($_POST['inventory_variation_id'] ?? 0));
             $batchNumber = trim((string)($_POST['batch_number'] ?? ''));
             $sku = $batchNumber;
             $stock = max(0, (float)str_replace(',', '', (string)($_POST['stock_on_hand'] ?? 0)));
@@ -970,6 +972,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
             if ($sold > $stock) throw new RuntimeException('Sold quantity cannot exceed Stock on Hand.');
             $productCheck = $pdo->prepare('SELECT id,product_name,product_code,manufacturer,supply_chain_entity,retail_price,selling_price FROM marketplace_products WHERE id=? LIMIT 1');
             $productCheck->execute([$productId]);
+            if ($inventoryId===0 && $variationId>0) { $variationCheck=$pdo->prepare('SELECT id FROM marketplace_product_variations WHERE id=? AND product_id=? LIMIT 1');$variationCheck->execute([$variationId,$productId]);if(!$variationCheck->fetchColumn())throw new RuntimeException('The selected product variation is invalid.'); }
             $selectedInventoryProduct = $productCheck->fetch(PDO::FETCH_ASSOC);
             if (!$selectedInventoryProduct) throw new RuntimeException('Select a valid product before saving inventory.');
 
@@ -980,8 +983,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 $sellingPrice = $retailPrice;
                 $unitPrice = $sellingPrice;
                 $stockValue = round($stock * $sellingPrice, 2);
-                $stmt = $pdo->prepare('INSERT INTO marketplace_inventory(product_id,sku,batch_number,supply_chain_type,stock_on_hand,sold,tax_rate,vat_rate,percentage_tax_rate,income_tax_rate,withholding_tax_rate,other_tax_rate,unit_price,retail_price,selling_price,stock_value,status,storage_location,reorder_point,reorder_quantity,average_daily_usage,max_daily_usage,average_lead_time,max_lead_time,safety_stock_level,target_stock_level,on_order_stock,backorders,expiration_date,stock_status,last_updated_details,latest_loaded) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW())');
-                $stmt->execute([$productId,$sku,$batchNumber,$supplyEntity,$stock,$sold,0,0,0,0,0,0,$unitPrice,$retailPrice,$sellingPrice,$stockValue,$status,$storageLocation ?: null,$reorderPoint,$reorderQuantity,$averageDailyUsage,$maxDailyUsage,$averageLeadTime,$maxLeadTime,$safetyStockLevel,$targetStockLevel,$onOrderStock,$backorders,$expirationDate ?: null,$stockStatus,'Initial inventory record created']);
+                $stmt = $pdo->prepare('INSERT INTO marketplace_inventory(product_id,variation_id,sku,batch_number,supply_chain_type,stock_on_hand,sold,tax_rate,vat_rate,percentage_tax_rate,income_tax_rate,withholding_tax_rate,other_tax_rate,unit_price,retail_price,selling_price,stock_value,status,storage_location,reorder_point,reorder_quantity,average_daily_usage,max_daily_usage,average_lead_time,max_lead_time,safety_stock_level,target_stock_level,on_order_stock,backorders,expiration_date,stock_status,last_updated_details,latest_loaded) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW())');
+                $stmt->execute([$productId,$variationId ?: null,$sku,$batchNumber,$supplyEntity,$stock,$sold,0,0,0,0,0,0,$unitPrice,$retailPrice,$sellingPrice,$stockValue,$status,$storageLocation ?: null,$reorderPoint,$reorderQuantity,$averageDailyUsage,$maxDailyUsage,$averageLeadTime,$maxLeadTime,$safetyStockLevel,$targetStockLevel,$onOrderStock,$backorders,$expirationDate ?: null,$stockStatus,'Initial inventory record created']);
                 $marketplaceInventoryCreateSuccess = ['product_name'=>(string)$selectedInventoryProduct['product_name'],'product_id'=>(string)($selectedInventoryProduct['product_code'] ?? '')];
             } else {
                 // Preserve the established Edit Inventory workflow and its existing tax / metadata fields.
@@ -1097,14 +1100,12 @@ foreach ($marketplaceTagRows as $tagRow) {
 }
 $marketplaceAddInventoryProduct = null;
 if ($marketplaceAddInventoryProductId > 0) {
-    foreach ($marketplaceProducts as $candidateProduct) {
-        if ((int)$candidateProduct['id'] === $marketplaceAddInventoryProductId && empty($candidateProduct['inventory_id'])) {
-            $marketplaceAddInventoryProduct = $candidateProduct;
-            break;
-        }
-    }
+    $candidateQuery=$pdo->prepare('SELECT p.*,v.variation_label,v.photo_path AS variation_photo_path FROM marketplace_products p LEFT JOIN marketplace_product_variations v ON v.id=? AND v.product_id=p.id WHERE p.id=? LIMIT 1');
+    $candidateQuery->execute([$marketplaceAddInventoryVariationId ?: null,$marketplaceAddInventoryProductId]);
+    $marketplaceAddInventoryProduct=$candidateQuery->fetch(PDO::FETCH_ASSOC) ?: null;
+    if ($marketplaceAddInventoryVariationId > 0 && empty($marketplaceAddInventoryProduct['variation_label'])) $marketplaceAddInventoryProduct=null;
 }
-$marketplaceInventory = $pdo->query("SELECT p.id AS linked_product_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.manufacturer,p.supply_chain_entity,p.country_of_origin,c.name AS category_name,sc.name AS subcategory_name,i.id,i.product_id,i.sku,i.batch_number,i.supply_chain_type,i.stock_on_hand,i.sold,i.tax_rate,i.vat_rate,i.percentage_tax_rate,i.income_tax_rate,i.withholding_tax_rate,i.other_tax_rate,i.unit_price,i.retail_price,i.selling_price,i.status,i.storage_location,i.reorder_point,i.reorder_quantity,i.last_updated_details,i.latest_loaded,i.created_at,i.updated_at,p.barcode_value,p.retail_price AS product_retail_price,p.selling_price AS product_selling_price FROM marketplace_products p LEFT JOIN marketplace_inventory i ON i.product_id=p.id LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id ORDER BY COALESCE(i.created_at,p.created_at) DESC,COALESCE(i.id,p.id) DESC")->fetchAll(PDO::FETCH_ASSOC);
+$marketplaceInventory = $pdo->query("SELECT p.id AS linked_product_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.manufacturer,p.supply_chain_entity,p.country_of_origin,c.name AS category_name,sc.name AS subcategory_name,v.id AS linked_variation_id,v.variation_label,v.photo_path AS variation_photo_path,i.id,i.product_id,i.variation_id,i.sku,i.batch_number,i.supply_chain_type,i.stock_on_hand,i.sold,i.tax_rate,i.vat_rate,i.percentage_tax_rate,i.income_tax_rate,i.withholding_tax_rate,i.other_tax_rate,i.unit_price,i.retail_price,i.selling_price,i.status,i.storage_location,i.reorder_point,i.reorder_quantity,i.last_updated_details,i.latest_loaded,i.created_at,i.updated_at,p.barcode_value,p.retail_price AS product_retail_price,p.selling_price AS product_selling_price FROM marketplace_products p LEFT JOIN marketplace_product_variations v ON v.product_id=p.id LEFT JOIN marketplace_inventory i ON i.product_id=p.id AND ((v.id IS NOT NULL AND i.variation_id=v.id) OR (v.id IS NULL AND i.variation_id IS NULL)) LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id ORDER BY COALESCE(i.created_at,p.created_at) DESC,COALESCE(v.sort_order,0),COALESCE(i.id,p.id) DESC")->fetchAll(PDO::FETCH_ASSOC);
 $marketplaceTotalIncome = (float)$pdo->query('SELECT COALESCE(SUM(net_income),0) FROM marketplace_purchases')->fetchColumn();
 $marketplaceProductCount = (int)$pdo->query('SELECT COUNT(*) FROM marketplace_products')->fetchColumn();
 $marketplaceInventoryCount = (int)$pdo->query('SELECT COUNT(*) FROM marketplace_inventory')->fetchColumn();
@@ -2317,7 +2318,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  <tr data-inventory-id="<?=!empty($item['id'])?(int)$item['id']:''?>" data-inventory-name="<?=e((string)$item['product_name'])?>" data-inventory-code="<?=e((string)($item['product_code']??''))?>">
   <td class="marketplace-product-select-cell"><?php if(!empty($item['id'])): ?><input type="checkbox" class="marketplace-inventory-select" name="selected_inventory[]" value="<?=(int)$item['id']?>" aria-label="Select <?=e((string)$item['product_name'])?> inventory record"><?php endif; ?></td>
   <td class="marketplace-inventory-product">
-   <strong><?=e((string)$item['product_name'])?></strong>
+   <strong><?=e((string)$item['product_name'])?></strong><?php if(!empty($item['variation_label'])): ?><small>Variation: <?=e((string)$item['variation_label'])?></small><?php endif; ?>
    <small>Product Code: <?=e((string)($item['product_code']??'—'))?></small>
    <small>Barcode: <?=e((string)($item['barcode_value']??'—'))?></small>
    <small>Brand / Model: <?=e(trim((string)($item['brand']??'') . ' / ' . (string)($item['model']??''),' /') ?: '—')?></small>
@@ -2331,7 +2332,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
   <td><small>Reorder Point: <?=$quantityFormat($inventoryReorderPoint)?></small><small>Reorder Quantity: <?=$quantityFormat($item['reorder_quantity']??0)?></small><span class="marketplace-inventory-status marketplace-inventory-status-<?=e($inventoryReorderClass)?>"><?=e($inventoryReorderStatus)?></span></td>
   <td><small><?=!empty($item['updated_at'])?e($date($item['updated_at'])):'—'?></small><small><?=e((string)($item['last_updated_details']??'') ?: 'No update details recorded')?></small></td>
   <td><div class="marketplace-actions marketplace-inventory-actions">
-   <?php if(empty($item['id'])): ?><a class="btn light" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;add_inventory_product=<?=(int)$item['linked_product_id']?>">Add</a><?php else: ?><form method="post" action="admin.php?section=marketplace&amp;marketplace_tab=inventory" class="marketplace-add-stock-form"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="marketplace_add_stock"><input type="hidden" name="inventory_id" value="<?=(int)$item['id']?>"><input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="load_quantity" min="0" required placeholder="Qty" aria-label="Quantity to add"><button class="btn light" type="submit">Add</button></form><a class="btn light marketplace-inventory-view-open" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;view_inventory=<?=(int)$item['id']?>">View</a><?php endif; ?>
+   <?php if(empty($item['id'])): ?><a class="btn light" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;add_inventory_product=<?=(int)$item['linked_product_id']?><?php if(!empty($item['linked_variation_id'])): ?>&amp;add_inventory_variation=<?=(int)$item['linked_variation_id']?><?php endif; ?>">Add</a><?php else: ?><form method="post" action="admin.php?section=marketplace&amp;marketplace_tab=inventory" class="marketplace-add-stock-form"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="marketplace_add_stock"><input type="hidden" name="inventory_id" value="<?=(int)$item['id']?>"><input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="load_quantity" min="0" required placeholder="Qty" aria-label="Quantity to add"><button class="btn light" type="submit">Add</button></form><a class="btn light marketplace-inventory-view-open" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;view_inventory=<?=(int)$item['id']?>">View</a><?php endif; ?>
    <?php if(!empty($item['id'])): ?><a class="btn" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;edit_inventory=<?=(int)$item['id']?>">Edit</a><?php endif; ?>
   </div></td>
  </tr><?php endforeach; ?>
@@ -2383,10 +2384,10 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 <div class="account-status-modal marketplace-category-modal" id="marketplace-inventory-add-modal">
  <div class="account-status-modal-card marketplace-product-add-card" role="dialog" aria-modal="true" aria-labelledby="marketplace-inventory-add-title">
   <h2 id="marketplace-inventory-add-title">Add Inventory</h2>
-  <p class="marketplace-inventory-product-summary">You are about to add inventory records for the Product Name: <strong><?=e((string)$marketplaceAddInventoryProduct['product_name'])?></strong> / <strong><?=e((string)($marketplaceAddInventoryProduct['brand']??'—'))?></strong> / <strong><?=e((string)($marketplaceAddInventoryProduct['model']??'—'))?></strong> with Product ID: <strong><?=e((string)($marketplaceAddInventoryProduct['product_code']??''))?></strong>.</p>
+  <p class="marketplace-inventory-product-summary">You are about to add inventory records for the Product Name: <strong><?=e((string)$marketplaceAddInventoryProduct['product_name'])?></strong> / <strong><?=e((string)($marketplaceAddInventoryProduct['brand']??'—'))?></strong> / <strong><?=e((string)($marketplaceAddInventoryProduct['model']??'—'))?></strong> with Product ID: <strong><?=e((string)($marketplaceAddInventoryProduct['product_code']??''))?></strong>.</p><?php if(!empty($marketplaceAddInventoryProduct['variation_label'])): ?><p class="marketplace-inventory-product-summary">Variation: <strong><?=e((string)$marketplaceAddInventoryProduct['variation_label'])?></strong></p><?php endif; ?>
   <form class="marketplace-form" id="marketplace-add-inventory-form" method="post" action="admin.php?section=marketplace&amp;marketplace_tab=inventory">
    <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="marketplace_save_inventory"><input type="hidden" name="inventory_id" value="0">
-   <input type="hidden" name="inventory_product_id" value="<?=(int)$marketplaceAddInventoryProduct['id']?>">
+   <input type="hidden" name="inventory_product_id" value="<?=(int)$marketplaceAddInventoryProduct['id']?>"><input type="hidden" name="inventory_variation_id" value="<?=(int)$marketplaceAddInventoryVariationId?>">
    <input type="hidden" name="sold" value="0">
    <label>Quantity to Add *<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" required value=""></label>
    <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03"></label>
