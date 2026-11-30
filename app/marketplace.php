@@ -2591,7 +2591,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 <div class="account-status-modal marketplace-category-modal" id="marketplace-inventory-add-modal">
  <div class="account-status-modal-card marketplace-product-add-card" role="dialog" aria-modal="true" aria-labelledby="marketplace-inventory-add-title">
   <h2 id="marketplace-inventory-add-title">Add Inventory</h2>
-  <p class="marketplace-inventory-product-summary">You are about to add inventory records for the Product Name: <strong><?=e((string)$marketplaceAddInventoryProduct['product_name'])?></strong> / <strong><?=e((string)($marketplaceAddInventoryProduct['brand']??'—'))?></strong> / <strong><?=e((string)($marketplaceAddInventoryProduct['model']??'—'))?></strong> with Product ID: <strong><?=e((string)($marketplaceAddInventoryProduct['product_code']??''))?></strong>.</p><?php if(!empty($marketplaceInventoryForm['variation_id'])): ?><p class="marketplace-inventory-product-summary">Variation ID: <strong><?=e((string)$marketplaceInventoryForm['variation_id'])?></strong></p><?php endif; ?>
+  <p class="marketplace-inventory-product-summary">You are about to add inventory records for the Product Name: <strong><?=e((string)$marketplaceAddInventoryProduct['product_name'])?></strong> / <strong><?=e((string)($marketplaceAddInventoryProduct['brand']??'—'))?></strong> / <strong><?=e((string)($marketplaceAddInventoryProduct['model']??'—'))?></strong> with Product ID: <strong><?=e((string)($marketplaceAddInventoryProduct['product_code']??''))?></strong>.</p><?php if(!empty($marketplaceAddInventoryProduct['variation_label'])): ?><p class="marketplace-inventory-product-summary">Variation: <strong><?=e((string)$marketplaceAddInventoryProduct['variation_label'])?></strong></p><?php endif; ?>
   <form class="marketplace-form" id="marketplace-add-inventory-form" method="post" action="admin.php?section=marketplace&amp;marketplace_tab=inventory">
    <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="marketplace_save_inventory"><input type="hidden" name="inventory_id" value="0">
    <input type="hidden" name="inventory_product_id" value="<?=(int)$marketplaceAddInventoryProduct['id']?>"><input type="hidden" name="inventory_variation_id" value="<?=(int)$marketplaceAddInventoryVariationId?>">
@@ -2651,7 +2651,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    reorderStatusDisplay.style.setProperty('border-color',statusColors[status],'important');
    reorderStatusDisplay.style.setProperty('color','#fff','important');
  };
- const productPrice=<?=json_encode((float)($marketplaceInventoryForm['selling_price']??$marketplaceInventoryForm['unit_price']??$marketplaceInventoryForm['retail_price']??0))?>;
+ const productPrice=<?=json_encode((float)($marketplaceAddInventoryProduct['selling_price']??$marketplaceAddInventoryProduct['retail_price']??0))?>;
  const originalStock=0;
  const refresh=()=>{
    // Always read the current raw values (not formatted display strings) before recalculating.
@@ -2778,122 +2778,6 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
     <label>Reorder Quantity<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="reorder_quantity" id="marketplace-reorder-quantity" readonly value=""></label>
    </fieldset>
    <label>Expiration Date<div class="marketplace-inventory-date-wrap"><input type="text" id="marketplace-expiration-date-display" placeholder="MMMM dd, YYYY" value="<?=!empty($marketplaceInventoryForm['expiration_date'])?e(date('F d, Y',strtotime((string)$marketplaceInventoryForm['expiration_date']))):''?>" readonly autocomplete="off" aria-label="Expiration Date, formatted as Month day, year"><button type="button" class="marketplace-inventory-date-trigger" id="marketplace-expiration-date-trigger" aria-label="Choose expiration date"><span aria-hidden="true">▦</span></button><input type="date" id="marketplace-expiration-date-picker" aria-hidden="true" tabindex="-1"></div><input type="hidden" name="expiration_date" id="marketplace-expiration-date" value="<?=!empty($marketplaceInventoryForm['expiration_date'])?e(date('F d, Y',strtotime((string)$marketplaceInventoryForm['expiration_date']))):''?>"></label>
-   <label>Reorder Status<select id="marketplace-reorder-status-display" disabled aria-disabled="true" tabindex="-1" style="background:#3b393b!important;color:#d8d1d7!important;opacity:.78;cursor:not-allowed"><option value="Sufficient">Sufficient</option><option value="Low Stock">Low Stock</option><option value="Critical">Critical</option><option value="On Order">On Order</option><option value="Overstocked">Overstocked</option></select><input type="hidden" name="inventory_status" id="marketplace-reorder-status" value="Sufficient"></label>
-   <label>Stock Status<select name="stock_status" required><?php foreach(['Available','On Hand','Reserved','In Transit','Expired','Damaged','Quarantined','Out of Stock'] as $stockOption): ?><option <?=((string)($marketplaceInventoryForm['stock_status']??'Available')===$stockOption)?'selected':''?>><?=e($stockOption)?></option><?php endforeach; ?></select></label>
-   <div class="wide marketplace-category-modal-actions"><a class="btn light" href="admin.php?section=marketplace&amp;marketplace_tab=inventory">Cancel</a><button class="btn" type="submit">Update Inventory</button></div>
-  </form>
- </div>
-</div>
-<script>
-(()=> {
- const form=document.getElementById('marketplace-edit-inventory-form');
- if(!form)return;
- const $=selector=>form.querySelector(selector.startsWith('#')?selector:'[name="'+selector+'"]');
- const raw=name=>String($(name)?.value||'').replace(/,/g,'').trim();
- const num=name=>{const value=parseFloat(raw(name));return Number.isFinite(value)?value:0;};
- const fmt=value=>Math.max(0,value).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
- const reorderStatusDisplay=$('#marketplace-reorder-status-display');
- const reorderStatusHidden=$('#marketplace-reorder-status');
- const statusColors={'Sufficient':'#23864f','Low Stock':'#c47a20','Critical':'#b8323b','Overstocked':'#b59a24','On Order':'#75c9e8'};
- const updateReorderStatus=(stock,reorderPoint,onOrder)=>{
-   let status='Sufficient';
-   if(onOrder>0)status='On Order';
-   else if(reorderPoint>0 && stock<reorderPoint*0.20)status='Critical';
-   else if(reorderPoint>0 && stock<reorderPoint)status='Low Stock';
-   else if(reorderPoint>0 && stock>reorderPoint*1.20)status='Overstocked';
-   reorderStatusDisplay.value=status;
-   reorderStatusHidden.value=status;
-   reorderStatusDisplay.style.setProperty('background-color',statusColors[status],'important');
-   reorderStatusDisplay.style.setProperty('border-color',statusColors[status],'important');
-   reorderStatusDisplay.style.setProperty('color','#fff','important');
- };
- const productPrice=<?=json_encode((float)($marketplaceInventoryForm['selling_price']??$marketplaceInventoryForm['unit_price']??$marketplaceInventoryForm['retail_price']??0))?>;
- const originalStock=0;
- const refresh=()=>{
-   // Always read the current raw values (not formatted display strings) before recalculating.
-   const quantityEntered=raw('quantity_to_add')!=='';
-   const safetyInputsEntered=['average_daily_usage','max_daily_usage','average_lead_time','max_lead_time'].some(name=>raw(name)!=='');
-   const reorderInputsEntered=['quantity_to_add','target_stock_level','on_order_stock','backorders'].some(name=>raw(name)!=='');
-   const quantity=num('quantity_to_add');
-   const stock=originalStock+quantity;
-   const averageDemand=num('average_daily_usage');
-   const maximumDemand=num('max_daily_usage');
-   const averageLeadDays=num('average_lead_time');
-   const maximumLeadDays=num('max_lead_time');
-   // Safety Stock = (Maximum Daily Usage × Maximum Lead Time)
-   //              - (Average Daily Usage × Average Lead Time).
-   const safetyStock=(maximumDemand*maximumLeadDays)-(averageDemand*averageLeadDays);
-   const safety=Math.max(0,safetyStock);
-   const reorderPoint=(averageDemand*averageLeadDays)+safety;
-   // Reorder Quantity = Target Stock - (Stock on Hand + On Order - Backorders).
-   const reorderQty=Math.max(0,num('target_stock_level')-(stock+num('on_order_stock')-num('backorders')));
-   $('#marketplace-stock-on-hand').value=quantityEntered?fmt(stock):'';
-   $('#marketplace-stock-value').value=quantityEntered?fmt(stock*productPrice):'';
-   $('#marketplace-safety-stock-level').value=safetyInputsEntered?fmt(safety):'';
-   $('#marketplace-reorder-point').value=safetyInputsEntered?fmt(reorderPoint):'';
-   $('#marketplace-reorder-quantity').value=reorderInputsEntered?fmt(reorderQty):'';
-   updateReorderStatus(stock,reorderPoint,num('on_order_stock'));
- };
- const groupInteger=value=>value.replace(/\B(?=(\d{3})+(?!\d))/g,',');
- form.querySelectorAll('input[data-decimals]').forEach(input=>{
-   input.addEventListener('input',()=>{
-     const start=input.selectionStart??input.value.length;
-     const before=input.value.slice(0,start);
-     const clean=input.value.replace(/,/g,'').replace(/[^0-9.]/g,'');
-     const pieces=clean.split('.');
-     const integer=pieces.shift();
-     const decimals=pieces.join('').slice(0,2);
-     const formatted=groupInteger(integer)+(clean.includes('.')?'.'+decimals:'');
-     const commasBefore=(before.match(/,/g)||[]).length;
-     input.value=formatted;
-     const commasAfter=(formatted.slice(0,Math.max(0,start+((formatted.match(/,/g)||[]).length-commasBefore))).match(/,/g)||[]).length;
-     const newPosition=Math.min(formatted.length,start+(commasAfter-commasBefore));
-     try{input.setSelectionRange(newPosition,newPosition);}catch(e){}
-     refresh();
-   });
-   input.addEventListener('blur',()=>{
-     const value=raw(input.name);
-     input.value=value===''?'':fmt(parseFloat(value)||0);
-     refresh();
-   });
- });
- // Explicitly recalculate whenever any formula input changes. This also covers
- // keyboard, paste, autofill, and native input/change interactions.
- ['quantity_to_add','average_daily_usage','max_daily_usage','average_lead_time','max_lead_time','target_stock_level','on_order_stock','backorders'].forEach(name=>{
-   const field=$(name);
-   if(!field)return;
-   field.addEventListener('input',refresh);
-   field.addEventListener('change',refresh);
-   field.addEventListener('keyup',refresh);
- });
- const display=$('#marketplace-expiration-date-display');
- const picker=$('#marketplace-expiration-date-picker');
- const hidden=$('#marketplace-expiration-date');
- const openPicker=()=>{
-   if(typeof picker.showPicker==='function'){try{picker.showPicker();return;}catch(e){}}
-   picker.focus();picker.click();
- };
- display.addEventListener('click',openPicker);
- $('#marketplace-expiration-date-trigger').addEventListener('click',openPicker);
- picker.addEventListener('change',()=>{
-   if(!picker.value){display.value='';hidden.value='';return;}
-   const [year,month,day]=picker.value.split('-').map(Number);
-   const selected=new Date(year,month-1,day);
-   display.value=selected.toLocaleDateString('en-US',{month:'long',day:'2-digit',year:'numeric'});
-   hidden.value=display.value;
- });
- form.addEventListener('submit',()=>{
-   // The visible date is always submitted in the required Month dd, YYYY format.
-   hidden.value=display.value;
- });
- refresh();
-})();
-</script>
-<?php endif; ?>
- data-decimals="2" name="backorders" id="marketplace-backorders" value="<?=e($quantityFormat($marketplaceInventoryForm['backorders']??0))?>"></label>
-    <label>Reorder Quantity<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="reorder_quantity" id="marketplace-reorder-quantity" readonly value=""></label>
-   </fieldset>
-   <label>Expiration Date<div class="marketplace-inventory-date-wrap"><input type="text" id="marketplace-expiration-date-display" placeholder="MMMM dd, YYYY" readonly autocomplete="off" aria-label="Expiration Date, formatted as Month day, year"><button type="button" class="marketplace-inventory-date-trigger" id="marketplace-expiration-date-trigger" aria-label="Choose expiration date"><span aria-hidden="true">▦</span></button><input type="date" id="marketplace-expiration-date-picker" aria-hidden="true" tabindex="-1"></div><input type="hidden" name="expiration_date" id="marketplace-expiration-date"></label>
    <label>Reorder Status<select id="marketplace-reorder-status-display" disabled aria-disabled="true" tabindex="-1" style="background:#3b393b!important;color:#d8d1d7!important;opacity:.78;cursor:not-allowed"><option value="Sufficient">Sufficient</option><option value="Low Stock">Low Stock</option><option value="Critical">Critical</option><option value="On Order">On Order</option><option value="Overstocked">Overstocked</option></select><input type="hidden" name="inventory_status" id="marketplace-reorder-status" value="Sufficient"></label>
    <label>Stock Status<select name="stock_status" required><?php foreach(['Available','On Hand','Reserved','In Transit','Expired','Damaged','Quarantined','Out of Stock'] as $stockOption): ?><option <?=((string)($marketplaceInventoryForm['stock_status']??'Available')===$stockOption)?'selected':''?>><?=e($stockOption)?></option><?php endforeach; ?></select></label>
    <div class="wide marketplace-category-modal-actions"><a class="btn light" href="admin.php?section=marketplace&amp;marketplace_tab=inventory">Cancel</a><button class="btn" type="submit">Update Inventory</button></div>
