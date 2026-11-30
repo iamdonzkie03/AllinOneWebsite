@@ -2149,6 +2149,45 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
  color:inherit!important;
  box-shadow:none!important;
 }
+
+/* Final authoritative sizing and colors for Stock Levels & Locations action buttons.
+   The Add Stock form is layout-transparent so its button aligns with View and Edit. */
+#marketplace-inventory-tbody .marketplace-inventory-actions{
+ display:flex!important;align-items:center!important;justify-content:flex-start!important;
+ flex-direction:row!important;flex-wrap:nowrap!important;gap:6px!important;
+ width:max-content!important;min-width:0!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-actions>form.marketplace-add-stock-form{
+ display:contents!important;margin:0!important;padding:0!important;border:0!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-actions>form.marketplace-add-stock-form>input{
+ display:none!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-actions>a,
+#marketplace-inventory-tbody .marketplace-inventory-actions>form.marketplace-add-stock-form>button{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ flex:0 0 54px!important;width:54px!important;min-width:54px!important;max-width:54px!important;
+ height:28px!important;min-height:28px!important;max-height:28px!important;
+ box-sizing:border-box!important;margin:0!important;padding:0!important;
+ border-radius:6px!important;font-family:Ubuntu,sans-serif!important;font-size:10px!important;
+ font-weight:700!important;line-height:1!important;letter-spacing:0!important;
+ text-align:center!important;text-decoration:none!important;white-space:nowrap!important;
+ box-shadow:none!important;transform:none!important;cursor:pointer!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-actions>a[href*="add_inventory_product"],
+#marketplace-inventory-tbody .marketplace-inventory-actions>form.marketplace-add-stock-form>button{
+ background:#23864f!important;border:1px solid #23864f!important;color:#fff!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-actions>a.marketplace-inventory-view-open{
+ background:#fff!important;border:1px solid #d8d8d8!important;color:#242124!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-actions>a[href*="edit_inventory"]{
+ background:#c93645!important;border:1px solid #c93645!important;color:#fff!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-actions>a:hover,
+#marketplace-inventory-tbody .marketplace-inventory-actions>form.marketplace-add-stock-form>button:hover{
+ filter:brightness(1.08)!important;transform:none!important;
+}
 </style>
 <script>
 (()=>{
