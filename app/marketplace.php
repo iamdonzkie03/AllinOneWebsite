@@ -2002,6 +2002,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 .marketplace-product-view-variation-group>strong,.marketplace-product-view-photo-group>strong{color:#fff;font-size:11px;font-weight:800}
 .marketplace-product-view-variation-item{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#f3d34a;font-size:11px;font-weight:400}
 .marketplace-product-view-variation-item img{width:100px;height:100px;max-width:100%;object-fit:cover;border-radius:7px;border:1px solid rgba(232,190,200,.2)}
+.marketplace-product-view-variation-group>img.marketplace-product-view-variation-photo{display:block!important;width:100px!important;height:100px!important;min-width:100px!important;max-width:100px!important;min-height:100px!important;max-height:100px!important;object-fit:cover!important;flex:0 0 100px!important;border-radius:7px;border:1px solid rgba(232,190,200,.2)}
 .marketplace-product-view-variation-item small,.marketplace-product-view-empty{color:#f3d34a;font-size:10px}
 .marketplace-product-view-photo-group+.marketplace-product-view-photo-group{margin-top:14px}
 .marketplace-product-view-photos{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
