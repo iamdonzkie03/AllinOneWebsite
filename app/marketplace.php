@@ -1608,7 +1608,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 <?php elseif($marketplaceTab==='products'): ?>
 <section class="panel admin-panel">
  <div class="admin-panel-head"><h2>Master Catalog</h2></div>
- <div class="marketplace-toolbar"><span class="muted">Manage product details and photos.</span><div class="marketplace-product-page-actions"><a class="btn light" href="admin.php?section=marketplace&amp;marketplace_tab=category">View Category</a><button class="btn" type="button" id="marketplace-product-add-open" onclick="const a=document.getElementById('marketplace-product-add-modal');const e=document.getElementById('marketplace-product-edit-modal');if(e){e.hidden=true;e.style.display='none';}if(a){a.hidden=false;a.removeAttribute('aria-hidden');a.style.display='flex';}">+ Add Product</button></div></div>
+ <div class="marketplace-toolbar"><span class="muted">Manage product details and photos.</span><div class="marketplace-product-page-actions"><a class="btn light" href="admin.php?section=marketplace&amp;marketplace_tab=category">View Category</a><button class="btn" type="button" id="marketplace-product-add-open">+ Add Product</button></div></div>
  <?php if(!$marketplaceProducts): ?><div class="marketplace-empty">No products have been added yet.</div><?php else: ?><form id="marketplace-bulk-products" method="post" action="admin.php?section=marketplace&amp;marketplace_tab=products"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="marketplace_delete_products">
  <div class="marketplace-products-controls"><label class="marketplace-products-filter">Filter products<input type="search" id="marketplace-products-filter" placeholder="Search product details..." aria-label="Search products"></label><label class="marketplace-products-page-size">Show<select id="marketplace-products-page-size" aria-label="Products per page"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select> entries</label></div><div class="marketplace-products-pagination marketplace-products-pagination-top"><span class="muted" id="marketplace-products-page-info-top" aria-live="polite"></span><div class="gallery-page-controls"><button type="button" class="btn light" id="marketplace-products-first-top">First</button><button type="button" class="btn light" id="marketplace-products-prev-top">Previous</button><span id="marketplace-products-page-numbers-top" class="gallery-page-numbers" aria-label="Page numbers"></span><button type="button" class="btn light" id="marketplace-products-next-top">Next</button><button type="button" class="btn light" id="marketplace-products-last-top">Last</button></div><div class="admin-panel-head marketplace-products-bulk-toolbar" style="margin:0 0 14px;justify-content:flex-end"><button class="btn bulk-delete" type="button" id="marketplace-products-delete-selected" disabled aria-disabled="true">Delete Selected</button></div><div class="table-wrap"><table class="marketplace-table marketplace-products-table"><thead><tr><th class="marketplace-product-select-cell"><input type="checkbox" id="marketplace-products-select-all" aria-label="Select all products"></th><th>Product Code / Barcode</th><th>Category</th><th>Product Name</th><th>UOM</th><th>Retail Price</th><th>All Taxes / Discounts</th><th>Selling Price</th><th>Status</th><th>Actions</th></tr></thead><tbody id="marketplace-products-tbody">
   <?php foreach($marketplaceProducts as $product): ?><tr data-product-id="<?=(int)$product['id']?>" data-product-name="<?=e($product['product_name'])?>" data-product-code="<?=e((string)($product['product_code']??''))?>" data-product-has-inventory="<?=!empty($product['inventory_id'])?'1':'0'?>">
@@ -1929,6 +1929,33 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 </div></div>
 <div class="marketplace-product-modal-footer"><div><button type="button" class="btn light" id="marketplace-product-add-cancel" onclick="const a=document.getElementById('marketplace-product-add-modal');if(a){a.hidden=true;a.style.display='none';}">Cancel</button> <button type="submit" class="btn">Add</button></div></div>
 </form></div></div>
+<script>
+/* Independent Add Product modal controller. */
+(function(){
+ const openButton=document.getElementById('marketplace-product-add-open');
+ const modal=document.getElementById('marketplace-product-add-modal');
+ const editModal=document.getElementById('marketplace-product-edit-modal');
+ const form=document.getElementById('marketplace-product-add-form');
+ const rows=document.getElementById('marketplace-product-entry-rows');
+ if(!openButton||!modal||!form)return;
+ const initialRow=rows?.querySelector('.marketplace-product-entry-row')?.cloneNode(true)||null;
+ const show=()=>{
+  if(editModal){editModal.hidden=true;editModal.style.setProperty('display','none','important');}
+  if(rows&&initialRow)rows.replaceChildren(initialRow.cloneNode(true));
+  form.reset();
+  form.querySelectorAll('input[type="file"]').forEach(input=>{input.value='';});
+  form.querySelectorAll('.marketplace-product-tag-input').forEach(input=>{input.dataset.values='[]';});
+  modal.hidden=false;modal.removeAttribute('aria-hidden');
+  modal.style.setProperty('display','flex','important');
+  if(modal.parentElement!==document.body)document.body.appendChild(modal);
+  modal.querySelector('[name="product_name[]"]')?.focus();
+ };
+ const hide=()=>{modal.hidden=true;modal.setAttribute('aria-hidden','true');modal.style.setProperty('display','none','important');};
+ openButton.addEventListener('click',event=>{event.preventDefault();show();},true);
+ document.getElementById('marketplace-product-add-cancel')?.addEventListener('click',event=>{event.preventDefault();hide();},true);
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!modal.hidden)hide();});
+})();
+</script>
 <?php if($marketplaceDuplicateProduct): ?>
 <div class="marketplace-category-delete-success-overlay" id="marketplace-product-duplicate-modal">
  <section class="marketplace-category-delete-success-card" role="dialog" aria-modal="true" aria-labelledby="marketplace-product-duplicate-title">
