@@ -2257,6 +2257,25 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 #marketplace-inventory-tbody .marketplace-inventory-actions>a[href*="edit_inventory"]{
  order:3!important;
 }
+
+/* Give the Inventory Actions column enough room for the Add control and vertically stacked buttons. */
+.marketplace-inventory-table thead th:last-child,
+.marketplace-inventory-table tbody#marketplace-inventory-tbody td:last-child{
+ width:155px!important;
+ min-width:155px!important;
+ max-width:155px!important;
+ box-sizing:border-box!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-actions{
+ width:100%!important;
+ min-width:0!important;
+ max-width:100%!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-actions>form.marketplace-add-stock-form{
+ width:117px!important;
+ min-width:117px!important;
+ max-width:117px!important;
+}
 </style>
 <script>
 (()=>{
