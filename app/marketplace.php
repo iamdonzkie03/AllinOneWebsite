@@ -2261,9 +2261,9 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 /* Give the Inventory Actions column enough room for the Add control and vertically stacked buttons. */
 .marketplace-inventory-table thead th:last-child,
 .marketplace-inventory-table tbody#marketplace-inventory-tbody td:last-child{
- width:155px!important;
- min-width:155px!important;
- max-width:155px!important;
+ width:180px!important;
+ min-width:180px!important;
+ max-width:180px!important;
  box-sizing:border-box!important;
 }
 #marketplace-inventory-tbody .marketplace-inventory-actions{
