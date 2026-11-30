@@ -2224,6 +2224,39 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 #marketplace-inventory-tbody .marketplace-inventory-actions>a[href*="edit_inventory"]{
  background:#c93645!important;border:1px solid #c93645!important;color:#fff!important;
 }
+
+/* Stack Inventory Actions vertically: Add, View, then Edit. */
+#marketplace-inventory-tbody .marketplace-inventory-actions{
+ display:flex!important;
+ flex-direction:column!important;
+ flex-wrap:nowrap!important;
+ align-items:flex-start!important;
+ justify-content:flex-start!important;
+ gap:6px!important;
+ width:max-content!important;
+ min-width:0!important;
+ max-width:100%!important;
+ overflow:visible!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-actions>form.marketplace-add-stock-form{
+ order:1!important;
+ display:inline-flex!important;
+ flex-direction:row!important;
+ flex-wrap:nowrap!important;
+ align-items:center!important;
+ gap:5px!important;
+ width:auto!important;
+ max-width:100%!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-actions>a[href*="add_inventory_product"]{
+ order:1!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-actions>a.marketplace-inventory-view-open{
+ order:2!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-actions>a[href*="edit_inventory"]{
+ order:3!important;
+}
 </style>
 <script>
 (()=>{
