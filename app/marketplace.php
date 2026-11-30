@@ -2133,6 +2133,22 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 #marketplace-inventory-edit-modal #marketplace-edit-expiration-date-trigger{background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.18)!important;border-radius:8px!important;color:inherit!important;box-shadow:none!important}
 
 #marketplace-inventory-edit-modal .marketplace-inventory-date-wrap>input[type="date"],#marketplace-inventory-edit-modal #marketplace-edit-expiration-date-picker{position:absolute!important;right:0!important;bottom:0!important;width:1px!important;min-width:1px!important;max-width:1px!important;height:1px!important;min-height:1px!important;max-height:1px!important;padding:0!important;margin:0!important;border:0!important;opacity:0!important;clip-path:inset(50%)!important;overflow:hidden!important;pointer-events:none!important}
+/* Apply the requested expiration-date colors identically in Add and Edit Inventory. */
+#marketplace-inventory-add-modal #marketplace-expiration-date-display,
+#marketplace-inventory-edit-modal #marketplace-edit-expiration-date-display{
+ background:#29252a!important;
+ color:#d8d1d7!important;
+ -webkit-text-fill-color:#d8d1d7!important;
+ border:1px solid #4a444a!important;
+ box-shadow:none!important;
+}
+#marketplace-inventory-add-modal #marketplace-expiration-date-trigger,
+#marketplace-inventory-edit-modal #marketplace-edit-expiration-date-trigger{
+ background:rgba(255,255,255,.07)!important;
+ border:1px solid #4a444a!important;
+ color:inherit!important;
+ box-shadow:none!important;
+}
 </style>
 <script>
 (()=>{
