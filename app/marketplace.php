@@ -2121,6 +2121,12 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 #marketplace-inventory-edit-modal #marketplace-expiration-date-picker{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;right:0;bottom:0}
 @media(max-width:850px){#marketplace-inventory-edit-modal .marketplace-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#marketplace-inventory-edit-modal .marketplace-form{grid-template-columns:1fr}}
+
+/* Edit Inventory: keep the native date control invisible so only the formatted field and matching calendar button are shown. */
+#marketplace-inventory-edit-modal .marketplace-inventory-date-wrap{display:flex!important;align-items:center!important;flex-direction:row!important;gap:6px!important;position:relative!important}
+#marketplace-inventory-edit-modal .marketplace-inventory-date-wrap>input[type="text"]{display:block!important;flex:1 1 auto!important;min-width:0!important;width:auto!important;box-sizing:border-box!important}
+#marketplace-inventory-edit-modal .marketplace-inventory-date-wrap>.marketplace-inventory-date-trigger{display:inline-flex!important;flex:0 0 38px!important;width:38px!important;min-width:38px!important;max-width:38px!important;height:38px!important;min-height:38px!important;max-height:38px!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;border:1px solid rgba(255,255,255,.18)!important;border-radius:8px!important;background:rgba(255,255,255,.07)!important;color:inherit!important;cursor:pointer!important}
+#marketplace-inventory-edit-modal .marketplace-inventory-date-wrap>input[type="date"]{display:block!important;position:absolute!important;right:0!important;bottom:0!important;width:1px!important;min-width:1px!important;max-width:1px!important;height:1px!important;min-height:1px!important;max-height:1px!important;padding:0!important;margin:0!important;border:0!important;opacity:0!important;pointer-events:none!important;overflow:hidden!important}
 </style>
 <script>
 (()=>{
@@ -2777,7 +2783,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
     <label>Backorders<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="backorders" id="marketplace-backorders" value="<?=e($quantityFormat($marketplaceInventoryForm['backorders']??0))?>"></label>
     <label>Reorder Quantity<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="reorder_quantity" id="marketplace-reorder-quantity" readonly value=""></label>
    </fieldset>
-   <label>Expiration Date<div class="marketplace-inventory-date-wrap"><input type="text" id="marketplace-expiration-date-display" placeholder="MMMM dd, YYYY" value="<?=!empty($marketplaceInventoryForm['expiration_date'])?e(date('F d, Y',strtotime((string)$marketplaceInventoryForm['expiration_date']))):''?>" readonly autocomplete="off" aria-label="Expiration Date, formatted as Month day, year"><button type="button" class="marketplace-inventory-date-trigger" id="marketplace-expiration-date-trigger" aria-label="Choose expiration date"><span aria-hidden="true">▦</span></button><input type="date" id="marketplace-expiration-date-picker" aria-hidden="true" tabindex="-1"></div><input type="hidden" name="expiration_date" id="marketplace-expiration-date" value="<?=!empty($marketplaceInventoryForm['expiration_date'])?e(date('F d, Y',strtotime((string)$marketplaceInventoryForm['expiration_date']))):''?>"></label>
+   <label>Expiration Date<div class="marketplace-inventory-date-wrap"><input type="text" id="marketplace-edit-expiration-date-display" placeholder="MMMM dd, YYYY" value="<?=!empty($marketplaceInventoryForm['expiration_date'])?e(date('F d, Y',strtotime((string)$marketplaceInventoryForm['expiration_date']))):''?>" readonly autocomplete="off" aria-label="Expiration Date, formatted as Month day, year"><button type="button" class="marketplace-inventory-date-trigger" id="marketplace-edit-expiration-date-trigger" aria-label="Choose expiration date"><span aria-hidden="true">▦</span></button><input type="date" id="marketplace-edit-expiration-date-picker" aria-hidden="true" tabindex="-1"></div><input type="hidden" name="expiration_date" id="marketplace-edit-expiration-date" value="<?=!empty($marketplaceInventoryForm['expiration_date'])?e(date('F d, Y',strtotime((string)$marketplaceInventoryForm['expiration_date']))):''?>"></label>
    <label>Reorder Status<select id="marketplace-reorder-status-display" disabled aria-disabled="true" tabindex="-1" style="background:#3b393b!important;color:#d8d1d7!important;opacity:.78;cursor:not-allowed"><option value="Sufficient">Sufficient</option><option value="Low Stock">Low Stock</option><option value="Critical">Critical</option><option value="On Order">On Order</option><option value="Overstocked">Overstocked</option></select><input type="hidden" name="inventory_status" id="marketplace-reorder-status" value="Sufficient"></label>
    <label>Stock Status<select name="stock_status" required><?php foreach(['Available','On Hand','Reserved','In Transit','Expired','Damaged','Quarantined','Out of Stock'] as $stockOption): ?><option <?=((string)($marketplaceInventoryForm['stock_status']??'Available')===$stockOption)?'selected':''?>><?=e($stockOption)?></option><?php endforeach; ?></select></label>
    <div class="wide marketplace-category-modal-actions"><a class="btn light" href="admin.php?section=marketplace&amp;marketplace_tab=inventory">Cancel</a><button class="btn" type="submit">Update Inventory</button></div>
@@ -2866,15 +2872,15 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    field.addEventListener('change',refresh);
    field.addEventListener('keyup',refresh);
  });
- const display=$('#marketplace-expiration-date-display');
- const picker=$('#marketplace-expiration-date-picker');
- const hidden=$('#marketplace-expiration-date');
+ const display=$('#marketplace-edit-expiration-date-display');
+ const picker=$('#marketplace-edit-expiration-date-picker');
+ const hidden=$('#marketplace-edit-expiration-date');
  const openPicker=()=>{
    if(typeof picker.showPicker==='function'){try{picker.showPicker();return;}catch(e){}}
    picker.focus();picker.click();
  };
  display.addEventListener('click',openPicker);
- $('#marketplace-expiration-date-trigger').addEventListener('click',openPicker);
+ $('#marketplace-edit-expiration-date-trigger').addEventListener('click',openPicker);
  picker.addEventListener('change',()=>{
    if(!picker.value){display.value='';hidden.value='';return;}
    const [year,month,day]=picker.value.split('-').map(Number);
