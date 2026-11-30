@@ -2923,7 +2923,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    reorderStatusDisplay.style.setProperty('border-color',statusColors[status],'important');
    reorderStatusDisplay.style.setProperty('color','#fff','important');
  };
- const productPrice=<?=json_encode((float)($marketplaceAddInventoryProduct['selling_price']??$marketplaceAddInventoryProduct['retail_price']??0))?>;
+ const productPrice=<?=json_encode((float)($marketplaceInventoryForm['selling_price']??$marketplaceInventoryForm['unit_price']??$marketplaceInventoryForm['retail_price']??0))?>;
  const originalStock=0;
  const refresh=()=>{
    // Always read the current raw values (not formatted display strings) before recalculating.
