@@ -1885,6 +1885,55 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 }
 
 
+/* Explicit layouts for every non-details Edit Product tab. */
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="2"]:not([hidden]),
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="3"]:not([hidden]),
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="4"]:not([hidden]){
+ display:block!important;
+ grid-column:1/-1!important;
+ visibility:visible!important;
+ opacity:1!important;
+}
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="2"]:not([hidden])>.wide,
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="3"]:not([hidden])>.wide{
+ display:grid!important;
+ grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ align-items:start;
+ gap:12px!important;
+ width:100%!important;
+ min-width:0!important;
+}
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="2"]:not([hidden]) .marketplace-product-commercial-grid,
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="3"]:not([hidden]) .marketplace-product-commercial-grid{
+ display:grid!important;
+ grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ width:100%!important;
+ min-width:0!important;
+}
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="4"]:not([hidden]) .marketplace-product-edit-main-photos{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ gap:16px!important;
+ width:100%!important;
+ min-width:0!important;
+}
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="4"]:not([hidden]) .marketplace-edit-current-photos,
+#marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="4"]:not([hidden]) .marketplace-edit-new-photos{
+ display:grid!important;
+ visibility:visible!important;
+}
+@media(max-width:900px){
+ #marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="2"]:not([hidden])>.wide,
+ #marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="3"]:not([hidden])>.wide,
+ #marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="2"]:not([hidden]) .marketplace-product-commercial-grid,
+ #marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="3"]:not([hidden]) .marketplace-product-commercial-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:700px){
+ #marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="2"]:not([hidden])>.wide,
+ #marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="3"]:not([hidden])>.wide,
+ #marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="2"]:not([hidden]) .marketplace-product-commercial-grid,
+ #marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="3"]:not([hidden]) .marketplace-product-commercial-grid{grid-template-columns:minmax(0,1fr)!important}
+}
 /* Final hidden-state rule overrides every panel layout declaration. */
 #marketplace-product-edit-modal .marketplace-product-panel[hidden]{display:none!important}
 
@@ -2175,6 +2224,9 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    if(guidance)guidance.textContent=available>0?'You may upload up to '+available+' New Photo(s), based on the available spaces among the 5 Main Photos.':'The product already has 5 Main Photos. Mark Current Photos with X to create replacement spaces.';
   };
   syncNewPhotoUploadLimit();
+  // Rebuild the Edit Product tabs after the record fields and photo previews are populated.
+  // This ensures each tab points to the actual panel in the Edit form, not the Add form.
+  initProductTabs(row);
   if(modal){modal.hidden=true;modal.style.display='none';}
   productEditModal.hidden=false;productEditModal.style.display='flex';row.querySelector('.marketplace-product-tab')?.click();row.querySelector('[name="product_name[]"]')?.focus();
  };
