@@ -2258,7 +2258,23 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
  order:3!important;
 }
 
-/* Give the Inventory Actions column enough room for the Add control and vertically stacked buttons. */
+/* Keep the Inventory table within its panel; scroll the table area rather than clipping its columns. */
+.marketplace-inventory-table-wrap{
+ display:block!important;
+ width:100%!important;
+ max-width:100%!important;
+ min-width:0!important;
+ overflow-x:auto!important;
+ overflow-y:visible!important;
+ box-sizing:border-box!important;
+ -webkit-overflow-scrolling:touch;
+}
+.marketplace-inventory-table{
+ width:1250px!important;
+ min-width:1250px!important;
+ max-width:none!important;
+ table-layout:fixed!important;
+}
 .marketplace-inventory-table thead th:last-child,
 .marketplace-inventory-table tbody#marketplace-inventory-tbody td:last-child{
  width:180px!important;
@@ -2267,6 +2283,9 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
  box-sizing:border-box!important;
 }
 #marketplace-inventory-tbody .marketplace-inventory-actions{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:flex-start!important;
  width:100%!important;
  min-width:0!important;
  max-width:100%!important;
