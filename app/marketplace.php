@@ -1181,6 +1181,7 @@ $numberToWords = static function(int $number): string {
 .marketplace-inventory-actions>form{display:flex;align-items:center;gap:0}
 .marketplace-inventory-actions>form>input{display:none}
 .marketplace-inventory-actions>form>button{background:#23864f!important;border:1px solid #23864f!important;color:#fff!important}
+.marketplace-inventory-actions>a[href*="add_inventory_product"]{background:#23864f!important;border:1px solid #23864f!important;color:#fff!important}
 .marketplace-inventory-actions>a.marketplace-inventory-view-open{background:#fff!important;border:1px solid #d8d8d8!important;color:#242124!important}
 .marketplace-inventory-actions>a[href*="edit_inventory"]{background:#c93645!important;border:1px solid #c93645!important;color:#fff!important}
 @media(max-width:700px){.marketplace-inventory-actions{flex-wrap:wrap}.marketplace-inventory-actions>a,.marketplace-inventory-actions>form{flex-basis:66px}}.marketplace-empty{padding:25px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}.marketplace-alert{padding:12px 14px;border-radius:10px;margin:0 0 15px;font-size:12px}.marketplace-alert.success{background:rgba(45,150,99,.13);border:1px solid rgba(45,190,125,.25);color:#b5f0d0}.marketplace-alert.error{background:rgba(190,55,65,.14);border:1px solid rgba(220,75,85,.3);color:#ffc2c7}
