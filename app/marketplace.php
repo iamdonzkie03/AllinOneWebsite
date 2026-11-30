@@ -1173,7 +1173,17 @@ $numberToWords = static function(int $number): string {
 .marketplace-form .marketplace-inventory-formula-note{grid-column:1/-1;margin:0;color:#bbaeb4;font-size:11px;line-height:1.5}
 .marketplace-form .marketplace-inventory-formula-equation{grid-column:1/-1;margin:-6px 0 2px;padding:9px 11px;border-left:3px solid #a83b55;border-radius:4px;background:rgba(168,59,85,.10);color:#f1dce2;font-size:11px;font-weight:600;line-height:1.6;overflow-wrap:anywhere}
 @media(max-width:640px){.marketplace-form .marketplace-inventory-formula-fieldset{grid-template-columns:1fr}}
-.marketplace-table{width:100%;min-width:850px;border-collapse:collapse}.marketplace-table th,.marketplace-table td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:11px}.marketplace-table th{color:#cbbdc2;font-size:10px;text-transform:uppercase;letter-spacing:.06em}.marketplace-table td strong{font-size:12px;color:#f4e9ed}.marketplace-table small{display:block;color:var(--muted);line-height:1.55;margin-top:3px}.marketplace-photo{width:58px;height:58px;object-fit:cover;border-radius:9px;background:#211a20;border:1px solid var(--line)}.marketplace-actions{display:flex;gap:6px;flex-wrap:wrap}.marketplace-actions a,.marketplace-actions button{font-size:10px;padding:6px 8px}.marketplace-empty{padding:25px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}.marketplace-alert{padding:12px 14px;border-radius:10px;margin:0 0 15px;font-size:12px}.marketplace-alert.success{background:rgba(45,150,99,.13);border:1px solid rgba(45,190,125,.25);color:#b5f0d0}.marketplace-alert.error{background:rgba(190,55,65,.14);border:1px solid rgba(220,75,85,.3);color:#ffc2c7}
+.marketplace-table{width:100%;min-width:850px;border-collapse:collapse}.marketplace-table th,.marketplace-table td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:11px}.marketplace-table th{color:#cbbdc2;font-size:10px;text-transform:uppercase;letter-spacing:.06em}.marketplace-table td strong{font-size:12px;color:#f4e9ed}.marketplace-table small{display:block;color:var(--muted);line-height:1.55;margin-top:3px}.marketplace-photo{width:58px;height:58px;object-fit:cover;border-radius:9px;background:#211a20;border:1px solid var(--line)}.marketplace-actions{display:flex;gap:6px;flex-wrap:wrap}.marketplace-actions a,.marketplace-actions button{font-size:10px;padding:6px 8px}
+/* Inventory row actions share one consistent footprint and distinct action colors. */
+.marketplace-inventory-actions{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.marketplace-inventory-actions>a,.marketplace-inventory-actions>form{flex:0 0 66px;width:66px;min-width:66px;max-width:66px}
+.marketplace-inventory-actions>a,.marketplace-inventory-actions>form>button{display:inline-flex!important;align-items:center;justify-content:center;width:66px!important;min-width:66px!important;max-width:66px!important;height:30px;min-height:30px;box-sizing:border-box;padding:0 8px!important;margin:0;font-size:10px;line-height:1;font-weight:700;text-decoration:none}
+.marketplace-inventory-actions>form{display:flex;align-items:center;gap:0}
+.marketplace-inventory-actions>form>input{display:none}
+.marketplace-inventory-actions>form>button{background:#23864f!important;border:1px solid #23864f!important;color:#fff!important}
+.marketplace-inventory-actions>a.marketplace-inventory-view-open{background:#fff!important;border:1px solid #d8d8d8!important;color:#242124!important}
+.marketplace-inventory-actions>a[href*="edit_inventory"]{background:#c93645!important;border:1px solid #c93645!important;color:#fff!important}
+@media(max-width:700px){.marketplace-inventory-actions{flex-wrap:wrap}.marketplace-inventory-actions>a,.marketplace-inventory-actions>form{flex-basis:66px}}.marketplace-empty{padding:25px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}.marketplace-alert{padding:12px 14px;border-radius:10px;margin:0 0 15px;font-size:12px}.marketplace-alert.success{background:rgba(45,150,99,.13);border:1px solid rgba(45,190,125,.25);color:#b5f0d0}.marketplace-alert.error{background:rgba(190,55,65,.14);border:1px solid rgba(220,75,85,.3);color:#ffc2c7}
 @media(max-width:700px){.marketplace-form{grid-template-columns:1fr}.marketplace-form .wide{grid-column:auto}}
 .marketplace-product-add-card{width:min(1600px,96vw)!important;max-width:1600px!important;max-height:88vh;overflow-x:hidden;overflow-y:auto}
 #marketplace-inventory-add-modal .marketplace-product-add-card{width:min(800px,94vw)!important;max-width:800px!important;box-sizing:border-box}
@@ -1194,24 +1204,11 @@ $numberToWords = static function(int $number): string {
 @media(max-width:850px){#marketplace-inventory-add-modal .marketplace-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#marketplace-inventory-add-modal .marketplace-form{grid-template-columns:1fr}}
 /* Keep Edit Inventory visually consistent with the Add Inventory modal. */
-#marketplace-inventory-edit-modal .marketplace-product-add-card{width:min(800px,94vw)!important;max-width:800px!important;box-sizing:border-box}
-#marketplace-inventory-edit-modal .marketplace-form{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+#marketplace-inventory-edit-modal .marketplace-product-add-card{width:min(1050px,96vw)!important;max-width:1050px!important;box-sizing:border-box}
+#marketplace-inventory-edit-modal .marketplace-form{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 #marketplace-inventory-edit-modal .marketplace-form input[readonly]{background:#29252a!important;color:#999!important;cursor:not-allowed}
 #marketplace-inventory-edit-modal .marketplace-form>label{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:6px!important;text-align:left!important;min-width:0}
 #marketplace-inventory-edit-modal .marketplace-form>label>input,#marketplace-inventory-edit-modal .marketplace-form>label>select,#marketplace-inventory-edit-modal .marketplace-form>label>textarea{display:block;width:100%;box-sizing:border-box;margin:0}
-#marketplace-inventory-edit-modal .marketplace-form>label:nth-of-type(1){grid-column:1/4}
-#marketplace-inventory-edit-modal .marketplace-form>label:nth-of-type(2){grid-column:4/6}
-#marketplace-inventory-edit-modal .marketplace-form>label:nth-of-type(3){grid-column:1/3}
-#marketplace-inventory-edit-modal .marketplace-form>label:nth-of-type(4){grid-column:3/5}
-#marketplace-inventory-edit-modal .marketplace-form>label:nth-of-type(5){grid-column:5/6}
-#marketplace-inventory-edit-modal .marketplace-form>label:nth-of-type(6){grid-column:1/2}
-#marketplace-inventory-edit-modal .marketplace-form>label:nth-of-type(7){grid-column:2/3}
-#marketplace-inventory-edit-modal .marketplace-form>label:nth-of-type(8){grid-column:3/4}
-#marketplace-inventory-edit-modal .marketplace-form>label:nth-of-type(9){grid-column:4/5}
-#marketplace-inventory-edit-modal .marketplace-form>label:nth-of-type(10){grid-column:5/6}
-#marketplace-inventory-edit-modal .marketplace-form>label:nth-of-type(11){grid-column:1/3}
-#marketplace-inventory-edit-modal .marketplace-form>label:nth-of-type(12){grid-column:3/5}
-#marketplace-inventory-edit-modal .marketplace-form>label:nth-of-type(13){grid-column:5/6}
 #marketplace-inventory-edit-modal .marketplace-form input[readonly]{background:#29252a!important;color:#999!important;cursor:not-allowed}
 #marketplace-inventory-edit-modal .marketplace-form>.wide{grid-column:1/-1}
 @media(max-width:700px){#marketplace-inventory-edit-modal .marketplace-form{grid-template-columns:1fr}#marketplace-inventory-edit-modal .marketplace-form>label{grid-column:1/-1!important}}
