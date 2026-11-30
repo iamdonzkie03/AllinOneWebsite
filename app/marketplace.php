@@ -2086,6 +2086,39 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 .marketplace-product-view-photo small{display:block;margin-top:4px;color:#f3d34a;font-size:10px;overflow-wrap:anywhere}
 .marketplace-product-view-actions{display:flex;justify-content:flex-end;margin-top:16px}
 @media(max-width:700px){.marketplace-product-view-content{grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "b" "c" "d" "e"}.marketplace-product-view-grid{grid-template-columns:1fr}.marketplace-product-view-variation-group{grid-template-columns:90px minmax(0,1fr)}}
+
+/* Final inventory action control sizing and distinct action colors. */
+.marketplace-inventory-actions{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:5px!important;flex-wrap:nowrap!important;min-width:0!important}
+.marketplace-inventory-actions>a,
+.marketplace-inventory-actions>form,
+.marketplace-inventory-actions>form>button{
+ flex:0 0 35px!important;width:35px!important;min-width:35px!important;max-width:35px!important;
+ height:20px!important;min-height:20px!important;max-height:20px!important;
+ box-sizing:border-box!important;padding:0!important;margin:0!important;
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ border-radius:4px!important;font-size:10px!important;line-height:1!important;font-weight:700!important;
+ text-align:center!important;text-decoration:none!important;white-space:nowrap!important;
+}
+.marketplace-inventory-actions>form{display:flex!important;overflow:visible!important}
+.marketplace-inventory-actions>form>input{display:none!important}
+.marketplace-inventory-actions>a[href*="add_inventory_product"],
+.marketplace-inventory-actions>form>button{background:#23864f!important;border:1px solid #23864f!important;color:#fff!important}
+.marketplace-inventory-actions>a.marketplace-inventory-view-open{background:#fff!important;border:1px solid #d8d8d8!important;color:#242124!important}
+.marketplace-inventory-actions>a[href*="edit_inventory"]{background:#c93645!important;border:1px solid #c93645!important;color:#fff!important}
+#marketplace-inventory-edit-modal .marketplace-product-add-card{width:min(1050px,96vw)!important;max-width:1050px!important;box-sizing:border-box}
+#marketplace-inventory-edit-modal .marketplace-inventory-product-summary{margin:0 0 16px;padding:10px 12px;border:1px solid rgba(225,185,55,.28);border-radius:9px;background:rgba(225,185,55,.07);color:var(--text);font-size:12px;line-height:1.6}
+#marketplace-inventory-edit-modal .marketplace-inventory-product-summary strong{color:#f0c94a;font-weight:700}
+#marketplace-inventory-edit-modal .marketplace-form{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#marketplace-inventory-edit-modal .marketplace-form>label{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:6px!important;text-align:left!important;min-width:0}
+#marketplace-inventory-edit-modal .marketplace-form>label>input,#marketplace-inventory-edit-modal .marketplace-form>label>select{display:block;width:100%;box-sizing:border-box;margin:0}
+#marketplace-inventory-edit-modal .marketplace-form input[readonly]{background:#29252a!important;color:#d8d1d7!important;cursor:not-allowed}
+#marketplace-inventory-edit-modal .marketplace-form>.wide{grid-column:1/-1}
+#marketplace-inventory-edit-modal .marketplace-inventory-date-wrap{display:flex;align-items:center;gap:6px;position:relative}
+#marketplace-inventory-edit-modal .marketplace-inventory-date-wrap>input[type="text"]{flex:1;min-width:0}
+#marketplace-inventory-edit-modal .marketplace-inventory-date-trigger{width:38px;min-width:38px;height:38px}
+#marketplace-inventory-edit-modal #marketplace-expiration-date-picker{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;right:0;bottom:0}
+@media(max-width:850px){#marketplace-inventory-edit-modal .marketplace-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#marketplace-inventory-edit-modal .marketplace-form{grid-template-columns:1fr}}
 </style>
 <script>
 (()=>{
@@ -2703,29 +2736,273 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 <div class="account-status-modal marketplace-category-modal" id="marketplace-inventory-edit-modal">
  <div class="account-status-modal-card marketplace-product-add-card" role="dialog" aria-modal="true" aria-labelledby="marketplace-inventory-edit-title">
   <h2 id="marketplace-inventory-edit-title">Edit Inventory</h2>
-  <form class="marketplace-form" method="post" action="admin.php?section=marketplace&amp;marketplace_tab=inventory">
+  <p class="marketplace-inventory-product-summary">You are about to add inventory records for the Product Name: <strong><?=e((string)$marketplaceInventoryForm['product_name'])?></strong> / <strong><?=e((string)($marketplaceInventoryForm['manufacturer']??'—'))?></strong> / <strong><?=e((string)($marketplaceInventoryForm['supply_chain_type']??'—'))?></strong> with Product ID: <strong><?=e((string)($marketplaceInventoryForm['product_code']??''))?></strong>.</p><?php if(!empty($marketplaceAddInventoryProduct['variation_label'])): ?><p class="marketplace-inventory-product-summary">Variation: <strong><?=e((string)$marketplaceAddInventoryProduct['variation_label'])?></strong></p><?php endif; ?>
+  <form class="marketplace-form" id="marketplace-edit-inventory-form" method="post" action="admin.php?section=marketplace&amp;marketplace_tab=inventory">
    <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="marketplace_save_inventory"><input type="hidden" name="inventory_id" value="<?=(int)$marketplaceInventoryForm['id']?>">
-   <label>Product Name *<input type="text" value="<?=e((string)($marketplaceInventoryForm['product_name'] ?? ''))?>" readonly aria-readonly="true"><input type="hidden" name="inventory_product_id" value="<?=(int)$marketplaceInventoryForm['product_id']?>"></label>
-   <label>Batch Number *<input name="batch_number" required maxlength="100" value="<?=e((string)($marketplaceInventoryForm['batch_number']??$marketplaceInventoryForm['sku']))?>"></label>
-   <label>Manufacturer's Name<input name="manufacturer" maxlength="180" value="<?=e((string)($marketplaceInventoryForm['manufacturer']??''))?>"></label>
-   <label>Supply Chain Type *<select name="supply_chain_type" required><option value="">Select type</option><?php foreach($marketplaceSupplyEntities as $entity): ?><option value="<?=e($entity)?>" <?=((string)($marketplaceInventoryForm['supply_chain_type']??$marketplaceInventoryForm['supply_chain_entity']??'')===$entity)?'selected':''?>><?=e($entity)?></option><?php endforeach; ?></select></label>
-   <label>Quantity in Stock<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="stock_on_hand" min="0" required value="<?=((float)$marketplaceInventoryForm['stock_on_hand']>0)?e($quantityFormat($marketplaceInventoryForm['stock_on_hand'])):''?>"></label>
-   <label>Storage Location<input type="text" name="storage_location" maxlength="180" value="<?=e((string)($marketplaceInventoryForm['storage_location']??''))?>" placeholder="e.g. Warehouse A - Rack 03"></label>
-   <label>Reorder Point<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="reorder_point" min="0" value="<?=e($quantityFormat($marketplaceInventoryForm['reorder_point']??0))?>"></label>
-   <label>Reorder Quantity<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="reorder_quantity" min="0" value="<?=e($quantityFormat($marketplaceInventoryForm['reorder_quantity']??0))?>"></label>
-   <label>Value-Added Tax (%)<input type="text" inputmode="decimal" class="marketplace-tax-formatted" data-decimals="2" name="vat_rate" min="0" value="<?=((float)($marketplaceInventoryForm['vat_rate']??0)>0)?e(number_format((float)$marketplaceInventoryForm['vat_rate'] * 100, 2, '.', '') . '%'):''?>"></label>
-   <label>Percentage Tax (%)<input type="text" inputmode="decimal" class="marketplace-tax-formatted" data-decimals="2" name="percentage_tax_rate" min="0" value="<?=((float)($marketplaceInventoryForm['percentage_tax_rate']??0)>0)?e(number_format((float)$marketplaceInventoryForm['percentage_tax_rate'] * 100, 2, '.', '') . '%'):''?>"></label>
-   <label>Income Tax (%)<input type="text" inputmode="decimal" class="marketplace-tax-formatted" data-decimals="2" name="income_tax_rate" min="0" value="<?=((float)($marketplaceInventoryForm['income_tax_rate']??0)>0)?e(number_format((float)$marketplaceInventoryForm['income_tax_rate'] * 100, 2, '.', '') . '%'):''?>"></label>
-   <label>Withholding Tax (%)<input type="text" inputmode="decimal" class="marketplace-tax-formatted" data-decimals="2" name="withholding_tax_rate" min="0" value="<?=((float)($marketplaceInventoryForm['withholding_tax_rate']??0)>0)?e(number_format((float)$marketplaceInventoryForm['withholding_tax_rate'] * 100, 2, '.', '') . '%'):''?>"></label>
-   <label>Other Taxes (%)<input type="text" inputmode="decimal" class="marketplace-tax-formatted" data-decimals="2" name="other_tax_rate" min="0" value="<?=((float)($marketplaceInventoryForm['other_tax_rate']??0)>0)?e(number_format((float)$marketplaceInventoryForm['other_tax_rate'] * 100, 2, '.', '') . '%'):''?>"></label>
-   <label>Retail Price (₱) — Before Taxes<input class="marketplace-retail-price marketplace-formatted-number" type="text" inputmode="decimal" data-decimals="2" name="retail_price" min="0" value="<?=((float)$marketplaceInventoryForm['retail_price']>0)?e(number_format((float)$marketplaceInventoryForm['retail_price'], 2, '.', ',')):''?>"></label>
-   <label>Selling Price (₱)<input class="marketplace-selling-price" type="text" inputmode="decimal" name="selling_price" value="<?=e(number_format((float)($marketplaceInventoryForm['selling_price']??$marketplaceInventoryForm['unit_price']), 2, '.', ','))?>" readonly aria-readonly="true" style="background:#29252a!important;color:#999!important;cursor:not-allowed"></label>
-   <label>Status<select name="inventory_status" required><?php foreach($marketplaceInventoryStatuses as $statusOption): ?><option value="<?=e($statusOption)?>" <?=((string)($marketplaceInventoryForm['status']??'Low Stock')===$statusOption)?'selected':''?>><?=e($statusOption)?></option><?php endforeach; ?></select></label>
-   <input type="hidden" name="sold" value="<?=e((string)$marketplaceInventoryForm['sold'])?>">
+   <input type="hidden" name="inventory_product_id" value="<?=(int)$marketplaceInventoryForm['product_id']?>"><input type="hidden" name="inventory_variation_id" value="<?=(int)($marketplaceInventoryForm['variation_id']??0)?>">
+   <input type="hidden" name="sold" value="<?=e((string)($marketplaceInventoryForm['sold']??0))?>">
+   <input type="hidden" name="supply_chain_type" value="<?=e((string)($marketplaceInventoryForm['supply_chain_type']??$marketplaceInventoryForm['supply_chain_entity']??'Manufacturer'))?>">
+   <input type="hidden" name="manufacturer" value="<?=e((string)($marketplaceInventoryForm['manufacturer']??''))?>">
+   <input type="hidden" name="country_of_origin" value="<?=e((string)($marketplaceInventoryForm['country_of_origin']??''))?>">
+   <input type="hidden" name="retail_price" value="<?=e((string)($marketplaceInventoryForm['retail_price']??0))?>">
+   <input type="hidden" name="vat_rate" value="<?=e((string)($marketplaceInventoryForm['vat_rate']??0))?>">
+   <input type="hidden" name="percentage_tax_rate" value="<?=e((string)($marketplaceInventoryForm['percentage_tax_rate']??0))?>">
+   <input type="hidden" name="income_tax_rate" value="<?=e((string)($marketplaceInventoryForm['income_tax_rate']??0))?>">
+   <input type="hidden" name="withholding_tax_rate" value="<?=e((string)($marketplaceInventoryForm['withholding_tax_rate']??0))?>">
+   <input type="hidden" name="other_tax_rate" value="<?=e((string)($marketplaceInventoryForm['other_tax_rate']??0))?>">
+   <label>Quantity to Add *<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" required value="<?=e($quantityFormat($marketplaceInventoryForm['stock_on_hand']??0))?>"></label>
+   <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03"></label>
+   <label>Stock Value<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-stock-value" readonly value="<?=e((string)($marketplaceInventoryForm['storage_location']??''))?>"></label>
+   <label>Batch No. / Lot No. *<input name="batch_number" required maxlength="100" value="<?=e((string)($marketplaceInventoryForm['batch_number']??''))?>"></label>
+   <fieldset class="wide marketplace-inventory-formula-fieldset">
+    <legend>A. Safety Stock Level</legend>
+    <p class="marketplace-inventory-formula-note">Calculated automatically using maximum demand and lead time compared with average demand and lead time.</p>
+    <p class="marketplace-inventory-formula-equation">Safety Stock Level = (Max Daily Usage * Max Lead Time) - (Average Daily Usage * Average Lead Time)</p>
+    <label>Average Daily Usage (quantity/day)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="average_daily_usage" id="marketplace-average-daily-usage" value="<?=e($quantityFormat($marketplaceInventoryForm['average_daily_usage']??0))?>"></label>
+    <label>Max Daily Usage (quantity/day)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="max_daily_usage" id="marketplace-max-daily-usage" value="<?=e($quantityFormat($marketplaceInventoryForm['max_daily_usage']??0))?>"></label>
+    <label>Average Lead Time (number of days)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="average_lead_time" id="marketplace-average-lead-time" value="<?=e($quantityFormat($marketplaceInventoryForm['average_lead_time']??0))?>"></label>
+    <label>Max Lead Time (number of days)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="max_lead_time" id="marketplace-max-lead-time" value="<?=e($quantityFormat($marketplaceInventoryForm['max_lead_time']??0))?>"></label>
+    <label>Safety Stock Level<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="safety_stock_level" id="marketplace-safety-stock-level" readonly value=""></label>
+    <label>Reorder Point<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="reorder_point" id="marketplace-reorder-point" readonly value=""></label>
+   </fieldset>
+   <fieldset class="wide marketplace-inventory-formula-fieldset">
+    <legend>B. Reorder Quantity</legend>
+    <p class="marketplace-inventory-formula-note">Calculated automatically from target stock, stock on hand, incoming stock, and backorders.</p>
+    <p class="marketplace-inventory-formula-equation">Reorder Quantity = Target Stock Level - (Stock on Hand + On Order Stock - Backorders)</p>
+    <label>Stock on Hand<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="stock_on_hand" id="marketplace-stock-on-hand" readonly value=""></label>
+    <label>Target Stock Level<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="target_stock_level" id="marketplace-target-stock-level" value="<?=e($quantityFormat($marketplaceInventoryForm['target_stock_level']??0))?>"></label>
+    <label>On Order Stock<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="on_order_stock" id="marketplace-on-order-stock" value="<?=e($quantityFormat($marketplaceInventoryForm['on_order_stock']??0))?>"></label>
+    <label>Backorders<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="backorders" id="marketplace-backorders" value="<?=e($quantityFormat($marketplaceInventoryForm['backorders']??0))?>"></label>
+    <label>Reorder Quantity<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="reorder_quantity" id="marketplace-reorder-quantity" readonly value=""></label>
+   </fieldset>
+   <label>Expiration Date<div class="marketplace-inventory-date-wrap"><input type="text" id="marketplace-expiration-date-display" placeholder="MMMM dd, YYYY" readonly autocomplete="off" aria-label="Expiration Date, formatted as Month day, year"><button type="button" class="marketplace-inventory-date-trigger" id="marketplace-expiration-date-trigger" aria-label="Choose expiration date"><span aria-hidden="true">▦</span></button><input type="date" id="marketplace-expiration-date-picker" aria-hidden="true" tabindex="-1"></div><input type="hidden" name="expiration_date" id="marketplace-expiration-date"></label>
+   <label>Reorder Status<select id="marketplace-reorder-status-display" disabled aria-disabled="true" tabindex="-1" style="background:#3b393b!important;color:#d8d1d7!important;opacity:.78;cursor:not-allowed"><option value="Sufficient">Sufficient</option><option value="Low Stock">Low Stock</option><option value="Critical">Critical</option><option value="On Order">On Order</option><option value="Overstocked">Overstocked</option></select><input type="hidden" name="inventory_status" id="marketplace-reorder-status" value="Sufficient"></label>
+   <label>Stock Status<select name="stock_status" required><?php foreach(['Available','On Hand','Reserved','In Transit','Expired','Damaged','Quarantined','Out of Stock'] as $stockOption): ?><option <?=((string)($marketplaceInventoryForm['stock_status']??'Available')===$stockOption)?'selected':''?>><?=e($stockOption)?></option><?php endforeach; ?></select></label>
    <div class="wide marketplace-category-modal-actions"><a class="btn light" href="admin.php?section=marketplace&amp;marketplace_tab=inventory">Cancel</a><button class="btn" type="submit">Update Inventory</button></div>
   </form>
  </div>
 </div>
+<script>
+(()=> {
+ const form=document.getElementById('marketplace-edit-inventory-form');
+ if(!form)return;
+ const $=selector=>form.querySelector(selector.startsWith('#')?selector:'[name="'+selector+'"]');
+ const raw=name=>String($(name)?.value||'').replace(/,/g,'').trim();
+ const num=name=>{const value=parseFloat(raw(name));return Number.isFinite(value)?value:0;};
+ const fmt=value=>Math.max(0,value).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const reorderStatusDisplay=$('#marketplace-reorder-status-display');
+ const reorderStatusHidden=$('#marketplace-reorder-status');
+ const statusColors={'Sufficient':'#23864f','Low Stock':'#c47a20','Critical':'#b8323b','Overstocked':'#b59a24','On Order':'#75c9e8'};
+ const updateReorderStatus=(stock,reorderPoint,onOrder)=>{
+   let status='Sufficient';
+   if(onOrder>0)status='On Order';
+   else if(reorderPoint>0 && stock<reorderPoint*0.20)status='Critical';
+   else if(reorderPoint>0 && stock<reorderPoint)status='Low Stock';
+   else if(reorderPoint>0 && stock>reorderPoint*1.20)status='Overstocked';
+   reorderStatusDisplay.value=status;
+   reorderStatusHidden.value=status;
+   reorderStatusDisplay.style.setProperty('background-color',statusColors[status],'important');
+   reorderStatusDisplay.style.setProperty('border-color',statusColors[status],'important');
+   reorderStatusDisplay.style.setProperty('color','#fff','important');
+ };
+ const productPrice=<?=json_encode((float)($marketplaceAddInventoryProduct['selling_price']??$marketplaceAddInventoryProduct['retail_price']??0))?>;
+ const originalStock=0;
+ const refresh=()=>{
+   // Always read the current raw values (not formatted display strings) before recalculating.
+   const quantityEntered=raw('quantity_to_add')!=='';
+   const safetyInputsEntered=['average_daily_usage','max_daily_usage','average_lead_time','max_lead_time'].some(name=>raw(name)!=='');
+   const reorderInputsEntered=['quantity_to_add','target_stock_level','on_order_stock','backorders'].some(name=>raw(name)!=='');
+   const quantity=num('quantity_to_add');
+   const stock=originalStock+quantity;
+   const averageDemand=num('average_daily_usage');
+   const maximumDemand=num('max_daily_usage');
+   const averageLeadDays=num('average_lead_time');
+   const maximumLeadDays=num('max_lead_time');
+   // Safety Stock = (Maximum Daily Usage × Maximum Lead Time)
+   //              - (Average Daily Usage × Average Lead Time).
+   const safetyStock=(maximumDemand*maximumLeadDays)-(averageDemand*averageLeadDays);
+   const safety=Math.max(0,safetyStock);
+   const reorderPoint=(averageDemand*averageLeadDays)+safety;
+   // Reorder Quantity = Target Stock - (Stock on Hand + On Order - Backorders).
+   const reorderQty=Math.max(0,num('target_stock_level')-(stock+num('on_order_stock')-num('backorders')));
+   $('#marketplace-stock-on-hand').value=quantityEntered?fmt(stock):'';
+   $('#marketplace-stock-value').value=quantityEntered?fmt(stock*productPrice):'';
+   $('#marketplace-safety-stock-level').value=safetyInputsEntered?fmt(safety):'';
+   $('#marketplace-reorder-point').value=safetyInputsEntered?fmt(reorderPoint):'';
+   $('#marketplace-reorder-quantity').value=reorderInputsEntered?fmt(reorderQty):'';
+   updateReorderStatus(stock,reorderPoint,num('on_order_stock'));
+ };
+ const groupInteger=value=>value.replace(/\B(?=(\d{3})+(?!\d))/g,',');
+ form.querySelectorAll('input[data-decimals]').forEach(input=>{
+   input.addEventListener('input',()=>{
+     const start=input.selectionStart??input.value.length;
+     const before=input.value.slice(0,start);
+     const clean=input.value.replace(/,/g,'').replace(/[^0-9.]/g,'');
+     const pieces=clean.split('.');
+     const integer=pieces.shift();
+     const decimals=pieces.join('').slice(0,2);
+     const formatted=groupInteger(integer)+(clean.includes('.')?'.'+decimals:'');
+     const commasBefore=(before.match(/,/g)||[]).length;
+     input.value=formatted;
+     const commasAfter=(formatted.slice(0,Math.max(0,start+((formatted.match(/,/g)||[]).length-commasBefore))).match(/,/g)||[]).length;
+     const newPosition=Math.min(formatted.length,start+(commasAfter-commasBefore));
+     try{input.setSelectionRange(newPosition,newPosition);}catch(e){}
+     refresh();
+   });
+   input.addEventListener('blur',()=>{
+     const value=raw(input.name);
+     input.value=value===''?'':fmt(parseFloat(value)||0);
+     refresh();
+   });
+ });
+ // Explicitly recalculate whenever any formula input changes. This also covers
+ // keyboard, paste, autofill, and native input/change interactions.
+ ['quantity_to_add','average_daily_usage','max_daily_usage','average_lead_time','max_lead_time','target_stock_level','on_order_stock','backorders'].forEach(name=>{
+   const field=$(name);
+   if(!field)return;
+   field.addEventListener('input',refresh);
+   field.addEventListener('change',refresh);
+   field.addEventListener('keyup',refresh);
+ });
+ const display=$('#marketplace-expiration-date-display');
+ const picker=$('#marketplace-expiration-date-picker');
+ const hidden=$('#marketplace-expiration-date');
+ const openPicker=()=>{
+   if(typeof picker.showPicker==='function'){try{picker.showPicker();return;}catch(e){}}
+   picker.focus();picker.click();
+ };
+ display.addEventListener('click',openPicker);
+ $('#marketplace-expiration-date-trigger').addEventListener('click',openPicker);
+ picker.addEventListener('change',()=>{
+   if(!picker.value){display.value='';hidden.value='';return;}
+   const [year,month,day]=picker.value.split('-').map(Number);
+   const selected=new Date(year,month-1,day);
+   display.value=selected.toLocaleDateString('en-US',{month:'long',day:'2-digit',year:'numeric'});
+   hidden.value=display.value;
+ });
+ form.addEventListener('submit',()=>{
+   // The visible date is always submitted in the required Month dd, YYYY format.
+   hidden.value=display.value;
+ });
+ refresh();
+})();
+</script>
+<?php endif; ?>
+ data-decimals="2" name="backorders" id="marketplace-backorders" value="<?=e($quantityFormat($marketplaceInventoryForm['backorders']??0))?>"></label>
+    <label>Reorder Quantity<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="reorder_quantity" id="marketplace-reorder-quantity" readonly value=""></label>
+   </fieldset>
+   <label>Expiration Date<div class="marketplace-inventory-date-wrap"><input type="text" id="marketplace-expiration-date-display" placeholder="MMMM dd, YYYY" readonly autocomplete="off" aria-label="Expiration Date, formatted as Month day, year"><button type="button" class="marketplace-inventory-date-trigger" id="marketplace-expiration-date-trigger" aria-label="Choose expiration date"><span aria-hidden="true">▦</span></button><input type="date" id="marketplace-expiration-date-picker" aria-hidden="true" tabindex="-1"></div><input type="hidden" name="expiration_date" id="marketplace-expiration-date"></label>
+   <label>Reorder Status<select id="marketplace-reorder-status-display" disabled aria-disabled="true" tabindex="-1" style="background:#3b393b!important;color:#d8d1d7!important;opacity:.78;cursor:not-allowed"><option value="Sufficient">Sufficient</option><option value="Low Stock">Low Stock</option><option value="Critical">Critical</option><option value="On Order">On Order</option><option value="Overstocked">Overstocked</option></select><input type="hidden" name="inventory_status" id="marketplace-reorder-status" value="Sufficient"></label>
+   <label>Stock Status<select name="stock_status" required><?php foreach(['Available','On Hand','Reserved','In Transit','Expired','Damaged','Quarantined','Out of Stock'] as $stockOption): ?><option <?=((string)($marketplaceInventoryForm['stock_status']??'Available')===$stockOption)?'selected':''?>><?=e($stockOption)?></option><?php endforeach; ?></select></label>
+   <div class="wide marketplace-category-modal-actions"><a class="btn light" href="admin.php?section=marketplace&amp;marketplace_tab=inventory">Cancel</a><button class="btn" type="submit">Update Inventory</button></div>
+  </form>
+ </div>
+</div>
+<script>
+(()=> {
+ const form=document.getElementById('marketplace-edit-inventory-form');
+ if(!form)return;
+ const $=selector=>form.querySelector(selector.startsWith('#')?selector:'[name="'+selector+'"]');
+ const raw=name=>String($(name)?.value||'').replace(/,/g,'').trim();
+ const num=name=>{const value=parseFloat(raw(name));return Number.isFinite(value)?value:0;};
+ const fmt=value=>Math.max(0,value).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const reorderStatusDisplay=$('#marketplace-reorder-status-display');
+ const reorderStatusHidden=$('#marketplace-reorder-status');
+ const statusColors={'Sufficient':'#23864f','Low Stock':'#c47a20','Critical':'#b8323b','Overstocked':'#b59a24','On Order':'#75c9e8'};
+ const updateReorderStatus=(stock,reorderPoint,onOrder)=>{
+   let status='Sufficient';
+   if(onOrder>0)status='On Order';
+   else if(reorderPoint>0 && stock<reorderPoint*0.20)status='Critical';
+   else if(reorderPoint>0 && stock<reorderPoint)status='Low Stock';
+   else if(reorderPoint>0 && stock>reorderPoint*1.20)status='Overstocked';
+   reorderStatusDisplay.value=status;
+   reorderStatusHidden.value=status;
+   reorderStatusDisplay.style.setProperty('background-color',statusColors[status],'important');
+   reorderStatusDisplay.style.setProperty('border-color',statusColors[status],'important');
+   reorderStatusDisplay.style.setProperty('color','#fff','important');
+ };
+ const productPrice=<?=json_encode((float)($marketplaceAddInventoryProduct['selling_price']??$marketplaceAddInventoryProduct['retail_price']??0))?>;
+ const originalStock=0;
+ const refresh=()=>{
+   // Always read the current raw values (not formatted display strings) before recalculating.
+   const quantityEntered=raw('quantity_to_add')!=='';
+   const safetyInputsEntered=['average_daily_usage','max_daily_usage','average_lead_time','max_lead_time'].some(name=>raw(name)!=='');
+   const reorderInputsEntered=['quantity_to_add','target_stock_level','on_order_stock','backorders'].some(name=>raw(name)!=='');
+   const quantity=num('quantity_to_add');
+   const stock=originalStock+quantity;
+   const averageDemand=num('average_daily_usage');
+   const maximumDemand=num('max_daily_usage');
+   const averageLeadDays=num('average_lead_time');
+   const maximumLeadDays=num('max_lead_time');
+   // Safety Stock = (Maximum Daily Usage × Maximum Lead Time)
+   //              - (Average Daily Usage × Average Lead Time).
+   const safetyStock=(maximumDemand*maximumLeadDays)-(averageDemand*averageLeadDays);
+   const safety=Math.max(0,safetyStock);
+   const reorderPoint=(averageDemand*averageLeadDays)+safety;
+   // Reorder Quantity = Target Stock - (Stock on Hand + On Order - Backorders).
+   const reorderQty=Math.max(0,num('target_stock_level')-(stock+num('on_order_stock')-num('backorders')));
+   $('#marketplace-stock-on-hand').value=quantityEntered?fmt(stock):'';
+   $('#marketplace-stock-value').value=quantityEntered?fmt(stock*productPrice):'';
+   $('#marketplace-safety-stock-level').value=safetyInputsEntered?fmt(safety):'';
+   $('#marketplace-reorder-point').value=safetyInputsEntered?fmt(reorderPoint):'';
+   $('#marketplace-reorder-quantity').value=reorderInputsEntered?fmt(reorderQty):'';
+   updateReorderStatus(stock,reorderPoint,num('on_order_stock'));
+ };
+ const groupInteger=value=>value.replace(/\B(?=(\d{3})+(?!\d))/g,',');
+ form.querySelectorAll('input[data-decimals]').forEach(input=>{
+   input.addEventListener('input',()=>{
+     const start=input.selectionStart??input.value.length;
+     const before=input.value.slice(0,start);
+     const clean=input.value.replace(/,/g,'').replace(/[^0-9.]/g,'');
+     const pieces=clean.split('.');
+     const integer=pieces.shift();
+     const decimals=pieces.join('').slice(0,2);
+     const formatted=groupInteger(integer)+(clean.includes('.')?'.'+decimals:'');
+     const commasBefore=(before.match(/,/g)||[]).length;
+     input.value=formatted;
+     const commasAfter=(formatted.slice(0,Math.max(0,start+((formatted.match(/,/g)||[]).length-commasBefore))).match(/,/g)||[]).length;
+     const newPosition=Math.min(formatted.length,start+(commasAfter-commasBefore));
+     try{input.setSelectionRange(newPosition,newPosition);}catch(e){}
+     refresh();
+   });
+   input.addEventListener('blur',()=>{
+     const value=raw(input.name);
+     input.value=value===''?'':fmt(parseFloat(value)||0);
+     refresh();
+   });
+ });
+ // Explicitly recalculate whenever any formula input changes. This also covers
+ // keyboard, paste, autofill, and native input/change interactions.
+ ['quantity_to_add','average_daily_usage','max_daily_usage','average_lead_time','max_lead_time','target_stock_level','on_order_stock','backorders'].forEach(name=>{
+   const field=$(name);
+   if(!field)return;
+   field.addEventListener('input',refresh);
+   field.addEventListener('change',refresh);
+   field.addEventListener('keyup',refresh);
+ });
+ const display=$('#marketplace-expiration-date-display');
+ const picker=$('#marketplace-expiration-date-picker');
+ const hidden=$('#marketplace-expiration-date');
+ const openPicker=()=>{
+   if(typeof picker.showPicker==='function'){try{picker.showPicker();return;}catch(e){}}
+   picker.focus();picker.click();
+ };
+ display.addEventListener('click',openPicker);
+ $('#marketplace-expiration-date-trigger').addEventListener('click',openPicker);
+ picker.addEventListener('change',()=>{
+   if(!picker.value){display.value='';hidden.value='';return;}
+   const [year,month,day]=picker.value.split('-').map(Number);
+   const selected=new Date(year,month-1,day);
+   display.value=selected.toLocaleDateString('en-US',{month:'long',day:'2-digit',year:'numeric'});
+   hidden.value=display.value;
+ });
+ form.addEventListener('submit',()=>{
+   // The visible date is always submitted in the required Month dd, YYYY format.
+   hidden.value=display.value;
+ });
+ refresh();
+})();
+</script>
 <?php endif; ?>
 <?php if($marketplaceInventoryCreateSuccess !== null): ?><div class="marketplace-category-delete-success-overlay" id="marketplace-inventory-create-success-modal"><section class="marketplace-category-delete-success-card" role="dialog" aria-modal="true" aria-labelledby="marketplace-inventory-create-success-title"><div class="marketplace-category-delete-success-mark" aria-hidden="true">✓</div><h2 id="marketplace-inventory-create-success-title">Add Inventory Successful</h2><p>Inventory records of <strong style="color:#e34b62;font-weight:900"><?=e($marketplaceInventoryCreateSuccess['product_name'])?></strong> with product ID <strong style="color:#e7c94b;font-weight:900"><?=e($marketplaceInventoryCreateSuccess['product_id'])?></strong> has been successfully updated.</p><a class="marketplace-category-delete-success-ok" href="admin.php?section=marketplace&amp;marketplace_tab=inventory">OK</a></section></div><?php endif; ?>
 <?php if($marketplaceInventoryUpdateSuccess !== null): ?><div class="marketplace-category-delete-success-overlay" id="marketplace-inventory-update-success-modal"><section class="marketplace-category-delete-success-card" role="dialog" aria-modal="true" aria-labelledby="marketplace-inventory-update-success-title"><div class="marketplace-category-delete-success-mark" aria-hidden="true">✓</div><h2 id="marketplace-inventory-update-success-title">Update Inventory Successful</h2><p>Inventory records of <strong style="color:#e34b62;font-weight:900"><?=e($marketplaceInventoryUpdateSuccess['product_name'])?></strong> with product ID <strong style="color:#e7c94b;font-weight:900"><?=e($marketplaceInventoryUpdateSuccess['product_id'])?></strong> has been successfully updated.</p><a class="marketplace-category-delete-success-ok" href="admin.php?section=marketplace&amp;marketplace_tab=inventory">OK</a></section></div><?php endif; ?>
