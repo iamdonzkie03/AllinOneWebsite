@@ -2116,8 +2116,8 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 #marketplace-inventory-edit-modal .marketplace-form input[readonly]{background:#29252a!important;color:#d8d1d7!important;cursor:not-allowed}
 #marketplace-inventory-edit-modal .marketplace-form>.wide{grid-column:1/-1}
 #marketplace-inventory-edit-modal .marketplace-inventory-date-wrap{display:flex;align-items:center;gap:6px;position:relative}
-#marketplace-inventory-edit-modal .marketplace-inventory-date-wrap>input[type="text"]{flex:1;min-width:0}
-#marketplace-inventory-edit-modal .marketplace-inventory-date-trigger{width:38px;min-width:38px;height:38px}
+#marketplace-inventory-edit-modal .marketplace-inventory-date-wrap>input[type="text"]{flex:1;min-width:0;background:#29252a!important;color:#d8d1d7!important;cursor:pointer}
+#marketplace-inventory-edit-modal .marketplace-inventory-date-trigger{width:38px;min-width:38px;height:38px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:rgba(255,255,255,.07);color:inherit;cursor:pointer}
 #marketplace-inventory-edit-modal #marketplace-expiration-date-picker{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;right:0;bottom:0}
 @media(max-width:850px){#marketplace-inventory-edit-modal .marketplace-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#marketplace-inventory-edit-modal .marketplace-form{grid-template-columns:1fr}}
