@@ -1444,6 +1444,38 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
  #marketplace-product-edit-modal .marketplace-exact-variation-row .marketplace-remove-exact-variation{grid-column:1/-1}
  #marketplace-product-edit-modal .marketplace-product-panel[data-panel-index="0"]:not([hidden]){grid-template-columns:minmax(0,1fr)}
 }
+
+/* Stock Levels & Locations: keep all 12 requested columns within the available page width. */
+.marketplace-inventory-table-wrap{width:100%!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:visible!important}
+.marketplace-inventory-table{width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important}
+.marketplace-inventory-table th,.marketplace-inventory-table td{box-sizing:border-box!important;padding:7px 4px!important;font-size:9px!important;line-height:1.35!important;overflow-wrap:anywhere!important;word-break:normal!important}
+.marketplace-inventory-table th{font-size:8px!important;letter-spacing:0!important;white-space:normal!important}
+.marketplace-inventory-table th:nth-child(1),.marketplace-inventory-table td:nth-child(1){width:3%;text-align:center!important}
+.marketplace-inventory-table th:nth-child(2),.marketplace-inventory-table td:nth-child(2){width:20%}
+.marketplace-inventory-table th:nth-child(3),.marketplace-inventory-table td:nth-child(3){width:8%}
+.marketplace-inventory-table th:nth-child(4),.marketplace-inventory-table td:nth-child(4){width:6%}
+.marketplace-inventory-table th:nth-child(5),.marketplace-inventory-table td:nth-child(5){width:7%}
+.marketplace-inventory-table th:nth-child(6),.marketplace-inventory-table td:nth-child(6){width:6%}
+.marketplace-inventory-table th:nth-child(7),.marketplace-inventory-table td:nth-child(7){width:6%}
+.marketplace-inventory-table th:nth-child(8),.marketplace-inventory-table td:nth-child(8){width:6%}
+.marketplace-inventory-table th:nth-child(9),.marketplace-inventory-table td:nth-child(9){width:6%}
+.marketplace-inventory-table th:nth-child(10),.marketplace-inventory-table td:nth-child(10){width:8%}
+.marketplace-inventory-table th:nth-child(11),.marketplace-inventory-table td:nth-child(11){width:6%}
+.marketplace-inventory-table th:nth-child(12),.marketplace-inventory-table td:nth-child(12){width:18%}
+.marketplace-inventory-table .marketplace-inventory-product{min-width:0!important;max-width:none!important}
+.marketplace-inventory-table .marketplace-inventory-product small{white-space:normal!important;overflow-wrap:anywhere!important;font-size:8px!important}
+.marketplace-inventory-table .marketplace-inventory-status{white-space:normal!important;display:inline-block!important;padding:3px 4px!important;font-size:8px!important;line-height:1.25!important;max-width:100%!important}
+.marketplace-inventory-table .marketplace-inventory-actions{display:flex!important;flex-flow:row wrap!important;align-items:center!important;justify-content:flex-start!important;gap:5px!important;width:100%!important;min-width:0!important;max-width:100%!important;overflow:visible!important}
+.marketplace-inventory-table .marketplace-inventory-actions>form.marketplace-add-stock-form{flex:0 0 54px!important;width:54px!important;min-width:54px!important;max-width:54px!important}
+.marketplace-inventory-table .marketplace-inventory-actions>a,.marketplace-inventory-table .marketplace-inventory-actions>form.marketplace-add-stock-form>button,.marketplace-inventory-table .marketplace-inventory-actions>form.marketplace-add-stock-form>input[name="load_quantity"]{flex:0 0 54px!important;width:54px!important;min-width:54px!important;max-width:54px!important}
+@media(max-width:1100px){
+ .marketplace-inventory-table th,.marketplace-inventory-table td{padding:6px 3px!important;font-size:8px!important}
+ .marketplace-inventory-table th{font-size:7px!important}
+ .marketplace-inventory-table th:nth-child(2),.marketplace-inventory-table td:nth-child(2){width:18%}
+ .marketplace-inventory-table th:nth-child(12),.marketplace-inventory-table td:nth-child(12){width:20%}
+ .marketplace-inventory-table th:nth-child(3),.marketplace-inventory-table td:nth-child(3){width:7%}
+ .marketplace-inventory-table th:nth-child(10),.marketplace-inventory-table td:nth-child(10){width:9%}
+}
 </style>
 <nav class="marketplace-tabs" aria-label="Marketplace sections">
 <?php foreach (['overview'=>'Overview','products'=>'Products','inventory'=>'Inventory','purchases'=>'Purchases','invoices'=>'Invoices'] as $key=>$label): ?>
