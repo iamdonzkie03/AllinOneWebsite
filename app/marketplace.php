@@ -3154,7 +3154,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <input type="hidden" name="other_tax_rate" value="<?=e((string)((float)($marketplaceInventoryForm['other_tax_rate']??0)*100))?>">
    <div class="wide marketplace-batch-entry-group">
     <label for="marketplace-edit-batch-number">Batch No. / Lot No. *</label>
-    <input type="text" name="batch_number" id="marketplace-edit-batch-number" value="<?=e((string)($marketplaceInventoryForm['batch_number']??''))?>" readonly aria-readonly="true" style="background:#e5e7eb!important;color:#6b7280!important;border-color:#cbd5e1!important;cursor:not--allowed!important">
+    <input type="text" name="batch_number" id="marketplace-edit-batch-number" value="<?=e((string)($marketplaceInventoryForm['batch_number']??''))?>" readonly aria-readonly="true" style="background:#e5e7eb!important;color:#6b7280!important;border-color:#cbd5e1!important;cursor:not-allowed!important">
    </div>
    <label>Added Quantity (Latest Update)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" readonly value="<?=e($quantityFormat($marketplaceInventoryForm['added_quantity']??0))?>"></label>
    <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03" value="<?=e((string)($marketplaceInventoryForm['storage_location']??''))?>"></label>
