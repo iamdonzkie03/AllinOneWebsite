@@ -2987,11 +2987,11 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  const originalStock=0;
  const refresh=()=>{
    // Always read the current raw values (not formatted display strings) before recalculating.
-   const quantityEntered=raw('quantity_to_add')!=='';
+
    const safetyInputsEntered=['average_daily_usage','max_daily_usage','average_lead_time','max_lead_time'].some(name=>raw(name)!=='');
    const reorderInputsEntered=['quantity_to_add','target_stock_level','on_order_stock','backorders'].some(name=>raw(name)!=='');
    const quantity=num('quantity_to_add');
-   const stock=originalStock+quantity;
+   const stock=originalStock;
    const averageDemand=num('average_daily_usage');
    const maximumDemand=num('max_daily_usage');
    const averageLeadDays=num('average_lead_time');
@@ -3003,8 +3003,8 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    const reorderPoint=(averageDemand*averageLeadDays)+safety;
    // Reorder Quantity = Target Stock - (Stock on Hand + On Order - Backorders).
    const reorderQty=Math.max(0,num('target_stock_level')-(stock+num('on_order_stock')-num('backorders')));
-   $('#marketplace-stock-on-hand').value=quantityEntered?fmt(stock):'';
-   $('#marketplace-stock-value').value=quantityEntered?fmt(stock*productPrice):'';
+   $('#marketplace-stock-on-hand').value=fmt(stock);
+   $('#marketplace-stock-value').value=fmt(stock*productPrice);
    $('#marketplace-safety-stock-level').value=safetyInputsEntered?fmt(safety):'';
    $('#marketplace-reorder-point').value=safetyInputsEntered?fmt(reorderPoint):'';
    $('#marketplace-reorder-quantity').value=reorderInputsEntered?fmt(reorderQty):'';
@@ -3084,9 +3084,9 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <input type="hidden" name="income_tax_rate" value="<?=e((string)((float)($marketplaceInventoryForm['income_tax_rate']??0)*100))?>">
    <input type="hidden" name="withholding_tax_rate" value="<?=e((string)((float)($marketplaceInventoryForm['withholding_tax_rate']??0)*100))?>">
    <input type="hidden" name="other_tax_rate" value="<?=e((string)((float)($marketplaceInventoryForm['other_tax_rate']??0)*100))?>">
-   <label>Quantity to Add *<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" required value="<?=e($quantityFormat($marketplaceInventoryForm['stock_on_hand']??0))?>"></label>
-   <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03"></label>
-   <label>Stock Value<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-stock-value" readonly value="<?=e((string)($marketplaceInventoryForm['storage_location']??''))?>"></label>
+   <label>Added Quantity (Latest Update)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" readonly value="<?=e($quantityFormat($marketplaceInventoryForm['added_quantity']??0))?>"></label>
+   <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03" value="<?=e((string)($marketplaceInventoryForm['storage_location']??''))?>"></label>
+   <label>Stock Value<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-stock-value" readonly value="<?=e($quantityFormat((float)($marketplaceInventoryForm['stock_on_hand']??0)*(float)($marketplaceInventoryForm['selling_price']??$marketplaceInventoryForm['unit_price']??0)))?>"></label>
    <label>Batch No. / Lot No. *<input name="batch_number" required maxlength="100" value="<?=e((string)($marketplaceInventoryForm['batch_number']??''))?>"></label>
    <fieldset class="wide marketplace-inventory-formula-fieldset">
     <legend>A. Safety Stock Level</legend>
@@ -3103,7 +3103,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
     <legend>B. Reorder Quantity</legend>
     <p class="marketplace-inventory-formula-note">Calculated automatically from target stock, stock on hand, incoming stock, and backorders.</p>
     <p class="marketplace-inventory-formula-equation">Reorder Quantity = Target Stock Level - (Stock on Hand + On Order Stock - Backorders)</p>
-    <label>Stock on Hand<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="stock_on_hand" id="marketplace-stock-on-hand" readonly value=""></label>
+    <label>Stock on Hand<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="stock_on_hand" id="marketplace-stock-on-hand" readonly value="<?=e($quantityFormat($marketplaceInventoryForm['stock_on_hand']??0))?>"></label>
     <label>Target Stock Level<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="target_stock_level" id="marketplace-target-stock-level" value="<?=e($quantityFormat($marketplaceInventoryForm['target_stock_level']??0))?>"></label>
     <label>On Order Stock<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="on_order_stock" id="marketplace-on-order-stock" value="<?=e($quantityFormat($marketplaceInventoryForm['on_order_stock']??0))?>"></label>
     <label>Backorders<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="backorders" id="marketplace-backorders" value="<?=e($quantityFormat($marketplaceInventoryForm['backorders']??0))?>"></label>
@@ -3140,7 +3140,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    reorderStatusDisplay.style.setProperty('color','#fff','important');
  };
  const productPrice=<?=json_encode((float)($marketplaceInventoryForm['selling_price']??$marketplaceInventoryForm['unit_price']??$marketplaceInventoryForm['retail_price']??0))?>;
- const originalStock=0;
+ const originalStock=<?=json_encode((float)($marketplaceInventoryForm['stock_on_hand']??0))?>;
  const refresh=()=>{
    // Always read the current raw values (not formatted display strings) before recalculating.
    const quantityEntered=raw('quantity_to_add')!=='';
