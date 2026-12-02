@@ -1085,11 +1085,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 if (!in_array($stockStatus, $stockStatuses, true)) throw new RuntimeException('Choose a valid Stock Status.');
                 $stmt = $pdo->prepare('UPDATE marketplace_inventory SET product_id=?,batch_number=?,supply_chain_type=?,stock_on_hand=?,sold=?,tax_rate=?,vat_rate=?,percentage_tax_rate=?,income_tax_rate=?,withholding_tax_rate=?,other_tax_rate=?,unit_price=?,retail_price=?,selling_price=?,stock_value=?,status=?,storage_location=?,reorder_point=?,reorder_quantity=?,average_daily_usage=?,max_daily_usage=?,average_lead_time=?,max_lead_time=?,safety_stock_level=?,target_stock_level=?,on_order_stock=?,backorders=?,expiration_date=?,stock_status=?,last_updated_details=? WHERE id=?');
                 $stmt->execute([$productId,$batchNumber,$supplyEntity,$stock,$sold,$tax,$vatRate,$percentageTaxRate,$incomeTaxRate,$withholdingTaxRate,$otherTaxRate,$unitPrice,$retailPrice,$sellingPrice,$stockValue,$status,$storageLocation ?: null,$reorderPoint,$reorderQuantity,$averageDailyUsage,$maxDailyUsage,$averageLeadTime,$maxLeadTime,$safetyStockLevel,$targetStockLevel,$onOrderStock,$backorders,$expirationDate ?: null,$stockStatus,$lastUpdatedDetails,$inventoryId]);
+                if (count($submittedBatchNumbers) > 1) {
+                    $copyBatch = $pdo->prepare('INSERT INTO marketplace_inventory(product_id,variation_id,sku,batch_number,added_quantity,supply_chain_type,stock_on_hand,sold,tax_rate,vat_rate,percentage_tax_rate,income_tax_rate,withholding_tax_rate,other_tax_rate,unit_price,retail_price,selling_price,stock_value,status,storage_location,reorder_point,reorder_quantity,average_daily_usage,max_daily_usage,average_lead_time,max_lead_time,safety_stock_level,target_stock_level,on_order_stock,backorders,expiration_date,stock_status,last_updated_details,latest_loaded) SELECT product_id,variation_id,?, ?,added_quantity,supply_chain_type,stock_on_hand,sold,tax_rate,vat_rate,percentage_tax_rate,income_tax_rate,withholding_tax_rate,other_tax_rate,unit_price,retail_price,selling_price,stock_value,status,storage_location,reorder_point,reorder_quantity,average_daily_usage,max_daily_usage,average_lead_time,max_lead_time,safety_stock_level,target_stock_level,on_order_stock,backorders,expiration_date,stock_status,?,NOW() FROM marketplace_inventory WHERE id=?');
+                    foreach (array_slice($submittedBatchNumbers, 1) as $additionalBatchNumber) {
+                        $copyBatch->execute(['INV-' . strtoupper(bin2hex(random_bytes(8))),$additionalBatchNumber,'Created as an additional batch from Edit Inventory',$inventoryId]);
+                    }
+                }
                 $marketplaceInventoryUpdateSuccess = ['product_name'=>(string)($selectedInventoryProduct['product_name'] ?? ''),'product_id'=>(string)($selectedInventoryProduct['product_code'] ?? '')];
             }
             $marketplaceNotice = '';
             $marketplaceTab = 'inventory';
-            $marketplaceEditInventoryId = 0;
+            $marketplaceEditInventoryId = $inventoryId > 0 ? $inventoryId : 0;
         } elseif ($action === 'marketplace_add_stock') {
             $inventoryId = max(0, (int)($_POST['inventory_id'] ?? 0));
             $quantityInput = str_replace(',', '', trim((string)($_POST['load_quantity'] ?? '')));
@@ -1214,10 +1220,14 @@ if ($marketplaceEditProductId > 0 || $marketplaceViewProductId > 0) {
     $stmt=$pdo->prepare('SELECT * FROM marketplace_products WHERE id=? LIMIT 1');$stmt->execute([$targetId]);$marketplaceProductForm=$stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 $marketplaceInventoryForm = null;
+$marketplaceInventoryBatches = [];
 if ($marketplaceEditInventoryId > 0 || $marketplaceViewInventoryId > 0) {
     $targetId=$marketplaceEditInventoryId > 0 ? $marketplaceEditInventoryId : $marketplaceViewInventoryId;
     $stmt=$pdo->prepare('SELECT i.*,p.product_name,p.product_code,p.brand,p.model,p.manufacturer,p.supply_chain_entity,p.country_of_origin FROM marketplace_inventory i INNER JOIN marketplace_products p ON p.id=i.product_id WHERE i.id=? LIMIT 1');$stmt->execute([$targetId]);$marketplaceInventoryForm=$stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     if ($marketplaceInventoryForm) {
+        $batchListStmt = $pdo->prepare('SELECT id,batch_number FROM marketplace_inventory WHERE product_id=? AND (variation_id <=> ?) ORDER BY created_at ASC,id ASC');
+        $batchListStmt->execute([(int)$marketplaceInventoryForm['product_id'],$marketplaceInventoryForm['variation_id'] !== null ? (int)$marketplaceInventoryForm['variation_id'] : null]);
+        $marketplaceInventoryBatches = $batchListStmt->fetchAll(PDO::FETCH_ASSOC);
         $inventoryProductMeta = $pdo->prepare('SELECT product_name,product_code,brand,model,manufacturer,supply_chain_entity,country_of_origin FROM marketplace_products WHERE id=? LIMIT 1');
         $inventoryProductMeta->execute([(int)$marketplaceInventoryForm['product_id']]);
         $marketplaceInventoryForm = array_merge($marketplaceInventoryForm, $inventoryProductMeta->fetch(PDO::FETCH_ASSOC) ?: []);
