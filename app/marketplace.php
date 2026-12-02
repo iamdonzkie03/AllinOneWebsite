@@ -957,7 +957,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
             $productId = max(0, (int)($_POST['inventory_product_id'] ?? 0));
             $variationId = max(0, (int)($_POST['inventory_variation_id'] ?? 0));
             $batchNumber = trim((string)($_POST['batch_number'] ?? ''));
-            // SKU is an internal unique row key; the user-facing Batch/Lot No. identifies the inventory batch.
+            $additionalBatchNumbers = $_POST['additional_batch_numbers'] ?? [];
+            if (!is_array($additionalBatchNumbers)) $additionalBatchNumbers = [];
+            $additionalBatchNumbers = array_values(array_filter(array_map(static fn($value) => trim((string)$value), $additionalBatchNumbers), static fn($value) => $value !== ''));
+            $submittedBatchNumbers = $inventoryId === 0 ? ($_POST['batch_numbers'] ?? [$batchNumber]) : array_merge([$batchNumber], $additionalBatchNumbers);
+            if (!is_array($submittedBatchNumbers)) $submittedBatchNumbers = [$batchNumber];
+            $submittedBatchNumbers = array_values(array_filter(array_map(static fn($value) => trim((string)$value), $submittedBatchNumbers), static fn($value) => $value !== ''));
+            // SKU is an internal unique row key; the user-facing Batch/Lot No. identifies each inventory batch.
             $sku = '';
 
             $stock = max(0, (float)str_replace(',', '', (string)($_POST['stock_on_hand'] ?? 0)));
@@ -986,10 +992,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 if (!$parsedExpirationDate || ($dateErrors && ($dateErrors['warning_count'] || $dateErrors['error_count']))) throw new RuntimeException('Enter the expiration date in the format July 10, 2026.');
                 $expirationDate = $parsedExpirationDate->format('Y-m-d');
             }
-            if ($batchNumber === '') throw new RuntimeException('Please enter a Batch / Lot Number.');
+            if (!$submittedBatchNumbers) throw new RuntimeException('Please enter at least one Batch / Lot Number.');
+            if (count($submittedBatchNumbers) !== count(array_unique($submittedBatchNumbers))) throw new RuntimeException('Each Batch / Lot Number must be unique within this submission.');
             $batchDuplicate = $pdo->prepare('SELECT id FROM marketplace_inventory WHERE product_id=? AND (variation_id <=> ?) AND batch_number=? AND id<>? LIMIT 1');
-            $batchDuplicate->execute([$productId,$variationId ?: null,$batchNumber,$inventoryId]);
-            if ($batchDuplicate->fetchColumn()) throw new RuntimeException('This Batch / Lot Number already has an inventory record for the selected item/variation. Enter a different batch/lot number.');
+            foreach ($submittedBatchNumbers as $submittedBatchNumber) {
+                $batchDuplicate->execute([$productId,$variationId ?: null,$submittedBatchNumber,$inventoryId]);
+                if ($batchDuplicate->fetchColumn()) throw new RuntimeException('Batch / Lot Number "' . $submittedBatchNumber . '" already has an inventory record for the selected item/variation. Enter a different number.');
+            }
+            $batchNumber = $submittedBatchNumbers[0];
             $reorderStatuses = ['Sufficient','Low Stock','Critical','On Order','Overstocked'];
             $stockStatuses = ['Available','On Hand','Reserved','In Transit','Expired','Damaged','Quarantined','Out of Stock'];
             if ($inventoryId === 0) {
@@ -1015,9 +1025,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 $sellingPrice = $retailPrice;
                 $unitPrice = $sellingPrice;
                 $stockValue = round($stock * $sellingPrice, 2);
-                $sku = 'INV-' . strtoupper(bin2hex(random_bytes(8)));
                 $stmt = $pdo->prepare('INSERT INTO marketplace_inventory(product_id,variation_id,sku,batch_number,added_quantity,supply_chain_type,stock_on_hand,sold,tax_rate,vat_rate,percentage_tax_rate,income_tax_rate,withholding_tax_rate,other_tax_rate,unit_price,retail_price,selling_price,stock_value,status,storage_location,reorder_point,reorder_quantity,average_daily_usage,max_daily_usage,average_lead_time,max_lead_time,safety_stock_level,target_stock_level,on_order_stock,backorders,expiration_date,stock_status,last_updated_details,latest_loaded) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW())');
-                $stmt->execute([$productId,$variationId ?: null,$sku,$batchNumber,$stock,$supplyEntity,$stock,$sold,0,0,0,0,0,0,$unitPrice,$retailPrice,$sellingPrice,$stockValue,$status,$storageLocation ?: null,$reorderPoint,$reorderQuantity,$averageDailyUsage,$maxDailyUsage,$averageLeadTime,$maxLeadTime,$safetyStockLevel,$targetStockLevel,$onOrderStock,$backorders,$expirationDate ?: null,$stockStatus,'Initial inventory record created']);
+                foreach ($submittedBatchNumbers as $submittedBatchNumber) {
+                    $sku = 'INV-' . strtoupper(bin2hex(random_bytes(8)));
+                    $stmt->execute([$productId,$variationId ?: null,$sku,$submittedBatchNumber,$stock,$supplyEntity,$stock,$sold,0,0,0,0,0,0,$unitPrice,$retailPrice,$sellingPrice,$stockValue,$status,$storageLocation ?: null,$reorderPoint,$reorderQuantity,$averageDailyUsage,$maxDailyUsage,$averageLeadTime,$maxLeadTime,$safetyStockLevel,$targetStockLevel,$onOrderStock,$backorders,$expirationDate ?: null,$stockStatus,'Initial inventory record created']);
+                }
                 $marketplaceInventoryCreateSuccess = ['product_name'=>(string)$selectedInventoryProduct['product_name'],'product_id'=>(string)($selectedInventoryProduct['product_code'] ?? '')];
             } else {
                 // Preserve the established Edit Inventory workflow and its existing tax / metadata fields.
