@@ -281,6 +281,35 @@ $marketplaceAddInventoryProductId = max(0, (int)($_GET['add_inventory_product'] 
 $marketplaceAddInventoryVariationId = max(0, (int)($_GET['add_inventory_variation'] ?? 0));
 $marketplaceSupplyEntities = ['Manufacturer', 'Importer', 'Distributor', 'Retailer', 'Vendor'];
 $marketplaceInventoryStatuses = ['Available', 'Reserved', 'On Order', 'Low Stock', 'On Hold', 'Quarantined', 'Damaged/Rejected', 'Out of Stock', 'Dead Stock'];
+
+/* Derive stock/reorder states from the current quantities. Exceptional stock
+   conditions remain manually controlled; ordinary stock states are automatic. */
+$deriveMarketplaceInventoryStatuses = static function (array $record): array {
+    $stock = max(0.0, (float)($record['stock_on_hand'] ?? 0));
+    $sold = max(0.0, (float)($record['sold'] ?? 0));
+    $onOrder = max(0.0, (float)($record['on_order_stock'] ?? 0));
+    $reorderPoint = max(0.0, (float)($record['reorder_point'] ?? 0));
+    $reorderStatus = 'Sufficient';
+    if ($reorderPoint > 0 && $stock > ($reorderPoint * 1.20)) $reorderStatus = 'Overstocked';
+    elseif ($onOrder > 0) $reorderStatus = 'On Order';
+    elseif ($reorderPoint > 0 && $stock < ($reorderPoint * 0.20)) $reorderStatus = 'Critical';
+    elseif ($reorderPoint > 0 && $stock < $reorderPoint) $reorderStatus = 'Low Stock';
+
+    $currentStockStatus = trim((string)($record['stock_status'] ?? ''));
+    $manualStockStatuses = ['Reserved', 'Expired', 'Damaged', 'Quarantined'];
+    if (in_array($currentStockStatus, $manualStockStatuses, true)) {
+        $stockStatus = $currentStockStatus;
+    } elseif ($stock <= 0 && $onOrder > 0) {
+        $stockStatus = 'In Transit';
+    } elseif ($stock <= 0) {
+        $stockStatus = 'Out of Stock';
+    } elseif (($stock - $sold) > 0) {
+        $stockStatus = 'Available';
+    } else {
+        $stockStatus = 'On Hand';
+    }
+    return ['reorder_status' => $reorderStatus, 'stock_status' => $stockStatus];
+};
 $marketplaceUoms = ['Piece (pc)','Pieces (pcs)','Unit','Set','Pair','Dozen','Pack','Packet','Box','Carton','Case','Bottle','Can','Jar','Bag','Sack','Roll','Ream','Sheet','Meter (m)','Centimeter (cm)','Millimeter (mm)','Kilometer (km)','Square meter (m²)','Cubic meter (m³)','Gram (g)','Kilogram (kg)','Milligram (mg)','Metric ton (t)','Ounce (oz)','Pound (lb)','Liter (L)','Milliliter (mL)','Gallon (gal)','Hour (hr)','Day','Month','Service','Other'];
 $marketplaceWeightUnits = ['Milligram (mg)','Gram (g)','Kilogram (kg)','Metric ton (t)','Ounce (oz)','Pound (lb)'];
 $marketplaceDimensionUnits = ['Millimeter (mm)','Centimeter (cm)','Meter (m)','Inch (in)','Foot (ft)'];
@@ -959,12 +988,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
             $reorderStatuses = ['Sufficient','Low Stock','Critical','On Order','Overstocked'];
             $stockStatuses = ['Available','On Hand','Reserved','In Transit','Expired','Damaged','Quarantined','Out of Stock'];
             if ($inventoryId === 0) {
-                // Reorder Status is derived server-side; awaiting delivery takes priority.
-                if ($onOrderStock > 0) $status = 'On Order';
-                elseif ($reorderPoint > 0 && $stock < ($reorderPoint * 0.20)) $status = 'Critical';
-                elseif ($reorderPoint > 0 && $stock < $reorderPoint) $status = 'Low Stock';
-                elseif ($reorderPoint > 0 && $stock > ($reorderPoint * 1.20)) $status = 'Overstocked';
-                else $status = 'Sufficient';
+                $derivedStatuses = $deriveMarketplaceInventoryStatuses([
+                    'stock_on_hand' => $stock, 'sold' => $sold, 'on_order_stock' => $onOrderStock,
+                    'reorder_point' => $reorderPoint, 'stock_status' => $stockStatus
+                ]);
+                $status = $derivedStatuses['reorder_status'];
+                $stockStatus = $derivedStatuses['stock_status'];
             }
             if ($inventoryId === 0 && !in_array($stockStatus, $stockStatuses, true)) throw new RuntimeException('Choose a valid Stock Status.');
             if ($sold > $stock) throw new RuntimeException('Sold quantity cannot exceed Stock on Hand.');
@@ -995,10 +1024,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 $retailPrice = max(0, (float)str_replace(',', '', (string)($_POST['retail_price'] ?? 0)));
                 $sellingPrice = round($retailPrice * (1 + $tax), 2);
                 $unitPrice = $sellingPrice;
-                $status = trim((string)($_POST['inventory_status'] ?? 'Low Stock'));
-                if (!in_array($status, $marketplaceInventoryStatuses, true)) throw new RuntimeException('Choose a valid inventory status.');
+                $status = trim((string)($_POST['inventory_status'] ?? 'Sufficient'));
                 $reorderPoint = max(0, (float)str_replace(',', '', (string)($_POST['reorder_point'] ?? 0)));
-                $reorderQuantity = max(0, (float)str_replace(',', '', (string)($_POST['reorder_quantity'] ?? 0)));
+                $reorderQuantity = max(0, $targetStockLevel - ($stock + $onOrderStock - $backorders));
+                $derivedStatuses = $deriveMarketplaceInventoryStatuses([
+                    'stock_on_hand' => $stock, 'sold' => $sold, 'on_order_stock' => $onOrderStock,
+                    'reorder_point' => $reorderPoint, 'stock_status' => $stockStatus
+                ]);
+                $status = $derivedStatuses['reorder_status'];
+                $stockStatus = $derivedStatuses['stock_status'];
                 $manufacturer = trim((string)($_POST['manufacturer'] ?? ''));
                 $supplyEntity = trim((string)($_POST['supply_chain_type'] ?? ''));
                 $country = trim((string)($_POST['country_of_origin'] ?? ''));
@@ -1045,25 +1079,44 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
             if ($inventoryId <= 0) throw new RuntimeException('The inventory record could not be found.');
             if (!is_finite($quantity) || $quantity <= 0) throw new RuntimeException('Enter a loaded quantity greater than zero.');
 
-            // Added Quantity is the latest amount received in this action;
-            // Stock on Hand remains cumulative and increases by that amount.
-            $inventoryExists = $pdo->prepare('SELECT id FROM marketplace_inventory WHERE id=? LIMIT 1');
+            // Added Quantity is the latest amount received; Stock on Hand is cumulative.
+            $inventoryExists = $pdo->prepare('SELECT id,stock_on_hand,sold,on_order_stock,backorders,target_stock_level,reorder_point,stock_status,selling_price FROM marketplace_inventory WHERE id=? LIMIT 1');
             $inventoryExists->execute([$inventoryId]);
-            if (!$inventoryExists->fetchColumn()) throw new RuntimeException('The inventory record could not be found.');
+            $currentInventory = $inventoryExists->fetch(PDO::FETCH_ASSOC);
+            if (!$currentInventory) throw new RuntimeException('The inventory record could not be found.');
 
+            $newStockOnHand = max(0.0, (float)$currentInventory['stock_on_hand']) + $quantity;
+            $onOrderStock = max(0.0, (float)$currentInventory['on_order_stock']);
+            $backorders = max(0.0, (float)$currentInventory['backorders']);
+            $targetStockLevel = max(0.0, (float)$currentInventory['target_stock_level']);
+            $reorderPoint = max(0.0, (float)$currentInventory['reorder_point']);
+            $reorderQuantity = max(0.0, $targetStockLevel - ($newStockOnHand + $onOrderStock - $backorders));
+            $derivedStatuses = $deriveMarketplaceInventoryStatuses([
+                'stock_on_hand' => $newStockOnHand, 'sold' => $currentInventory['sold'],
+                'on_order_stock' => $onOrderStock, 'reorder_point' => $reorderPoint,
+                'stock_status' => $currentInventory['stock_status']
+            ]);
             $latestAddedQuantity = number_format($quantity, 2, '.', '');
             $stockUpdate = $pdo->prepare("
                 UPDATE marketplace_inventory
-                SET stock_on_hand=COALESCE(stock_on_hand,0)+?,
+                SET stock_on_hand=?,
                     added_quantity=?,
+                    reorder_quantity=?,
+                    status=?,
+                    stock_status=?,
+                    stock_value=?,
                     latest_loaded=NOW(),
                     last_updated_details=?
                 WHERE id=?
             ");
             $stockUpdate->execute([
+                number_format($newStockOnHand, 2, '.', ''),
                 $latestAddedQuantity,
-                $latestAddedQuantity,
-                'Quantity to Add: ' . number_format($quantity, 2, '.', ',') . '; Stock on Hand increased by ' . number_format($quantity, 2, '.', ','),
+                number_format($reorderQuantity, 2, '.', ''),
+                $derivedStatuses['reorder_status'],
+                $derivedStatuses['stock_status'],
+                number_format($newStockOnHand * max(0.0, (float)$currentInventory['selling_price']), 2, '.', ''),
+                'Quantity to Add: ' . number_format($quantity, 2, '.', ',') . '; Stock on Hand increased to ' . number_format($newStockOnHand, 2, '.', ',') . '; statuses recalculated automatically',
                 $inventoryId
             ]);
             $marketplaceNotice = 'Stock successfully loaded. Added Quantity now shows the latest quantity received.';
@@ -1104,7 +1157,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
 }
 
 $marketplaceCategories = $pdo->query('SELECT id,parent_id,name,description,icon,created_at FROM marketplace_categories ORDER BY COALESCE(parent_id,id) DESC, (parent_id IS NULL) DESC, created_at DESC, id DESC')->fetchAll(PDO::FETCH_ASSOC);
-$marketplaceProducts = $pdo->query("SELECT p.*,c.name AS category_name,sc.name AS subcategory_name,i.id AS inventory_id,i.sku,i.batch_number,i.supply_chain_type,i.stock_on_hand,i.added_quantity,i.safety_stock_level,i.on_order_stock,i.stock_status,i.sold,i.tax_rate AS inventory_tax_rate,i.vat_rate AS inventory_vat_rate,i.percentage_tax_rate AS inventory_percentage_tax_rate,i.income_tax_rate AS inventory_income_tax_rate,i.withholding_tax_rate AS inventory_withholding_tax_rate,i.other_tax_rate AS inventory_other_tax_rate,i.unit_price AS inventory_unit_price,i.retail_price AS inventory_retail_price,i.selling_price AS inventory_selling_price,i.status AS inventory_status,i.latest_loaded,i.created_at AS inventory_created_at,i.updated_at AS inventory_updated_at FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id LEFT JOIN marketplace_inventory i ON i.product_id=p.id ORDER BY p.id DESC")->fetchAll(PDO::FETCH_ASSOC);
+$marketplaceProducts = $pdo->query("SELECT p.*,c.name AS category_name,sc.name AS subcategory_name,i.id AS inventory_id,i.sku,i.batch_number,i.supply_chain_type,i.stock_on_hand,i.added_quantity,i.safety_stock_level,i.on_order_stock,i.backorders,i.target_stock_level,i.stock_status,i.sold,i.tax_rate AS inventory_tax_rate,i.vat_rate AS inventory_vat_rate,i.percentage_tax_rate AS inventory_percentage_tax_rate,i.income_tax_rate AS inventory_income_tax_rate,i.withholding_tax_rate AS inventory_withholding_tax_rate,i.other_tax_rate AS inventory_other_tax_rate,i.unit_price AS inventory_unit_price,i.retail_price AS inventory_retail_price,i.selling_price AS inventory_selling_price,i.status AS inventory_status,i.latest_loaded,i.created_at AS inventory_created_at,i.updated_at AS inventory_updated_at FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id LEFT JOIN marketplace_inventory i ON i.product_id=p.id ORDER BY p.id DESC")->fetchAll(PDO::FETCH_ASSOC);
 $marketplaceProductPhotosByProduct = [];
 $marketplacePhotoRows = $pdo->query('SELECT id,product_id,photo_path,sort_order FROM marketplace_product_photos ORDER BY product_id ASC,sort_order ASC,id ASC')->fetchAll(PDO::FETCH_ASSOC);
 foreach ($marketplacePhotoRows as $photoRow) { $photoProductId=(int)$photoRow['product_id']; if(!isset($marketplaceProductPhotosByProduct[$photoProductId]))$marketplaceProductPhotosByProduct[$photoProductId]=[]; $marketplaceProductPhotosByProduct[$photoProductId][]=['id'=>(int)$photoRow['id'],'path'=>(string)$photoRow['photo_path']]; }
@@ -1515,7 +1568,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 .marketplace-inventory-table .marketplace-reorder-status-low-stock{background:#f97316!important;color:#321600!important}
 .marketplace-inventory-table .marketplace-reorder-status-critical{background:#dc2626!important;color:#fff!important}
 .marketplace-inventory-table .marketplace-reorder-status-sufficient{background:#22c55e!important;color:#082b15!important}
-.marketplace-inventory-table .marketplace-reorder-status-on-order{background:#3b82f6!important;color:#fff!important}
+.marketplace-inventory-table .marketplace-reorder-status-on-order{background:#3b82f6!important;color:#fff!important}.marketplace-inventory-table .marketplace-reorder-status-overstocked{background:#facc15!important;color:#443500!important}
 /* Six-column grouped Stock Levels & Locations layout. */
 .marketplace-inventory-table-wrap{width:100%!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:visible!important}
 .marketplace-inventory-table{width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important}
@@ -2804,7 +2857,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <small>Selling Price: <?=$money($item['product_selling_price']??0)?></small>
   </td>
   <td><?=e((string)($item['batch_number']??'') ?: '—')?></td>
-  <?php $hasInventoryRecord=!empty($item['id']); $inventoryReorderPoint=(float)($item['reorder_point']??0); $inventoryReorderStatus=$hasInventoryRecord?trim((string)($item['status']??'')):''; if($hasInventoryRecord&&!in_array($inventoryReorderStatus,['Low Stock','Critical','Sufficient','On Order'],true)) $inventoryReorderStatus=''; $inventoryReorderClass=$inventoryReorderStatus!==''?(['Low Stock'=>'low-stock','Critical'=>'critical','Sufficient'=>'sufficient','On Order'=>'on-order'][$inventoryReorderStatus]??''):''; $inventoryStockStatus=$hasInventoryRecord?trim((string)($item['stock_status']??'')):''; $inventoryStockClass=$inventoryStockStatus!==''?(['Available'=>'available','On Hand'=>'on-hand','Reserved'=>'reserved','In Transit'=>'in-transit','Expired'=>'expired','Damaged'=>'damaged','Quarantined'=>'quarantined','Out of Stock'=>'out-of-stock'][$inventoryStockStatus]??''):''; ?>
+  <?php $hasInventoryRecord=!empty($item['id']); $inventoryReorderPoint=(float)($item['reorder_point']??0); $derivedRowStatuses=$hasInventoryRecord?$deriveMarketplaceInventoryStatuses($item):['reorder_status'=>'','stock_status'=>'']; $inventoryReorderStatus=$derivedRowStatuses['reorder_status']; $inventoryReorderClass=$inventoryReorderStatus!==''?(['Low Stock'=>'low-stock','Critical'=>'critical','Sufficient'=>'sufficient','On Order'=>'on-order','Overstocked'=>'overstocked'][$inventoryReorderStatus]??''):''; $inventoryStockStatus=$derivedRowStatuses['stock_status']; $inventoryStockClass=$inventoryStockStatus!==''?(['Available'=>'available','On Hand'=>'on-hand','Reserved'=>'reserved','In Transit'=>'in-transit','Expired'=>'expired','Damaged'=>'damaged','Quarantined'=>'quarantined','Out of Stock'=>'out-of-stock'][$inventoryStockStatus]??''):''; ?>
   <td class="marketplace-inventory-stock-info">
    <small><strong>Stock Status:</strong> <?php if($inventoryStockStatus!==''): ?><span class="marketplace-inventory-status marketplace-stock-status-<?=e($inventoryStockClass)?>"><?=e($inventoryStockStatus)?></span><?php endif; ?></small>
    <small><strong>Added Quantity:</strong> <?=$quantityFormat($item['added_quantity']??0)?></small>
