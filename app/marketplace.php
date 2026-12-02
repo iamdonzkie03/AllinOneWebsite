@@ -1108,7 +1108,7 @@ if ($marketplaceAddInventoryProductId > 0) {
     $marketplaceAddInventoryProduct=$candidateQuery->fetch(PDO::FETCH_ASSOC) ?: null;
     if ($marketplaceAddInventoryVariationId > 0 && empty($marketplaceAddInventoryProduct['variation_label'])) $marketplaceAddInventoryProduct=null;
 }
-$marketplaceInventory = $pdo->query("SELECT p.id AS linked_product_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.manufacturer,p.supply_chain_entity,p.country_of_origin,c.name AS category_name,sc.name AS subcategory_name,v.id AS linked_variation_id,v.variation_label,v.photo_path AS variation_photo_path,i.id,i.product_id,i.variation_id,i.sku,i.batch_number,i.supply_chain_type,i.stock_on_hand,i.sold,i.tax_rate,i.vat_rate,i.percentage_tax_rate,i.income_tax_rate,i.withholding_tax_rate,i.other_tax_rate,i.unit_price,i.retail_price,i.selling_price,i.status,i.storage_location,i.reorder_point,i.reorder_quantity,i.last_updated_details,i.latest_loaded,i.created_at,i.updated_at,p.barcode_value,p.retail_price AS product_retail_price,p.selling_price AS product_selling_price FROM marketplace_products p LEFT JOIN marketplace_product_variations v ON v.product_id=p.id LEFT JOIN marketplace_inventory i ON i.product_id=p.id AND ((v.id IS NOT NULL AND i.variation_id=v.id) OR (v.id IS NULL AND i.variation_id IS NULL)) LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id ORDER BY COALESCE(i.created_at,p.created_at) DESC,COALESCE(v.sort_order,0),COALESCE(i.id,p.id) DESC")->fetchAll(PDO::FETCH_ASSOC);
+$marketplaceInventory = $pdo->query("SELECT p.id AS linked_product_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.manufacturer,p.supply_chain_entity,p.country_of_origin,c.name AS category_name,sc.name AS subcategory_name,v.id AS linked_variation_id,v.variation_label,v.photo_path AS variation_photo_path,i.id,i.product_id,i.variation_id,i.sku,i.batch_number,i.supply_chain_type,i.stock_on_hand,i.added_quantity,i.safety_stock_level,i.on_order_stock,i.stock_status,i.sold,i.tax_rate,i.vat_rate,i.percentage_tax_rate,i.income_tax_rate,i.withholding_tax_rate,i.other_tax_rate,i.unit_price,i.retail_price,i.selling_price,i.status,i.storage_location,i.reorder_point,i.reorder_quantity,i.last_updated_details,i.latest_loaded,i.created_at,i.updated_at,p.barcode_value,p.retail_price AS product_retail_price,p.selling_price AS product_selling_price FROM marketplace_products p LEFT JOIN marketplace_product_variations v ON v.product_id=p.id LEFT JOIN marketplace_inventory i ON i.product_id=p.id AND ((v.id IS NOT NULL AND i.variation_id=v.id) OR (v.id IS NULL AND i.variation_id IS NULL)) LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id ORDER BY COALESCE(i.created_at,p.created_at) DESC,COALESCE(v.sort_order,0),COALESCE(i.id,p.id) DESC")->fetchAll(PDO::FETCH_ASSOC);
 $marketplaceTotalIncome = (float)$pdo->query('SELECT COALESCE(SUM(net_income),0) FROM marketplace_purchases')->fetchColumn();
 $marketplaceProductCount = (int)$pdo->query('SELECT COUNT(*) FROM marketplace_products')->fetchColumn();
 $marketplaceInventoryCount = (int)$pdo->query('SELECT COUNT(*) FROM marketplace_inventory')->fetchColumn();
@@ -1482,6 +1482,19 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 .marketplace-inventory-table .marketplace-inventory-actions>form.marketplace-add-stock-form{display:flex!important;flex:0 0 114px!important;flex-flow:row nowrap!important;align-items:center!important;gap:6px!important;width:114px!important;min-width:114px!important;max-width:114px!important;margin:0!important}
 .marketplace-inventory-table .marketplace-inventory-actions>form.marketplace-add-stock-form>input[name="load_quantity"],.marketplace-inventory-table .marketplace-inventory-actions>form.marketplace-add-stock-form>button{flex:0 0 54px!important;width:54px!important;min-width:54px!important;max-width:54px!important}
 .marketplace-inventory-table .marketplace-inventory-actions>a{flex:0 0 54px!important;width:54px!important;min-width:54px!important;max-width:54px!important}
+/* Stock and reorder status colors for the grouped inventory table. */
+.marketplace-inventory-table .marketplace-stock-status-available{background:#22c55e!important;color:#082b15!important}
+.marketplace-inventory-table .marketplace-stock-status-on-hand{background:#3b82f6!important;color:#fff!important}
+.marketplace-inventory-table .marketplace-stock-status-reserved{background:#f97316!important;color:#321600!important}
+.marketplace-inventory-table .marketplace-stock-status-in-transit{background:#fff!important;color:#242124!important}
+.marketplace-inventory-table .marketplace-stock-status-expired{background:#111!important;color:#fff!important}
+.marketplace-inventory-table .marketplace-stock-status-damaged{background:#9ca3af!important;color:#202124!important}
+.marketplace-inventory-table .marketplace-stock-status-quarantined{background:#facc15!important;color:#443500!important}
+.marketplace-inventory-table .marketplace-stock-status-out-of-stock{background:#dc2626!important;color:#fff!important}
+.marketplace-inventory-table .marketplace-reorder-status-low-stock{background:#f97316!important;color:#321600!important}
+.marketplace-inventory-table .marketplace-reorder-status-critical{background:#dc2626!important;color:#fff!important}
+.marketplace-inventory-table .marketplace-reorder-status-sufficient{background:#22c55e!important;color:#082b15!important}
+.marketplace-inventory-table .marketplace-reorder-status-on-order{background:#3b82f6!important;color:#fff!important}
 /* Six-column grouped Stock Levels & Locations layout. */
 .marketplace-inventory-table-wrap{width:100%!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:visible!important}
 .marketplace-inventory-table{width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important}
@@ -2770,16 +2783,16 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <small>Selling Price: <?=$money($item['product_selling_price']??0)?></small>
   </td>
   <td><?=e((string)($item['batch_number']??'') ?: '—')?></td>
-  <?php $inventoryReorderPoint=(float)($item['reorder_point']??0); $inventoryReorderStatus=((float)($item['stock_on_hand']??0)<=$inventoryReorderPoint && $inventoryReorderPoint>0)?'Reorder Required':'Sufficient Stock'; $inventoryReorderClass=$inventoryReorderStatus==='Reorder Required'?'low-stock':'available'; $inventoryStockStatus=(string)($item['stock_status']??'Available'); ?>
+  <?php $inventoryReorderPoint=(float)($item['reorder_point']??0); $inventoryReorderStatus=trim((string)($item['status']??'Sufficient')); if(!in_array($inventoryReorderStatus,['Low Stock','Critical','Sufficient','On Order'],true)) $inventoryReorderStatus='Sufficient'; $inventoryReorderClass=['Low Stock'=>'low-stock','Critical'=>'critical','Sufficient'=>'sufficient','On Order'=>'on-order'][$inventoryReorderStatus]; $inventoryStockStatus=trim((string)($item['stock_status']??'Available')); $inventoryStockClass=['Available'=>'available','On Hand'=>'on-hand','Reserved'=>'reserved','In Transit'=>'in-transit','Expired'=>'expired','Damaged'=>'damaged','Quarantined'=>'quarantined','Out of Stock'=>'out-of-stock'][$inventoryStockStatus]??'available'; ?>
   <td class="marketplace-inventory-stock-info">
-   <small><strong>Stock Status:</strong> <?=e($inventoryStockStatus)?></small>
+   <small><strong>Stock Status:</strong> <span class="marketplace-inventory-status marketplace-stock-status-<?=e($inventoryStockClass)?>"><?=e($inventoryStockStatus)?></span></small>
    <small><strong>Added Quantity:</strong> <?=$quantityFormat($item['added_quantity']??0)?></small>
    <small><strong>Safety Stock Level:</strong> <?=$quantityFormat($item['safety_stock_level']??0)?></small>
    <small><strong>Stock on Hand:</strong> <?=$quantityFormat($item['stock_on_hand']??0)?></small>
    <small><strong>On Order Stock:</strong> <?=$quantityFormat($item['on_order_stock']??0)?></small>
   </td>
   <td class="marketplace-inventory-reorder-info">
-   <small><strong>Reorder Status:</strong> <span class="marketplace-inventory-status marketplace-inventory-status-<?=e($inventoryReorderClass)?>"><?=e($inventoryReorderStatus)?></span></small>
+   <small><strong>Reorder Status:</strong> <span class="marketplace-inventory-status marketplace-reorder-status-<?=e($inventoryReorderClass)?>"><?=e($inventoryReorderStatus)?></span></small>
    <small><strong>Reorder Quantity:</strong> <?=$quantityFormat($item['reorder_quantity']??0)?></small>
    <small><strong>Reorder Point:</strong> <?=$quantityFormat($inventoryReorderPoint)?></small>
   </td>
