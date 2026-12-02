@@ -1040,12 +1040,33 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
             $marketplaceEditInventoryId = 0;
         } elseif ($action === 'marketplace_add_stock') {
             $inventoryId = max(0, (int)($_POST['inventory_id'] ?? 0));
-            $quantity = max(0, (float)str_replace(',', '', (string)($_POST['load_quantity'] ?? 0)));
-            if ($quantity <= 0) throw new RuntimeException('Enter a loaded quantity greater than zero.');
-            $stmt = $pdo->prepare("UPDATE marketplace_inventory SET stock_on_hand=stock_on_hand+?,added_quantity=?,latest_loaded=NOW(),last_updated_details=? WHERE id=?");
-            $stmt->execute([$quantity,$quantity,'Quantity on Hand increased by ' . number_format($quantity,2,'.',','),$inventoryId]);
-            if (!$stmt->rowCount()) throw new RuntimeException('The inventory record could not be found.');
-            $marketplaceNotice = 'Stock successfully loaded.';
+            $quantityInput = str_replace(',', '', trim((string)($_POST['load_quantity'] ?? '')));
+            $quantity = is_numeric($quantityInput) ? (float)$quantityInput : 0.0;
+            if ($inventoryId <= 0) throw new RuntimeException('The inventory record could not be found.');
+            if (!is_finite($quantity) || $quantity <= 0) throw new RuntimeException('Enter a loaded quantity greater than zero.');
+
+            // Added Quantity is the latest amount received in this action;
+            // Stock on Hand remains cumulative and increases by that amount.
+            $inventoryExists = $pdo->prepare('SELECT id FROM marketplace_inventory WHERE id=? LIMIT 1');
+            $inventoryExists->execute([$inventoryId]);
+            if (!$inventoryExists->fetchColumn()) throw new RuntimeException('The inventory record could not be found.');
+
+            $latestAddedQuantity = number_format($quantity, 2, '.', '');
+            $stockUpdate = $pdo->prepare("
+                UPDATE marketplace_inventory
+                SET stock_on_hand=COALESCE(stock_on_hand,0)+?,
+                    added_quantity=?,
+                    latest_loaded=NOW(),
+                    last_updated_details=?
+                WHERE id=?
+            ");
+            $stockUpdate->execute([
+                $latestAddedQuantity,
+                $latestAddedQuantity,
+                'Quantity to Add: ' . number_format($quantity, 2, '.', ',') . '; Stock on Hand increased by ' . number_format($quantity, 2, '.', ','),
+                $inventoryId
+            ]);
+            $marketplaceNotice = 'Stock successfully loaded. Added Quantity now shows the latest quantity received.';
             $marketplaceTab = 'inventory';
         }
     } catch (Throwable $exception) {
