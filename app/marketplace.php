@@ -2506,9 +2506,8 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
  max-width:54px!important;
 }
 
-/* Keep Stock Levels & Locations column headers consistently readable at 13px,
-   overriding smaller responsive header rules above. */
-table.marketplace-table.marketplace-inventory-table thead tr th.marketplace-inventory-column-header{font-size:14px!important;font-size:14pt!important}
+/* The inline !important declarations on the five inventory header cells are
+   intentional: they override the admin theme and responsive table typography. */
 </style>
 <script>
 (()=>{
@@ -2908,7 +2907,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  <?php if(!$marketplaceInventory): ?><div class="marketplace-empty">No inventory records have been created yet. Add an inventory record from the Products page.</div><?php else: ?>
  <div class="marketplace-products-controls"><label class="marketplace-products-filter">Filter inventory<input type="search" id="marketplace-inventory-filter" placeholder="Search inventory details..." aria-label="Search inventory"></label><label class="marketplace-products-page-size">Show<select id="marketplace-inventory-page-size" aria-label="Inventory records per page"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select> entries</label></div>
  <div class="marketplace-products-pagination marketplace-products-pagination-top"><span class="muted" id="marketplace-inventory-page-info-top" aria-live="polite"></span><div class="gallery-page-controls"><button type="button" class="btn light" id="marketplace-inventory-first-top">First</button><button type="button" class="btn light" id="marketplace-inventory-prev-top">Previous</button><span id="marketplace-inventory-page-numbers-top" class="gallery-page-numbers" aria-label="Inventory page numbers"></span><button type="button" class="btn light" id="marketplace-inventory-next-top">Next</button><button type="button" class="btn light" id="marketplace-inventory-last-top">Last</button></div><div class="admin-panel-head marketplace-products-bulk-toolbar" style="margin:0 0 14px;justify-content:flex-end"><button class="btn bulk-delete" type="button" id="marketplace-inventory-delete-selected" disabled aria-disabled="true">Delete Selected</button></div></div>
- <div class="table-wrap marketplace-inventory-table-wrap"><table class="marketplace-table marketplace-inventory-table"><thead><tr><th class="marketplace-inventory-select-all-cell"><input type="checkbox" id="marketplace-inventory-select-all" aria-label="Select all inventory records"></th><th class="marketplace-inventory-column-header">Product Information</th><th class="marketplace-inventory-column-header">Batch No./Lot No.</th><th class="marketplace-inventory-column-header">Stock Information</th><th class="marketplace-inventory-column-header">Reorder Information</th><th class="marketplace-inventory-column-header">Actions</th></tr></thead><tbody id="marketplace-inventory-tbody">
+ <div class="table-wrap marketplace-inventory-table-wrap"><table class="marketplace-table marketplace-inventory-table"><thead><tr><th class="marketplace-inventory-select-all-cell"><input type="checkbox" id="marketplace-inventory-select-all" aria-label="Select all inventory records"></th><th class="marketplace-inventory-column-header" style="font-size:14px!important;line-height:1.25!important">Product Information</th><th class="marketplace-inventory-column-header" style="font-size:14px!important;line-height:1.25!important">Batch No./Lot No.</th><th class="marketplace-inventory-column-header" style="font-size:14px!important;line-height:1.25!important">Stock Information</th><th class="marketplace-inventory-column-header" style="font-size:14px!important;line-height:1.25!important">Reorder Information</th><th class="marketplace-inventory-column-header" style="font-size:14px!important;line-height:1.25!important">Actions</th></tr></thead><tbody id="marketplace-inventory-tbody">
  <?php foreach($marketplaceInventory as $item): $itemBatches=$item['batches']??[]; ?>
  <?php
  $firstBatch=$itemBatches[0]??null;
