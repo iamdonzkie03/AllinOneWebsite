@@ -3117,7 +3117,14 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <input type="hidden" name="income_tax_rate" value="<?=e((string)((float)($marketplaceInventoryForm['income_tax_rate']??0)*100))?>">
    <input type="hidden" name="withholding_tax_rate" value="<?=e((string)((float)($marketplaceInventoryForm['withholding_tax_rate']??0)*100))?>">
    <input type="hidden" name="other_tax_rate" value="<?=e((string)((float)($marketplaceInventoryForm['other_tax_rate']??0)*100))?>">
-   <label>Batch No. / Lot No. *<input name="batch_number" required maxlength="100" value="<?=e((string)($marketplaceInventoryForm['batch_number']??''))?>" autofocus></label>
+   <div class="wide marketplace-batch-entry-group">
+    <label for="marketplace-edit-batch-select">Batch No. / Lot No. *</label>
+    <select name="batch_number" id="marketplace-edit-batch-select" required>
+     <?php foreach($marketplaceInventoryBatches as $batchOption): ?><option value="<?=e((string)$batchOption['batch_number'])?>" data-inventory-id="<?=(int)$batchOption['id']?>" <?=((int)$batchOption['id']===(int)$marketplaceInventoryForm['id'])?'selected':''?>><?=e((string)$batchOption['batch_number'])?></option><?php endforeach; ?>
+    </select>
+    <div id="marketplace-edit-additional-batch-rows"></div>
+    <button type="button" class="btn light marketplace-add-batch-row" id="marketplace-edit-add-batch-row">+ Add Row</button>
+   </div>
    <label>Added Quantity (Latest Update)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" readonly value="<?=e($quantityFormat($marketplaceInventoryForm['added_quantity']??0))?>"></label>
    <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03" value="<?=e((string)($marketplaceInventoryForm['storage_location']??''))?>"></label>
    <label>Stock Value<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-stock-value" readonly value="<?=e($quantityFormat((float)($marketplaceInventoryForm['stock_on_hand']??0)*(float)($marketplaceInventoryForm['selling_price']??$marketplaceInventoryForm['unit_price']??0)))?>"></label>
