@@ -1123,9 +1123,9 @@ if ($marketplaceEditProductId > 0 || $marketplaceViewProductId > 0) {
 $marketplaceInventoryForm = null;
 if ($marketplaceEditInventoryId > 0 || $marketplaceViewInventoryId > 0) {
     $targetId=$marketplaceEditInventoryId > 0 ? $marketplaceEditInventoryId : $marketplaceViewInventoryId;
-    $stmt=$pdo->prepare('SELECT i.*,p.product_name,p.product_code,p.manufacturer,p.supply_chain_entity,p.country_of_origin FROM marketplace_inventory i INNER JOIN marketplace_products p ON p.id=i.product_id WHERE i.id=? LIMIT 1');$stmt->execute([$targetId]);$marketplaceInventoryForm=$stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    $stmt=$pdo->prepare('SELECT i.*,p.product_name,p.product_code,p.brand,p.model,p.manufacturer,p.supply_chain_entity,p.country_of_origin FROM marketplace_inventory i INNER JOIN marketplace_products p ON p.id=i.product_id WHERE i.id=? LIMIT 1');$stmt->execute([$targetId]);$marketplaceInventoryForm=$stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     if ($marketplaceInventoryForm) {
-        $inventoryProductMeta = $pdo->prepare('SELECT product_name,manufacturer,supply_chain_entity,country_of_origin FROM marketplace_products WHERE id=? LIMIT 1');
+        $inventoryProductMeta = $pdo->prepare('SELECT product_name,product_code,brand,model,manufacturer,supply_chain_entity,country_of_origin FROM marketplace_products WHERE id=? LIMIT 1');
         $inventoryProductMeta->execute([(int)$marketplaceInventoryForm['product_id']]);
         $marketplaceInventoryForm = array_merge($marketplaceInventoryForm, $inventoryProductMeta->fetch(PDO::FETCH_ASSOC) ?: []);
     }
@@ -2918,7 +2918,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 <div class="account-status-modal marketplace-category-modal" id="marketplace-inventory-edit-modal">
  <div class="account-status-modal-card marketplace-product-add-card" role="dialog" aria-modal="true" aria-labelledby="marketplace-inventory-edit-title">
   <h2 id="marketplace-inventory-edit-title">Edit Inventory</h2>
-  <p class="marketplace-inventory-product-summary">You are updating inventory records for the Product Name: <strong style="color:#e7c94b;font-weight:900"><?=e((string)$marketplaceInventoryForm['product_name'])?></strong> / <strong style="color:#e7c94b;font-weight:900"><?=e((string)($marketplaceInventoryForm['manufacturer']??'—'))?></strong> / <strong style="color:#e7c94b;font-weight:900"><?=e((string)($marketplaceInventoryForm['supply_chain_type']??'—'))?></strong> with Product ID: <strong style="color:#e7c94b;font-weight:900"><?=e((string)($marketplaceInventoryForm['product_code']??''))?></strong>.</p>
+  <p class="marketplace-inventory-product-summary">You are updating inventory records for the Product Name: <strong style="color:#e7c94b;font-weight:900"><?=e((string)$marketplaceInventoryForm['product_name'])?></strong> with <strong style="color:#e7c94b;font-weight:900"><?=e((string)($marketplaceInventoryForm['brand']??'—'))?></strong> / <strong style="color:#e7c94b;font-weight:900"><?=e((string)($marketplaceInventoryForm['model']??'—'))?></strong> under Product ID: <strong style="color:#e7c94b;font-weight:900"><?=e((string)($marketplaceInventoryForm['product_code']??''))?></strong>.</p>
   <form class="marketplace-form" id="marketplace-edit-inventory-form" method="post" action="admin.php?section=marketplace&amp;marketplace_tab=inventory">
    <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="marketplace_save_inventory"><input type="hidden" name="inventory_id" value="<?=(int)$marketplaceInventoryForm['id']?>">
    <input type="hidden" name="inventory_product_id" value="<?=(int)$marketplaceInventoryForm['product_id']?>"><input type="hidden" name="inventory_variation_id" value="<?=(int)($marketplaceInventoryForm['variation_id']??0)?>">
