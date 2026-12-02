@@ -101,7 +101,7 @@ $productBarcodeIndex = $pdo->query("SHOW INDEX FROM marketplace_products WHERE K
 if (!$productBarcodeIndex) $pdo->exec("ALTER TABLE marketplace_products ADD UNIQUE KEY uq_marketplace_product_barcode (barcode_value)");
 $pdo->exec("CREATE TABLE IF NOT EXISTS marketplace_inventory (
  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
- product_id BIGINT UNSIGNED NOT NULL UNIQUE,
+ product_id BIGINT UNSIGNED NOT NULL,
  sku VARCHAR(100) NOT NULL UNIQUE,
  stock_on_hand DECIMAL(14,2) NOT NULL DEFAULT 0,
  sold INT UNSIGNED NOT NULL DEFAULT 0,
@@ -957,7 +957,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
             $productId = max(0, (int)($_POST['inventory_product_id'] ?? 0));
             $variationId = max(0, (int)($_POST['inventory_variation_id'] ?? 0));
             $batchNumber = trim((string)($_POST['batch_number'] ?? ''));
-            $sku = $batchNumber;
+            // SKU is an internal unique row key; the user-facing Batch/Lot No. identifies the inventory batch.
+            $sku = '';
+
             $stock = max(0, (float)str_replace(',', '', (string)($_POST['stock_on_hand'] ?? 0)));
             $sold = max(0, (int)($_POST['sold'] ?? 0));
             $storageLocation = trim((string)($_POST['storage_location'] ?? ''));
@@ -985,6 +987,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 $expirationDate = $parsedExpirationDate->format('Y-m-d');
             }
             if ($batchNumber === '') throw new RuntimeException('Please enter a Batch / Lot Number.');
+            $batchDuplicate = $pdo->prepare('SELECT id FROM marketplace_inventory WHERE product_id=? AND (variation_id <=> ?) AND batch_number=? AND id<>? LIMIT 1');
+            $batchDuplicate->execute([$productId,$variationId ?: null,$batchNumber,$inventoryId]);
+            if ($batchDuplicate->fetchColumn()) throw new RuntimeException('This Batch / Lot Number already has an inventory record for the selected item/variation. Enter a different batch/lot number.');
             $reorderStatuses = ['Sufficient','Low Stock','Critical','On Order','Overstocked'];
             $stockStatuses = ['Available','On Hand','Reserved','In Transit','Expired','Damaged','Quarantined','Out of Stock'];
             if ($inventoryId === 0) {
@@ -1010,6 +1015,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 $sellingPrice = $retailPrice;
                 $unitPrice = $sellingPrice;
                 $stockValue = round($stock * $sellingPrice, 2);
+                $sku = 'INV-' . strtoupper(bin2hex(random_bytes(8)));
                 $stmt = $pdo->prepare('INSERT INTO marketplace_inventory(product_id,variation_id,sku,batch_number,added_quantity,supply_chain_type,stock_on_hand,sold,tax_rate,vat_rate,percentage_tax_rate,income_tax_rate,withholding_tax_rate,other_tax_rate,unit_price,retail_price,selling_price,stock_value,status,storage_location,reorder_point,reorder_quantity,average_daily_usage,max_daily_usage,average_lead_time,max_lead_time,safety_stock_level,target_stock_level,on_order_stock,backorders,expiration_date,stock_status,last_updated_details,latest_loaded) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW())');
                 $stmt->execute([$productId,$variationId ?: null,$sku,$batchNumber,$stock,$supplyEntity,$stock,$sold,0,0,0,0,0,0,$unitPrice,$retailPrice,$sellingPrice,$stockValue,$status,$storageLocation ?: null,$reorderPoint,$reorderQuantity,$averageDailyUsage,$maxDailyUsage,$averageLeadTime,$maxLeadTime,$safetyStockLevel,$targetStockLevel,$onOrderStock,$backorders,$expirationDate ?: null,$stockStatus,'Initial inventory record created']);
                 $marketplaceInventoryCreateSuccess = ['product_name'=>(string)$selectedInventoryProduct['product_name'],'product_id'=>(string)($selectedInventoryProduct['product_code'] ?? '')];
@@ -1065,8 +1071,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 $lastUpdatedDetails = $changedInventoryFields ? 'Updated: ' . implode(', ', $changedInventoryFields) : 'Inventory record details reviewed; no tracked fields changed.';
                 $stockValue = round($stock * $sellingPrice, 2);
                 if (!in_array($stockStatus, $stockStatuses, true)) throw new RuntimeException('Choose a valid Stock Status.');
-                $stmt = $pdo->prepare('UPDATE marketplace_inventory SET product_id=?,sku=?,batch_number=?,supply_chain_type=?,stock_on_hand=?,sold=?,tax_rate=?,vat_rate=?,percentage_tax_rate=?,income_tax_rate=?,withholding_tax_rate=?,other_tax_rate=?,unit_price=?,retail_price=?,selling_price=?,stock_value=?,status=?,storage_location=?,reorder_point=?,reorder_quantity=?,average_daily_usage=?,max_daily_usage=?,average_lead_time=?,max_lead_time=?,safety_stock_level=?,target_stock_level=?,on_order_stock=?,backorders=?,expiration_date=?,stock_status=?,last_updated_details=? WHERE id=?');
-                $stmt->execute([$productId,$sku,$batchNumber,$supplyEntity,$stock,$sold,$tax,$vatRate,$percentageTaxRate,$incomeTaxRate,$withholdingTaxRate,$otherTaxRate,$unitPrice,$retailPrice,$sellingPrice,$stockValue,$status,$storageLocation ?: null,$reorderPoint,$reorderQuantity,$averageDailyUsage,$maxDailyUsage,$averageLeadTime,$maxLeadTime,$safetyStockLevel,$targetStockLevel,$onOrderStock,$backorders,$expirationDate ?: null,$stockStatus,$lastUpdatedDetails,$inventoryId]);
+                $stmt = $pdo->prepare('UPDATE marketplace_inventory SET product_id=?,batch_number=?,supply_chain_type=?,stock_on_hand=?,sold=?,tax_rate=?,vat_rate=?,percentage_tax_rate=?,income_tax_rate=?,withholding_tax_rate=?,other_tax_rate=?,unit_price=?,retail_price=?,selling_price=?,stock_value=?,status=?,storage_location=?,reorder_point=?,reorder_quantity=?,average_daily_usage=?,max_daily_usage=?,average_lead_time=?,max_lead_time=?,safety_stock_level=?,target_stock_level=?,on_order_stock=?,backorders=?,expiration_date=?,stock_status=?,last_updated_details=? WHERE id=?');
+                $stmt->execute([$productId,$batchNumber,$supplyEntity,$stock,$sold,$tax,$vatRate,$percentageTaxRate,$incomeTaxRate,$withholdingTaxRate,$otherTaxRate,$unitPrice,$retailPrice,$sellingPrice,$stockValue,$status,$storageLocation ?: null,$reorderPoint,$reorderQuantity,$averageDailyUsage,$maxDailyUsage,$averageLeadTime,$maxLeadTime,$safetyStockLevel,$targetStockLevel,$onOrderStock,$backorders,$expirationDate ?: null,$stockStatus,$lastUpdatedDetails,$inventoryId]);
                 $marketplaceInventoryUpdateSuccess = ['product_name'=>(string)($selectedInventoryProduct['product_name'] ?? ''),'product_id'=>(string)($selectedInventoryProduct['product_code'] ?? '')];
             }
             $marketplaceNotice = '';
@@ -2929,10 +2935,10 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="marketplace_save_inventory"><input type="hidden" name="inventory_id" value="0">
    <input type="hidden" name="inventory_product_id" value="<?=(int)$marketplaceAddInventoryProduct['id']?>"><input type="hidden" name="inventory_variation_id" value="<?=(int)$marketplaceAddInventoryVariationId?>">
    <input type="hidden" name="sold" value="0">
+   <label>Batch No. / Lot No. *<input name="batch_number" required maxlength="100" value="" autofocus></label>
    <label>Quantity to Add *<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" required value=""></label>
    <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03"></label>
    <label>Stock Value<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-stock-value" readonly value=""></label>
-   <label>Batch No. / Lot No. *<input name="batch_number" required maxlength="100" value=""></label>
    <fieldset class="wide marketplace-inventory-formula-fieldset">
     <legend>A. Safety Stock Level</legend>
     <p class="marketplace-inventory-formula-note">Calculated automatically using maximum demand and lead time compared with average demand and lead time.</p>
@@ -3085,10 +3091,10 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <input type="hidden" name="income_tax_rate" value="<?=e((string)((float)($marketplaceInventoryForm['income_tax_rate']??0)*100))?>">
    <input type="hidden" name="withholding_tax_rate" value="<?=e((string)((float)($marketplaceInventoryForm['withholding_tax_rate']??0)*100))?>">
    <input type="hidden" name="other_tax_rate" value="<?=e((string)((float)($marketplaceInventoryForm['other_tax_rate']??0)*100))?>">
+   <label>Batch No. / Lot No. *<input name="batch_number" required maxlength="100" value="<?=e((string)($marketplaceInventoryForm['batch_number']??''))?>" autofocus></label>
    <label>Added Quantity (Latest Update)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" readonly value="<?=e($quantityFormat($marketplaceInventoryForm['added_quantity']??0))?>"></label>
    <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03" value="<?=e((string)($marketplaceInventoryForm['storage_location']??''))?>"></label>
    <label>Stock Value<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-stock-value" readonly value="<?=e($quantityFormat((float)($marketplaceInventoryForm['stock_on_hand']??0)*(float)($marketplaceInventoryForm['selling_price']??$marketplaceInventoryForm['unit_price']??0)))?>"></label>
-   <label>Batch No. / Lot No. *<input name="batch_number" required maxlength="100" value="<?=e((string)($marketplaceInventoryForm['batch_number']??''))?>"></label>
    <fieldset class="wide marketplace-inventory-formula-fieldset">
     <legend>A. Safety Stock Level</legend>
     <p class="marketplace-inventory-formula-note">Calculated automatically using maximum demand and lead time compared with average demand and lead time.</p>
