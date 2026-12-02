@@ -3153,11 +3153,8 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <input type="hidden" name="withholding_tax_rate" value="<?=e((string)((float)($marketplaceInventoryForm['withholding_tax_rate']??0)*100))?>">
    <input type="hidden" name="other_tax_rate" value="<?=e((string)((float)($marketplaceInventoryForm['other_tax_rate']??0)*100))?>">
    <div class="wide marketplace-batch-entry-group">
-    <label for="marketplace-edit-batch-select">Batch No. / Lot No. *</label>
-    <select name="batch_number" id="marketplace-edit-batch-select" required>
-     <?php foreach($marketplaceInventoryBatches as $batchOption): ?><option value="<?=e((string)$batchOption['batch_number'])?>" data-inventory-id="<?=(int)$batchOption['id']?>" <?=((int)$batchOption['id']===(int)$marketplaceInventoryForm['id'])?'selected':''?>><?=e((string)$batchOption['batch_number'])?></option><?php endforeach; ?>
-    </select>
-
+    <label for="marketplace-edit-batch-number">Batch No. / Lot No. *</label>
+    <input type="text" name="batch_number" id="marketplace-edit-batch-number" value="<?=e((string)($marketplaceInventoryForm['batch_number']??''))?>" readonly aria-readonly="true" style="background:#e5e7eb!important;color:#6b7280!important;border-color:#cbd5e1!important;cursor:not--allowed!important">
    </div>
    <label>Added Quantity (Latest Update)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" readonly value="<?=e($quantityFormat($marketplaceInventoryForm['added_quantity']??0))?>"></label>
    <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03" value="<?=e((string)($marketplaceInventoryForm['storage_location']??''))?>"></label>
@@ -3190,22 +3187,6 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
   </form>
  </div>
 </div>
-<script>
-(()=> {
- const selector=document.getElementById('marketplace-edit-batch-select');
- if(selector){
-   selector.addEventListener('change',()=>{
-     const option=selector.options[selector.selectedIndex];
-     const inventoryId=option?.dataset.inventoryId;
-     if(!inventoryId)return;
-     const url=new URL(window.location.href);
-     url.searchParams.set('edit_inventory',inventoryId);
-     url.searchParams.delete('view_inventory');
-     window.location.href=url.toString();
-   });
- }
-})();
-</script>
 <script>
 (()=> {
  const form=document.getElementById('marketplace-edit-inventory-form');
