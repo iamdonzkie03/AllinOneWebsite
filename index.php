@@ -319,13 +319,34 @@ if ($moduleSlug === 'marketplace') {
     if (!$marketplaceCategoryIconColumn->fetch(PDO::FETCH_ASSOC)) {
         $pdo->exec("ALTER TABLE marketplace_categories ADD COLUMN icon VARCHAR(120) NOT NULL DEFAULT 'tabler:category' AFTER parent_id");
     }
-    $marketplaceProducts = $pdo->query("SELECT p.id,p.category_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.created_at,c.name AS category_name,sc.name AS subcategory_name,i.stock_on_hand,i.sold,i.status AS inventory_status,GREATEST(COALESCE(i.stock_on_hand,0)-COALESCE(i.sold,0),0) AS remaining_stock FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id LEFT JOIN (SELECT product_id,SUM(COALESCE(stock_on_hand,0)) AS stock_on_hand,SUM(COALESCE(sold,0)) AS sold,SUBSTRING_INDEX(GROUP_CONCAT(status ORDER BY updated_at DESC,id DESC SEPARATOR ','),',',1) AS status FROM marketplace_inventory GROUP BY product_id) i ON i.product_id=p.id ORDER BY p.created_at DESC,p.id DESC")->fetchAll(PDO::FETCH_ASSOC);
+    $marketplaceProducts = $pdo->query("SELECT p.id,p.category_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.created_at,c.name AS category_name,sc.name AS subcategory_name FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id ORDER BY p.created_at DESC,p.id DESC")->fetchAll(PDO::FETCH_ASSOC);
     $marketplaceCategoryGroups = $pdo->query("SELECT c.id,c.name,c.icon,COUNT(DISTINCT p.id) AS product_count FROM marketplace_categories c LEFT JOIN marketplace_products p ON (p.category_id=c.id OR p.subcategory_id=c.id) WHERE c.parent_id IS NULL GROUP BY c.id,c.name,c.icon HAVING COUNT(DISTINCT p.id)>0 ORDER BY c.name")->fetchAll(PDO::FETCH_ASSOC);
     $requestedMarketplaceProductId = max(0, (int)($_GET['product_id'] ?? 0));
     if ($requestedMarketplaceProductId > 0 && $isPublicUserSignedIn) {
-        $marketplaceProductStmt = $pdo->prepare("SELECT p.id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.created_at,c.name AS category_name,sc.name AS subcategory_name,i.stock_on_hand,i.sold,i.status AS inventory_status,GREATEST(COALESCE(i.stock_on_hand,0)-COALESCE(i.sold,0),0) AS remaining_stock FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id LEFT JOIN (SELECT product_id,SUM(COALESCE(stock_on_hand,0)) AS stock_on_hand,SUM(COALESCE(sold,0)) AS sold,SUBSTRING_INDEX(GROUP_CONCAT(status ORDER BY updated_at DESC,id DESC SEPARATOR ','),',',1) AS status FROM marketplace_inventory GROUP BY product_id) i ON i.product_id=p.id WHERE p.id=? LIMIT 1");
+        $marketplaceProductStmt = $pdo->prepare("SELECT p.id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.created_at,c.name AS category_name,sc.name AS subcategory_name FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id WHERE p.id=? LIMIT 1");
         $marketplaceProductStmt->execute([$requestedMarketplaceProductId]);
         $selectedMarketplaceProduct = $marketplaceProductStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        if ($selectedMarketplaceProduct) {
+            $variationStockStmt=$pdo->prepare("SELECT v.id,v.variation_label,v.photo_path,COALESCE(i.stock_on_hand,0) AS stock_on_hand,COALESCE(i.sold,0) AS sold,COALESCE(i.on_order_stock,0) AS on_order_stock,COALESCE(i.latest_stock_status,'') AS latest_stock_status FROM marketplace_product_variations v LEFT JOIN (SELECT variation_id,SUM(COALESCE(stock_on_hand,0)) AS stock_on_hand,SUM(COALESCE(sold,0)) AS sold,SUM(COALESCE(on_order_stock,0)) AS on_order_stock,SUBSTRING_INDEX(GROUP_CONCAT(stock_status ORDER BY updated_at DESC,id DESC SEPARATOR ','),',',1) AS latest_stock_status FROM marketplace_inventory WHERE variation_id IS NOT NULL GROUP BY variation_id) i ON i.variation_id=v.id WHERE v.product_id=? ORDER BY v.sort_order,v.id");
+            $variationStockStmt->execute([(int)$selectedMarketplaceProduct['id']]);
+            $selectedMarketplaceVariations=$variationStockStmt->fetchAll(PDO::FETCH_ASSOC);
+            if (!$selectedMarketplaceVariations) {
+                $standardStockStmt=$pdo->prepare("SELECT COALESCE(SUM(stock_on_hand),0) AS stock_on_hand,COALESCE(SUM(sold),0) AS sold,COALESCE(SUM(on_order_stock),0) AS on_order_stock,SUBSTRING_INDEX(GROUP_CONCAT(stock_status ORDER BY updated_at DESC,id DESC SEPARATOR ','),',',1) AS latest_stock_status FROM marketplace_inventory WHERE product_id=? AND variation_id IS NULL");
+                $standardStockStmt->execute([(int)$selectedMarketplaceProduct['id']]);
+                $standardStock=$standardStockStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+                $selectedMarketplaceVariations=[['id'=>0,'variation_label'=>'Standard','photo_path'=>'','stock_on_hand'=>$standardStock['stock_on_hand']??0,'sold'=>$standardStock['sold']??0,'on_order_stock'=>$standardStock['on_order_stock']??0,'latest_stock_status'=>$standardStock['latest_stock_status']??'']];
+            }
+            foreach($selectedMarketplaceVariations as &$variationStock){
+                $stock=max(0,(float)($variationStock['stock_on_hand']??0));$sold=max(0,(float)($variationStock['sold']??0));$onOrder=max(0,(float)($variationStock['on_order_stock']??0));$remaining=max(0,$stock-$sold);$manualStatus=trim((string)($variationStock['latest_stock_status']??''));
+                if(in_array($manualStatus,['Reserved','Expired','Damaged','Quarantined'],true))$variationStock['stock_status']=$manualStatus;
+                elseif($stock<=0&&$onOrder>0)$variationStock['stock_status']='In Transit';
+                elseif($stock<=0)$variationStock['stock_status']='Out of Stock';
+                elseif($remaining>0)$variationStock['stock_status']='Available';
+                else $variationStock['stock_status']='On Hand';
+                $variationStock['remaining_stock']=$remaining;
+            }
+            unset($variationStock);
+        }
     }
 }
 $sql = "SELECT c.*, cat.name AS category_name, cat.slug AS category_slug, sub.name AS subcategory_name, u.full_name FROM content c JOIN categories cat ON cat.id=c.category_id LEFT JOIN categories sub ON sub.id=c.subcategory_id JOIN users u ON u.id=c.owner_id WHERE c.status='published' AND cat.is_active=1";
@@ -1114,7 +1135,6 @@ document.addEventListener('DOMContentLoaded',function(){
 <a class="zc-marketplace-product-card-link" href="<?=$marketplaceProductHref?>" aria-label="<?= $isPublicUserSignedIn ? 'View ' : 'Sign in to view ' ?><?=e((string)$marketplaceProduct['product_name'])?>">
 <div class="zc-marketplace-product-photo"><?php if(!empty($marketplaceProduct['photo_path'])): ?><img src="public/<?=e(ltrim((string)$marketplaceProduct['photo_path'],'/'))?>" alt="<?=e((string)$marketplaceProduct['product_name'])?>"><?php else: ?>◇<?php endif; ?></div>
 <div class="zc-marketplace-product-info"><span class="zc-marketplace-product-category"><?=e((string)($marketplaceProduct['category_name']??'Marketplace Product'))?></span><h2><?=e((string)$marketplaceProduct['product_name'])?></h2>
-<?php $cardStatus=trim((string)($marketplaceProduct['inventory_status']??''))?:'Out of Stock';$cardStatusClass='status-'.strtolower(preg_replace('/[^a-z0-9]+/','-', $cardStatus)); ?><span class="zc-marketplace-detail-status zc-marketplace-card-status <?=e($cardStatusClass)?>"><?=e($cardStatus)?></span>
 <?php if(!empty($marketplaceProduct['brand'])||!empty($marketplaceProduct['model'])): ?><span class="zc-marketplace-product-meta"><?=e(trim((string)($marketplaceProduct['brand']??'').' '.(string)($marketplaceProduct['model']??'')))?></span><?php endif; ?>
 <?php if(!empty($marketplaceProduct['description'])): ?><span class="zc-marketplace-product-meta"><?=e(mb_strimwidth((string)$marketplaceProduct['description'],0,125,'…'))?></span><?php endif; ?>
 <span class="zc-marketplace-product-open"><?=$isPublicUserSignedIn?'View Product ↗':'Sign in to view product ↗'?></span></div></a>
