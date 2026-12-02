@@ -2783,16 +2783,16 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <small>Selling Price: <?=$money($item['product_selling_price']??0)?></small>
   </td>
   <td><?=e((string)($item['batch_number']??'') ?: '—')?></td>
-  <?php $inventoryReorderPoint=(float)($item['reorder_point']??0); $inventoryReorderStatus=trim((string)($item['status']??'Sufficient')); if(!in_array($inventoryReorderStatus,['Low Stock','Critical','Sufficient','On Order'],true)) $inventoryReorderStatus='Sufficient'; $inventoryReorderClass=['Low Stock'=>'low-stock','Critical'=>'critical','Sufficient'=>'sufficient','On Order'=>'on-order'][$inventoryReorderStatus]; $inventoryStockStatus=trim((string)($item['stock_status']??'Available')); $inventoryStockClass=['Available'=>'available','On Hand'=>'on-hand','Reserved'=>'reserved','In Transit'=>'in-transit','Expired'=>'expired','Damaged'=>'damaged','Quarantined'=>'quarantined','Out of Stock'=>'out-of-stock'][$inventoryStockStatus]??'available'; ?>
+  <?php $hasInventoryRecord=!empty($item['id']); $inventoryReorderPoint=(float)($item['reorder_point']??0); $inventoryReorderStatus=$hasInventoryRecord?trim((string)($item['status']??'')):''; if($hasInventoryRecord&&!in_array($inventoryReorderStatus,['Low Stock','Critical','Sufficient','On Order'],true)) $inventoryReorderStatus=''; $inventoryReorderClass=$inventoryReorderStatus!==''?(['Low Stock'=>'low-stock','Critical'=>'critical','Sufficient'=>'sufficient','On Order'=>'on-order'][$inventoryReorderStatus]??''):''; $inventoryStockStatus=$hasInventoryRecord?trim((string)($item['stock_status']??'')):''; $inventoryStockClass=$inventoryStockStatus!==''?(['Available'=>'available','On Hand'=>'on-hand','Reserved'=>'reserved','In Transit'=>'in-transit','Expired'=>'expired','Damaged'=>'damaged','Quarantined'=>'quarantined','Out of Stock'=>'out-of-stock'][$inventoryStockStatus]??''):''; ?>
   <td class="marketplace-inventory-stock-info">
-   <small><strong>Stock Status:</strong> <span class="marketplace-inventory-status marketplace-stock-status-<?=e($inventoryStockClass)?>"><?=e($inventoryStockStatus)?></span></small>
+   <small><strong>Stock Status:</strong> <?php if($inventoryStockStatus!==''): ?><span class="marketplace-inventory-status marketplace-stock-status-<?=e($inventoryStockClass)?>"><?=e($inventoryStockStatus)?></span><?php endif; ?></small>
    <small><strong>Added Quantity:</strong> <?=$quantityFormat($item['added_quantity']??0)?></small>
    <small><strong>Safety Stock Level:</strong> <?=$quantityFormat($item['safety_stock_level']??0)?></small>
    <small><strong>Stock on Hand:</strong> <?=$quantityFormat($item['stock_on_hand']??0)?></small>
    <small><strong>On Order Stock:</strong> <?=$quantityFormat($item['on_order_stock']??0)?></small>
   </td>
   <td class="marketplace-inventory-reorder-info">
-   <small><strong>Reorder Status:</strong> <span class="marketplace-inventory-status marketplace-reorder-status-<?=e($inventoryReorderClass)?>"><?=e($inventoryReorderStatus)?></span></small>
+   <small><strong>Reorder Status:</strong> <?php if($inventoryReorderStatus!==''): ?><span class="marketplace-inventory-status marketplace-reorder-status-<?=e($inventoryReorderClass)?>"><?=e($inventoryReorderStatus)?></span><?php endif; ?></small>
    <small><strong>Reorder Quantity:</strong> <?=$quantityFormat($item['reorder_quantity']??0)?></small>
    <small><strong>Reorder Point:</strong> <?=$quantityFormat($inventoryReorderPoint)?></small>
   </td>
