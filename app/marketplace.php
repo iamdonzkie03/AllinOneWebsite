@@ -957,12 +957,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
             $productId = max(0, (int)($_POST['inventory_product_id'] ?? 0));
             $variationId = max(0, (int)($_POST['inventory_variation_id'] ?? 0));
             $batchNumber = trim((string)($_POST['batch_number'] ?? ''));
-            $additionalBatchNumbers = $_POST['additional_batch_numbers'] ?? [];
-            if (!is_array($additionalBatchNumbers)) $additionalBatchNumbers = [];
-            $additionalBatchNumbers = array_values(array_filter(array_map(static fn($value) => trim((string)$value), $additionalBatchNumbers), static fn($value) => $value !== ''));
-            $submittedBatchNumbers = $inventoryId === 0 ? ($_POST['batch_numbers'] ?? [$batchNumber]) : array_merge([$batchNumber], $additionalBatchNumbers);
-            if (!is_array($submittedBatchNumbers)) $submittedBatchNumbers = [$batchNumber];
-            $submittedBatchNumbers = array_values(array_filter(array_map(static fn($value) => trim((string)$value), $submittedBatchNumbers), static fn($value) => $value !== ''));
+            $submittedBatchNumbers = [$batchNumber];
             // SKU is an internal unique row key; the user-facing Batch/Lot No. identifies each inventory batch.
             $sku = '';
 
@@ -992,14 +987,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 if (!$parsedExpirationDate || ($dateErrors && ($dateErrors['warning_count'] || $dateErrors['error_count']))) throw new RuntimeException('Enter the expiration date in the format July 10, 2026.');
                 $expirationDate = $parsedExpirationDate->format('Y-m-d');
             }
-            if (!$submittedBatchNumbers) throw new RuntimeException('Please enter at least one Batch / Lot Number.');
-            if (count($submittedBatchNumbers) !== count(array_unique($submittedBatchNumbers))) throw new RuntimeException('Each Batch / Lot Number must be unique within this submission.');
+            if ($batchNumber === '') throw new RuntimeException('Please enter a Batch / Lot Number.');
             $batchDuplicate = $pdo->prepare('SELECT id FROM marketplace_inventory WHERE product_id=? AND (variation_id <=> ?) AND batch_number=? AND id<>? LIMIT 1');
-            foreach ($submittedBatchNumbers as $submittedBatchNumber) {
-                $batchDuplicate->execute([$productId,$variationId ?: null,$submittedBatchNumber,$inventoryId]);
-                if ($batchDuplicate->fetchColumn()) throw new RuntimeException('Batch / Lot Number "' . $submittedBatchNumber . '" already has an inventory record for the selected item/variation. Enter a different number.');
-            }
-            $batchNumber = $submittedBatchNumbers[0];
+            $batchDuplicate->execute([$productId,$variationId ?: null,$batchNumber,$inventoryId]);
+            if ($batchDuplicate->fetchColumn()) throw new RuntimeException('Batch / Lot Number "' . $batchNumber . '" already has an inventory record for the selected item/variation. Enter a different number.');
             $reorderStatuses = ['Sufficient','Low Stock','Critical','On Order','Overstocked'];
             $stockStatuses = ['Available','On Hand','Reserved','In Transit','Expired','Damaged','Quarantined','Out of Stock'];
             if ($inventoryId === 0) {
@@ -1026,10 +1017,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 $unitPrice = $sellingPrice;
                 $stockValue = round($stock * $sellingPrice, 2);
                 $stmt = $pdo->prepare('INSERT INTO marketplace_inventory(product_id,variation_id,sku,batch_number,added_quantity,supply_chain_type,stock_on_hand,sold,tax_rate,vat_rate,percentage_tax_rate,income_tax_rate,withholding_tax_rate,other_tax_rate,unit_price,retail_price,selling_price,stock_value,status,storage_location,reorder_point,reorder_quantity,average_daily_usage,max_daily_usage,average_lead_time,max_lead_time,safety_stock_level,target_stock_level,on_order_stock,backorders,expiration_date,stock_status,last_updated_details,latest_loaded) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW())');
-                foreach ($submittedBatchNumbers as $submittedBatchNumber) {
-                    $sku = 'INV-' . strtoupper(bin2hex(random_bytes(8)));
-                    $stmt->execute([$productId,$variationId ?: null,$sku,$submittedBatchNumber,$stock,$supplyEntity,$stock,$sold,0,0,0,0,0,0,$unitPrice,$retailPrice,$sellingPrice,$stockValue,$status,$storageLocation ?: null,$reorderPoint,$reorderQuantity,$averageDailyUsage,$maxDailyUsage,$averageLeadTime,$maxLeadTime,$safetyStockLevel,$targetStockLevel,$onOrderStock,$backorders,$expirationDate ?: null,$stockStatus,'Initial inventory record created']);
-                }
+                $sku = 'INV-' . strtoupper(bin2hex(random_bytes(8)));
+                $stmt->execute([$productId,$variationId ?: null,$sku,$batchNumber,$stock,$supplyEntity,$stock,$sold,0,0,0,0,0,0,$unitPrice,$retailPrice,$sellingPrice,$stockValue,$status,$storageLocation ?: null,$reorderPoint,$reorderQuantity,$averageDailyUsage,$maxDailyUsage,$averageLeadTime,$maxLeadTime,$safetyStockLevel,$targetStockLevel,$onOrderStock,$backorders,$expirationDate ?: null,$stockStatus,'Initial inventory record created']);
                 $marketplaceInventoryCreateSuccess = ['product_name'=>(string)$selectedInventoryProduct['product_name'],'product_id'=>(string)($selectedInventoryProduct['product_code'] ?? '')];
             } else {
                 // Preserve the established Edit Inventory workflow and its existing tax / metadata fields.
@@ -1085,12 +1074,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 if (!in_array($stockStatus, $stockStatuses, true)) throw new RuntimeException('Choose a valid Stock Status.');
                 $stmt = $pdo->prepare('UPDATE marketplace_inventory SET product_id=?,batch_number=?,supply_chain_type=?,stock_on_hand=?,sold=?,tax_rate=?,vat_rate=?,percentage_tax_rate=?,income_tax_rate=?,withholding_tax_rate=?,other_tax_rate=?,unit_price=?,retail_price=?,selling_price=?,stock_value=?,status=?,storage_location=?,reorder_point=?,reorder_quantity=?,average_daily_usage=?,max_daily_usage=?,average_lead_time=?,max_lead_time=?,safety_stock_level=?,target_stock_level=?,on_order_stock=?,backorders=?,expiration_date=?,stock_status=?,last_updated_details=? WHERE id=?');
                 $stmt->execute([$productId,$batchNumber,$supplyEntity,$stock,$sold,$tax,$vatRate,$percentageTaxRate,$incomeTaxRate,$withholdingTaxRate,$otherTaxRate,$unitPrice,$retailPrice,$sellingPrice,$stockValue,$status,$storageLocation ?: null,$reorderPoint,$reorderQuantity,$averageDailyUsage,$maxDailyUsage,$averageLeadTime,$maxLeadTime,$safetyStockLevel,$targetStockLevel,$onOrderStock,$backorders,$expirationDate ?: null,$stockStatus,$lastUpdatedDetails,$inventoryId]);
-                if (count($submittedBatchNumbers) > 1) {
-                    $copyBatch = $pdo->prepare('INSERT INTO marketplace_inventory(product_id,variation_id,sku,batch_number,added_quantity,supply_chain_type,stock_on_hand,sold,tax_rate,vat_rate,percentage_tax_rate,income_tax_rate,withholding_tax_rate,other_tax_rate,unit_price,retail_price,selling_price,stock_value,status,storage_location,reorder_point,reorder_quantity,average_daily_usage,max_daily_usage,average_lead_time,max_lead_time,safety_stock_level,target_stock_level,on_order_stock,backorders,expiration_date,stock_status,last_updated_details,latest_loaded) SELECT product_id,variation_id,?, ?,added_quantity,supply_chain_type,stock_on_hand,sold,tax_rate,vat_rate,percentage_tax_rate,income_tax_rate,withholding_tax_rate,other_tax_rate,unit_price,retail_price,selling_price,stock_value,status,storage_location,reorder_point,reorder_quantity,average_daily_usage,max_daily_usage,average_lead_time,max_lead_time,safety_stock_level,target_stock_level,on_order_stock,backorders,expiration_date,stock_status,?,NOW() FROM marketplace_inventory WHERE id=?');
-                    foreach (array_slice($submittedBatchNumbers, 1) as $additionalBatchNumber) {
-                        $copyBatch->execute(['INV-' . strtoupper(bin2hex(random_bytes(8))),$additionalBatchNumber,'Created as an additional batch from Edit Inventory',$inventoryId]);
-                    }
-                }
                 $marketplaceInventoryUpdateSuccess = ['product_name'=>(string)($selectedInventoryProduct['product_name'] ?? ''),'product_id'=>(string)($selectedInventoryProduct['product_code'] ?? ''),'inventory_id'=>$inventoryId];
             }
             $marketplaceNotice = '';
@@ -1323,7 +1306,10 @@ $numberToWords = static function(int $number): string {
 
 /* Match the Products Edit action to the My Account Edit control. */
 /* Mirror the exact My Account Edit control values; !important prevents generic table/action rules from overriding them. */
-.marketplace-inventory-table .marketplace-inventory-variation-highlight{display:flex!important;align-items:flex-start!important;gap:5px!important;width:fit-content!important;max-width:100%!important;margin:3px 0!important;padding:4px 7px!important;border:1px solid rgba(234,190,77,.58)!important;border-radius:6px!important;background:rgba(234,190,77,.13)!important;color:#ffe29a!important;font-weight:700!important;white-space:normal!important;overflow-wrap:anywhere!important}.marketplace-inventory-table .marketplace-inventory-variation-highlight strong{color:#ffe29a!important;font-weight:800!important}.marketplace-inventory-table .marketplace-inventory-variation-highlight span{color:#fff0c2!important;font-weight:700!important}
+.marketplace-inventory-table .marketplace-inventory-variation-highlight{display:flex!important;align-items:flex-start!important;gap:5px!important;width:fit-content!important;max-width:100%!important;margin:3px 0!important;padding:4px 7px!important;border:1px solid rgba(234,190,77,.58)!important;border-radius:6px!important;background:rgba(234,190,77,.13)!important;color:#ffe29a!important;font-weight:700!important;white-space:normal!important;overflow-wrap:anywhere!important} .marketplace-inventory-table .marketplace-inventory-batch-cell{min-width:130px}
+.marketplace-inventory-table .marketplace-add-batch-lot{display:inline-flex!important;align-items:center;justify-content:center;margin-top:7px;padding:5px 10px!important;border:1px solid rgba(36,150,91,.55)!important;border-radius:999px!important;background:rgba(22,131,75,.16)!important;color:#c8f0d7!important;font:600 10px Ubuntu,sans-serif!important;text-decoration:none!important;white-space:nowrap}
+.marketplace-inventory-table .marketplace-add-batch-lot:hover{background:rgba(22,131,75,.3)!important}
+.marketplace-inventory-table .marketplace-inventory-variation-highlight strong{color:#ffe29a!important;font-weight:800!important}.marketplace-inventory-table .marketplace-inventory-variation-highlight span{color:#fff0c2!important;font-weight:700!important}
 .marketplace-inventory-table .marketplace-inventory-actions > a,
 .marketplace-inventory-table .marketplace-inventory-actions > form > button{
  display:inline-flex!important;align-items:center!important;justify-content:center!important;
@@ -2885,7 +2871,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <small>Retail Price: <?=$money($item['product_retail_price']??0)?></small>
    <small>Selling Price: <?=$money($item['product_selling_price']??0)?></small>
   </td>
-  <td><?=e((string)($item['batch_number']??'') ?: '—')?></td>
+  <td class="marketplace-inventory-batch-cell"><?php if(!empty($item['id'])): ?><strong><?=e((string)($item['batch_number']??'') ?: '—')?></strong><a class="btn light marketplace-add-batch-lot" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;add_inventory_product=<?=(int)$item['linked_product_id']?><?php if(!empty($item['linked_variation_id'])): ?>&amp;add_inventory_variation=<?=(int)$item['linked_variation_id']?><?php endif; ?>">+ Add Batch/Lot</a><?php else: ?>—<?php endif; ?></td>
   <?php $hasInventoryRecord=!empty($item['id']); $inventoryReorderPoint=(float)($item['reorder_point']??0); $derivedRowStatuses=$hasInventoryRecord?$deriveMarketplaceInventoryStatuses($item):['reorder_status'=>'','stock_status'=>'']; $inventoryReorderStatus=$derivedRowStatuses['reorder_status']; $inventoryReorderClass=$inventoryReorderStatus!==''?(['Low Stock'=>'low-stock','Critical'=>'critical','Sufficient'=>'sufficient','On Order'=>'on-order','Overstocked'=>'overstocked'][$inventoryReorderStatus]??''):''; $inventoryStockStatus=$derivedRowStatuses['stock_status']; $inventoryStockClass=$inventoryStockStatus!==''?(['Available'=>'available','On Hand'=>'on-hand','Reserved'=>'reserved','In Transit'=>'in-transit','Expired'=>'expired','Damaged'=>'damaged','Quarantined'=>'quarantined','Out of Stock'=>'out-of-stock'][$inventoryStockStatus]??''):''; ?>
   <td class="marketplace-inventory-stock-info">
    <small><strong>Stock Status:</strong> <?php if($inventoryStockStatus!==''): ?><span class="marketplace-inventory-status marketplace-stock-status-<?=e($inventoryStockClass)?>"><?=e($inventoryStockStatus)?></span><?php endif; ?></small>
@@ -2959,8 +2945,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <input type="hidden" name="sold" value="0">
    <div class="wide marketplace-batch-entry-group">
     <label>Batch No. / Lot No. *</label>
-    <div id="marketplace-add-batch-rows"><div class="marketplace-batch-entry-row"><input name="batch_numbers[]" required maxlength="100" placeholder="Enter batch/lot number" autofocus></div></div>
-    <button type="button" class="btn light marketplace-add-batch-row" id="marketplace-add-batch-row">+ Add Row</button>
+    <input name="batch_number" required maxlength="100" placeholder="Enter batch/lot number" autofocus>
    </div>
    <label>Quantity to Add *<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" required value=""></label>
    <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03"></label>
@@ -2993,26 +2978,6 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
   </form>
  </div>
 </div>
-<script>
-(()=> {
- const rows=document.getElementById('marketplace-add-batch-rows');
- const button=document.getElementById('marketplace-add-batch-row');
- if(!rows||!button)return;
- const addRow=()=>{
-   const wrapper=document.createElement('div');
-   wrapper.className='marketplace-batch-entry-row';
-   wrapper.style.cssText='display:flex;align-items:center;gap:8px;margin-top:7px';
-   const input=document.createElement('input');
-   input.name='batch_numbers[]';input.required=true;input.maxLength=100;input.placeholder='Enter batch/lot number';
-   input.style.flex='1 1 auto';
-   const remove=document.createElement('button');
-   remove.type='button';remove.className='btn light';remove.textContent='Remove';
-   remove.addEventListener('click',()=>wrapper.remove());
-   wrapper.append(input,remove);rows.append(wrapper);input.focus();
- };
- button.addEventListener('click',addRow);
-})();
-</script>
 <script>
 (()=> {
  const form=document.getElementById('marketplace-add-inventory-form');
@@ -3142,8 +3107,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
     <select name="batch_number" id="marketplace-edit-batch-select" required>
      <?php foreach($marketplaceInventoryBatches as $batchOption): ?><option value="<?=e((string)$batchOption['batch_number'])?>" data-inventory-id="<?=(int)$batchOption['id']?>" <?=((int)$batchOption['id']===(int)$marketplaceInventoryForm['id'])?'selected':''?>><?=e((string)$batchOption['batch_number'])?></option><?php endforeach; ?>
     </select>
-    <div id="marketplace-edit-additional-batch-rows"></div>
-    <button type="button" class="btn light marketplace-add-batch-row" id="marketplace-edit-add-batch-row">+ Add Row</button>
+
    </div>
    <label>Added Quantity (Latest Update)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" readonly value="<?=e($quantityFormat($marketplaceInventoryForm['added_quantity']??0))?>"></label>
    <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03" value="<?=e((string)($marketplaceInventoryForm['storage_location']??''))?>"></label>
@@ -3178,23 +3142,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 </div>
 <script>
 (()=> {
- const rows=document.getElementById('marketplace-edit-additional-batch-rows');
- const button=document.getElementById('marketplace-edit-add-batch-row');
  const selector=document.getElementById('marketplace-edit-batch-select');
- if(rows&&button){
-   const addRow=()=>{
-     const wrapper=document.createElement('div');
-     wrapper.className='marketplace-batch-entry-row';
-     wrapper.style.cssText='display:flex;align-items:center;gap:8px;margin-top:7px';
-     const input=document.createElement('input');
-     input.name='additional_batch_numbers[]';input.maxLength=100;input.placeholder='Enter another batch/lot number';input.required=true;input.style.flex='1 1 auto';
-     const remove=document.createElement('button');
-     remove.type='button';remove.className='btn light';remove.textContent='Remove';
-     remove.addEventListener('click',()=>wrapper.remove());
-     wrapper.append(input,remove);rows.append(wrapper);input.focus();
-   };
-   button.addEventListener('click',addRow);
- }
  if(selector){
    selector.addEventListener('change',()=>{
      const option=selector.options[selector.selectedIndex];
