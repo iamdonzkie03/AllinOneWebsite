@@ -2957,7 +2957,11 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="marketplace_save_inventory"><input type="hidden" name="inventory_id" value="0">
    <input type="hidden" name="inventory_product_id" value="<?=(int)$marketplaceAddInventoryProduct['id']?>"><input type="hidden" name="inventory_variation_id" value="<?=(int)$marketplaceAddInventoryVariationId?>">
    <input type="hidden" name="sold" value="0">
-   <label>Batch No. / Lot No. *<input name="batch_number" required maxlength="100" value="" autofocus></label>
+   <div class="wide marketplace-batch-entry-group">
+    <label>Batch No. / Lot No. *</label>
+    <div id="marketplace-add-batch-rows"><div class="marketplace-batch-entry-row"><input name="batch_numbers[]" required maxlength="100" placeholder="Enter batch/lot number" autofocus></div></div>
+    <button type="button" class="btn light marketplace-add-batch-row" id="marketplace-add-batch-row">+ Add Row</button>
+   </div>
    <label>Quantity to Add *<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" required value=""></label>
    <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03"></label>
    <label>Stock Value<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-stock-value" readonly value=""></label>
