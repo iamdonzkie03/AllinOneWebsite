@@ -1295,6 +1295,7 @@ $numberToWords = static function(int $number): string {
 
 /* Match the Products Edit action to the My Account Edit control. */
 /* Mirror the exact My Account Edit control values; !important prevents generic table/action rules from overriding them. */
+.marketplace-inventory-table .marketplace-inventory-variation-highlight{display:flex!important;align-items:flex-start!important;gap:5px!important;width:fit-content!important;max-width:100%!important;margin:3px 0!important;padding:4px 7px!important;border:1px solid rgba(234,190,77,.58)!important;border-radius:6px!important;background:rgba(234,190,77,.13)!important;color:#ffe29a!important;font-weight:700!important;white-space:normal!important;overflow-wrap:anywhere!important}.marketplace-inventory-table .marketplace-inventory-variation-highlight strong{color:#ffe29a!important;font-weight:800!important}.marketplace-inventory-table .marketplace-inventory-variation-highlight span{color:#fff0c2!important;font-weight:700!important}
 .marketplace-inventory-table .marketplace-inventory-actions > a,
 .marketplace-inventory-table .marketplace-inventory-actions > form > button{
  display:inline-flex!important;align-items:center!important;justify-content:center!important;
@@ -2852,7 +2853,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <strong><?=e((string)$item['product_name'])?></strong>
    <small>Product ID: <?=e((string)($item['product_code']??'—'))?> / Barcode: <?=e((string)($item['barcode_value']??'—'))?></small>
    <small>Brand / Model: <?=e(trim((string)($item['brand']??'') . ' / ' . (string)($item['model']??''),' /') ?: '—')?></small>
-   <small>Variation: <?=e((string)($item['variation_label']??'—') ?: '—')?></small>
+   <small class="marketplace-inventory-variation-highlight"><strong>Variation:</strong> <span><?=e((string)($item['variation_label']??'—') ?: '—')?></span></small>
    <small>Retail Price: <?=$money($item['product_retail_price']??0)?></small>
    <small>Selling Price: <?=$money($item['product_selling_price']??0)?></small>
   </td>
