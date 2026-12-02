@@ -1369,6 +1369,22 @@ $numberToWords = static function(int $number): string {
 .marketplace-inventory-table .marketplace-inventory-actions > form.marketplace-add-stock-form > button:hover{
  border-color:rgba(57,184,117,.7)!important;background:rgba(27,155,89,.28)!important;color:#e2f8e9!important;transform:translateY(-1px)!important;
 }
+
+/* Edit Batch/Lot uses the same fixed footprint and interaction feedback as Add Batch/Lot,
+   with a yellow accent so the two batch actions are visually distinct. */
+.marketplace-inventory-table .marketplace-inventory-batch-cell .marketplace-edit-batch-lot{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ flex:0 0 112px!important;width:112px!important;min-width:112px!important;max-width:112px!important;
+ min-height:28px!important;height:28px!important;max-height:28px!important;box-sizing:border-box!important;
+ margin-top:7px!important;padding:5px 8px!important;border:1px solid rgba(234,190,77,.55)!important;border-radius:999px!important;
+ background:rgba(234,190,77,.16)!important;color:#ffe29a!important;
+ font:600 10px Ubuntu,sans-serif!important;letter-spacing:.02em!important;line-height:1!important;
+ text-decoration:none!important;white-space:nowrap!important;cursor:pointer!important;
+ transition:background .18s ease,border-color .18s ease,transform .18s ease!important;
+}
+.marketplace-inventory-table .marketplace-inventory-batch-cell .marketplace-edit-batch-lot:hover{
+ border-color:rgba(255,213,91,.85)!important;background:rgba(234,190,77,.30)!important;color:#fff0bd!important;transform:translateY(-1px)!important;
+}
 .marketplace-inventory-table .marketplace-inventory-actions > a.marketplace-inventory-view-open{
  display:inline-flex!important;align-items:center!important;justify-content:center!important;
  width:54px!important;min-width:54px!important;max-width:54px!important;min-height:28px!important;height:28px!important;box-sizing:border-box!important;
