@@ -279,6 +279,7 @@ $marketplaceViewInventoryId = max(0, (int)($_GET['view_inventory'] ?? 0));
 $marketplaceInventoryReadOnly = $marketplaceViewInventoryId > 0 && $marketplaceEditInventoryId === 0;
 $marketplaceAddInventoryProductId = max(0, (int)($_GET['add_inventory_product'] ?? 0));
 $marketplaceAddInventoryVariationId = max(0, (int)($_GET['add_inventory_variation'] ?? 0));
+$marketplaceAddInventorySourceId = max(0, (int)($_GET['add_inventory_source_id'] ?? 0));
 $marketplaceSupplyEntities = ['Manufacturer', 'Importer', 'Distributor', 'Retailer', 'Vendor'];
 $marketplaceInventoryStatuses = ['Available', 'Reserved', 'On Order', 'Low Stock', 'On Hold', 'Quarantined', 'Damaged/Rejected', 'Out of Stock', 'Dead Stock'];
 
@@ -965,7 +966,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
             $sold = max(0, (int)($_POST['sold'] ?? 0));
             $storageLocation = trim((string)($_POST['storage_location'] ?? ''));
             $number = static fn($key) => max(0, (float)str_replace(',', '', (string)($_POST[$key] ?? 0)));
-            if ($inventoryId === 0) $stock = $number('quantity_to_add');
+            if ($inventoryId === 0) {
+                $quantityToAdd = $number('quantity_to_add');
+                $sourceInventoryId = max(0, (int)($_POST['source_inventory_id'] ?? 0));
+                $currentStockOnHand = 0.0;
+                if ($sourceInventoryId > 0) {
+                    $sourceStockQuery = $pdo->prepare('SELECT stock_on_hand FROM marketplace_inventory WHERE id=? AND product_id=? AND (variation_id <=> ?) LIMIT 1');
+                    $sourceStockQuery->execute([$sourceInventoryId,$productId,$variationId ?: null]);
+                    $sourceStockValue = $sourceStockQuery->fetchColumn();
+                    if ($sourceStockValue !== false) $currentStockOnHand = max(0.0,(float)$sourceStockValue);
+                }
+                $stock = $currentStockOnHand + $quantityToAdd;
+            }
             $averageDailyUsage = $number('average_daily_usage');
             $maxDailyUsage = $number('max_daily_usage');
             $averageLeadTime = $number('average_lead_time');
@@ -1183,11 +1195,18 @@ foreach ($marketplaceTagRows as $tagRow) {
     if (!empty($tagRow['photo_path'])) { if (!isset($marketplaceProductVariationPhotosByProduct[$tagProductId])) $marketplaceProductVariationPhotosByProduct[$tagProductId] = []; $marketplaceProductVariationPhotosByProduct[$tagProductId][] = ['type'=>$tagType,'value'=>(string)$tagRow['tag_value'],'path'=>(string)$tagRow['photo_path']]; }
 }
 $marketplaceAddInventoryProduct = null;
+$marketplaceAddInventoryCurrentStock = 0.0;
 if ($marketplaceAddInventoryProductId > 0) {
     $candidateQuery=$pdo->prepare('SELECT p.*,v.variation_label,v.photo_path AS variation_photo_path FROM marketplace_products p LEFT JOIN marketplace_product_variations v ON v.id=? AND v.product_id=p.id WHERE p.id=? LIMIT 1');
     $candidateQuery->execute([$marketplaceAddInventoryVariationId ?: null,$marketplaceAddInventoryProductId]);
     $marketplaceAddInventoryProduct=$candidateQuery->fetch(PDO::FETCH_ASSOC) ?: null;
     if ($marketplaceAddInventoryVariationId > 0 && empty($marketplaceAddInventoryProduct['variation_label'])) $marketplaceAddInventoryProduct=null;
+    if ($marketplaceAddInventoryProduct && $marketplaceAddInventorySourceId > 0) {
+        $sourceStockQuery = $pdo->prepare('SELECT stock_on_hand FROM marketplace_inventory WHERE id=? AND product_id=? AND (variation_id <=> ?) LIMIT 1');
+        $sourceStockQuery->execute([$marketplaceAddInventorySourceId,$marketplaceAddInventoryProductId,$marketplaceAddInventoryVariationId ?: null]);
+        $sourceStock = $sourceStockQuery->fetchColumn();
+        if ($sourceStock !== false) $marketplaceAddInventoryCurrentStock = max(0.0,(float)$sourceStock);
+    }
 }
 $marketplaceInventory = $pdo->query("SELECT p.id AS linked_product_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.manufacturer,p.supply_chain_entity,p.country_of_origin,c.name AS category_name,sc.name AS subcategory_name,v.id AS linked_variation_id,v.variation_label,v.photo_path AS variation_photo_path,i.id,i.product_id,i.variation_id,i.sku,i.batch_number,i.supply_chain_type,i.stock_on_hand,i.added_quantity,i.safety_stock_level,i.on_order_stock,i.stock_status,i.sold,i.tax_rate,i.vat_rate,i.percentage_tax_rate,i.income_tax_rate,i.withholding_tax_rate,i.other_tax_rate,i.unit_price,i.retail_price,i.selling_price,i.status,i.storage_location,i.reorder_point,i.reorder_quantity,i.last_updated_details,i.latest_loaded,i.created_at,i.updated_at,p.barcode_value,p.retail_price AS product_retail_price,p.selling_price AS product_selling_price FROM marketplace_products p LEFT JOIN marketplace_product_variations v ON v.product_id=p.id LEFT JOIN marketplace_inventory i ON i.product_id=p.id AND ((v.id IS NOT NULL AND i.variation_id=v.id) OR (v.id IS NULL AND i.variation_id IS NULL)) LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id ORDER BY COALESCE(i.created_at,p.created_at) DESC,COALESCE(v.sort_order,0),COALESCE(i.id,p.id) DESC")->fetchAll(PDO::FETCH_ASSOC);
 $marketplaceTotalIncome = (float)$pdo->query('SELECT COALESCE(SUM(net_income),0) FROM marketplace_purchases')->fetchColumn();
@@ -2871,7 +2890,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <small>Retail Price: <?=$money($item['product_retail_price']??0)?></small>
    <small>Selling Price: <?=$money($item['product_selling_price']??0)?></small>
   </td>
-  <td class="marketplace-inventory-batch-cell"><?php if(!empty($item['id'])): ?><strong><?=e((string)($item['batch_number']??'') ?: '—')?></strong><a class="btn light marketplace-add-batch-lot" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;add_inventory_product=<?=(int)$item['linked_product_id']?><?php if(!empty($item['linked_variation_id'])): ?>&amp;add_inventory_variation=<?=(int)$item['linked_variation_id']?><?php endif; ?>">+ Add Batch/Lot</a><?php else: ?>—<?php endif; ?></td>
+  <td class="marketplace-inventory-batch-cell"><?php if(!empty($item['id'])): ?><strong><?=e((string)($item['batch_number']??'') ?: '—')?></strong><a class="btn light marketplace-add-batch-lot" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;add_inventory_product=<?=(int)$item['linked_product_id']?><?php if(!empty($item['linked_variation_id'])): ?>&amp;add_inventory_variation=<?=(int)$item['linked_variation_id']?><?php endif; ?>&amp;add_inventory_source_id=<?=(int)$item['id']?>">+ Add Batch/Lot</a><?php else: ?>—<?php endif; ?></td>
   <?php $hasInventoryRecord=!empty($item['id']); $inventoryReorderPoint=(float)($item['reorder_point']??0); $derivedRowStatuses=$hasInventoryRecord?$deriveMarketplaceInventoryStatuses($item):['reorder_status'=>'','stock_status'=>'']; $inventoryReorderStatus=$derivedRowStatuses['reorder_status']; $inventoryReorderClass=$inventoryReorderStatus!==''?(['Low Stock'=>'low-stock','Critical'=>'critical','Sufficient'=>'sufficient','On Order'=>'on-order','Overstocked'=>'overstocked'][$inventoryReorderStatus]??''):''; $inventoryStockStatus=$derivedRowStatuses['stock_status']; $inventoryStockClass=$inventoryStockStatus!==''?(['Available'=>'available','On Hand'=>'on-hand','Reserved'=>'reserved','In Transit'=>'in-transit','Expired'=>'expired','Damaged'=>'damaged','Quarantined'=>'quarantined','Out of Stock'=>'out-of-stock'][$inventoryStockStatus]??''):''; ?>
   <td class="marketplace-inventory-stock-info">
    <small><strong>Stock Status:</strong> <?php if($inventoryStockStatus!==''): ?><span class="marketplace-inventory-status marketplace-stock-status-<?=e($inventoryStockClass)?>"><?=e($inventoryStockStatus)?></span><?php endif; ?></small>
@@ -2942,6 +2961,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
   <form class="marketplace-form" id="marketplace-add-inventory-form" method="post" action="admin.php?section=marketplace&amp;marketplace_tab=inventory">
    <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="marketplace_save_inventory"><input type="hidden" name="inventory_id" value="0">
    <input type="hidden" name="inventory_product_id" value="<?=(int)$marketplaceAddInventoryProduct['id']?>"><input type="hidden" name="inventory_variation_id" value="<?=(int)$marketplaceAddInventoryVariationId?>">
+   <input type="hidden" name="source_inventory_id" value="<?=(int)$marketplaceAddInventorySourceId?>">
    <input type="hidden" name="sold" value="0">
    <div class="wide marketplace-batch-entry-group">
     <label>Batch No. / Lot No. *</label>
@@ -2949,6 +2969,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    </div>
    <label>Quantity to Add *<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" required value=""></label>
    <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03"></label>
+   <label>Current Stock on Hand<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-current-stock-on-hand" readonly value="<?=e(number_format($marketplaceAddInventoryCurrentStock,2,'.',','))?>"></label>
    <label>Stock Value<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-stock-value" readonly value=""></label>
    <fieldset class="wide marketplace-inventory-formula-fieldset">
     <legend>A. Safety Stock Level</legend>
@@ -3002,14 +3023,14 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    reorderStatusDisplay.style.setProperty('color','#fff','important');
  };
  const productPrice=<?=json_encode((float)($marketplaceAddInventoryProduct['selling_price']??$marketplaceAddInventoryProduct['retail_price']??0))?>;
- const originalStock=0;
+ const originalStock=<?=json_encode($marketplaceAddInventoryCurrentStock)?>;
  const refresh=()=>{
    // Always read the current raw values (not formatted display strings) before recalculating.
 
    const safetyInputsEntered=['average_daily_usage','max_daily_usage','average_lead_time','max_lead_time'].some(name=>raw(name)!=='');
    const reorderInputsEntered=['quantity_to_add','target_stock_level','on_order_stock','backorders'].some(name=>raw(name)!=='');
    const quantity=num('quantity_to_add');
-   const stock=originalStock;
+   const stock=originalStock+quantity;
    const averageDemand=num('average_daily_usage');
    const maximumDemand=num('max_daily_usage');
    const averageLeadDays=num('average_lead_time');
@@ -3022,7 +3043,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    // Reorder Quantity = Target Stock - (Stock on Hand + On Order - Backorders).
    const reorderQty=Math.max(0,num('target_stock_level')-(stock+num('on_order_stock')-num('backorders')));
    $('#marketplace-stock-on-hand').value=fmt(stock);
-   $('#marketplace-stock-value').value=fmt(stock*productPrice);
+   $('#marketplace-stock-value').value=fmt(quantity*productPrice);
    $('#marketplace-safety-stock-level').value=safetyInputsEntered?fmt(safety):'';
    $('#marketplace-reorder-point').value=safetyInputsEntered?fmt(reorderPoint):'';
    $('#marketplace-reorder-quantity').value=reorderInputsEntered?fmt(reorderQty):'';
