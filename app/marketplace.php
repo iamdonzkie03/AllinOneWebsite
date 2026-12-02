@@ -2505,6 +2505,10 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
  min-width:54px!important;
  max-width:54px!important;
 }
+
+/* Keep Stock Levels & Locations column headers consistently readable at 13px,
+   overriding smaller responsive header rules above. */
+.marketplace-inventory-table thead th{font-size:13px!important}
 </style>
 <script>
 (()=>{
