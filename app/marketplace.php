@@ -2995,6 +2995,26 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 </div>
 <script>
 (()=> {
+ const rows=document.getElementById('marketplace-add-batch-rows');
+ const button=document.getElementById('marketplace-add-batch-row');
+ if(!rows||!button)return;
+ const addRow=()=>{
+   const wrapper=document.createElement('div');
+   wrapper.className='marketplace-batch-entry-row';
+   wrapper.style.cssText='display:flex;align-items:center;gap:8px;margin-top:7px';
+   const input=document.createElement('input');
+   input.name='batch_numbers[]';input.required=true;input.maxLength=100;input.placeholder='Enter batch/lot number';
+   input.style.flex='1 1 auto';
+   const remove=document.createElement('button');
+   remove.type='button';remove.className='btn light';remove.textContent='Remove';
+   remove.addEventListener('click',()=>wrapper.remove());
+   wrapper.append(input,remove);rows.append(wrapper);input.focus();
+ };
+ button.addEventListener('click',addRow);
+})();
+</script>
+<script>
+(()=> {
  const form=document.getElementById('marketplace-add-inventory-form');
  if(!form)return;
  const $=selector=>form.querySelector(selector.startsWith('#')?selector:'[name="'+selector+'"]');
@@ -3156,6 +3176,38 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
   </form>
  </div>
 </div>
+<script>
+(()=> {
+ const rows=document.getElementById('marketplace-edit-additional-batch-rows');
+ const button=document.getElementById('marketplace-edit-add-batch-row');
+ const selector=document.getElementById('marketplace-edit-batch-select');
+ if(rows&&button){
+   const addRow=()=>{
+     const wrapper=document.createElement('div');
+     wrapper.className='marketplace-batch-entry-row';
+     wrapper.style.cssText='display:flex;align-items:center;gap:8px;margin-top:7px';
+     const input=document.createElement('input');
+     input.name='additional_batch_numbers[]';input.maxLength=100;input.placeholder='Enter another batch/lot number';input.required=true;input.style.flex='1 1 auto';
+     const remove=document.createElement('button');
+     remove.type='button';remove.className='btn light';remove.textContent='Remove';
+     remove.addEventListener('click',()=>wrapper.remove());
+     wrapper.append(input,remove);rows.append(wrapper);input.focus();
+   };
+   button.addEventListener('click',addRow);
+ }
+ if(selector){
+   selector.addEventListener('change',()=>{
+     const option=selector.options[selector.selectedIndex];
+     const inventoryId=option?.dataset.inventoryId;
+     if(!inventoryId)return;
+     const url=new URL(window.location.href);
+     url.searchParams.set('edit_inventory',inventoryId);
+     url.searchParams.delete('view_inventory');
+     window.location.href=url.toString();
+   });
+ }
+})();
+</script>
 <script>
 (()=> {
  const form=document.getElementById('marketplace-edit-inventory-form');
