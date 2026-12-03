@@ -42,6 +42,14 @@ if ($moduleSlug === 'marketplace') {
       UNIQUE KEY uq_marketplace_seller_user (user_id),
       INDEX idx_marketplace_seller_status (application_status)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $productTableCheck = $pdo->query("SHOW TABLES LIKE 'marketplace_products'");
+    if ($productTableCheck->fetchColumn()) {
+        $productSellerColumnCheck = $pdo->query("SHOW COLUMNS FROM marketplace_products LIKE 'seller_account_id'");
+        if (!$productSellerColumnCheck->fetch(PDO::FETCH_ASSOC)) {
+            $pdo->exec("ALTER TABLE marketplace_products ADD COLUMN seller_account_id BIGINT UNSIGNED NULL AFTER subcategory_id");
+            $pdo->exec("ALTER TABLE marketplace_products ADD INDEX idx_marketplace_product_seller(seller_account_id)");
+        }
+    }
     if ($isPublicUserSignedIn) {
         $sellerUserId = (int)$currentPublicUser['id'];
         $sellerLoad = $pdo->prepare('SELECT * FROM marketplace_seller_accounts WHERE user_id=? LIMIT 1');
