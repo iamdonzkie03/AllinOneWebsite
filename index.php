@@ -23,9 +23,14 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS marketplace_user_cart (
 
 // Persist Marketplace cart data in the Creator PHP session so the cart survives
 // navigation even when browser storage is blocked, stale, or unavailable.
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && (string)($_GET['zc_cart_action'] ?? '') === 'save') {
-    header('Content-Type: application/json; charset=utf-8');
-    $payload = json_decode((string)file_get_contents('php://input'), true);
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && in_array((string)($_GET['zc_cart_action'] ?? ''), ['save','transfer'], true)) {
+    $cartAction = (string)($_GET['zc_cart_action'] ?? '');
+    if ($cartAction === 'save') {
+        header('Content-Type: application/json; charset=utf-8');
+        $payload = json_decode((string)file_get_contents('php://input'), true);
+    } else {
+        $payload = ['items'=>json_decode((string)($_POST['cart_payload'] ?? '[]'), true)];
+    }
     $items = is_array($payload['items'] ?? null) ? array_slice($payload['items'], 0, 100) : [];
     $safeItems = [];
     foreach ($items as $item) {
@@ -63,6 +68,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && (string)($_GET['zc_cart_
             echo json_encode(['success'=>false,'message'=>'Unable to save cart items.']);
             exit;
         }
+    }
+    if ($cartAction === 'transfer') {
+        header('Location: index.php?session_context=creator&module=shopping-cart', true, 303);
+        exit;
     }
     echo json_encode(['success'=>true, 'count'=>count($safeItems)]);
     exit;
@@ -1339,6 +1348,19 @@ document.addEventListener('DOMContentLoaded',function(){
   document.addEventListener('keydown',function(event){if(event.key==='Escape'){cartDropdown.hidden=true;cartToggle.setAttribute('aria-expanded','false');}});
  }
  if(cartClear)cartClear.addEventListener('click',function(){cart=[];saveCart();renderCart();});
+ document.addEventListener('click',function(event){
+  const cartLink=event.target.closest&&event.target.closest('a[href*="module=shopping-cart"]');
+  if(!cartLink)return;
+  event.preventDefault();
+  writeStoredCart(cart);
+  const transferForm=document.createElement('form');
+  transferForm.method='post';
+  transferForm.action='index.php?session_context=creator&module=shopping-cart&zc_cart_action=transfer';
+  transferForm.hidden=true;
+  const payload=document.createElement('input');
+  payload.type='hidden';payload.name='cart_payload';payload.value=JSON.stringify(cart);
+  transferForm.appendChild(payload);document.body.appendChild(transferForm);transferForm.submit();
+ },true);
  document.querySelectorAll('.zc-marketplace-add-cart').forEach(function(button){
   button.addEventListener('click',function(){
    const id=button.getAttribute('data-product-id');
