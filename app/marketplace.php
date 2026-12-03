@@ -240,6 +240,41 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS marketplace_invoices (
 $marketplaceTab = (string)($_GET['marketplace_tab'] ?? 'overview');
 $marketplaceTabs = ['overview','products','inventory','category','purchases','invoices'];
 if (!in_array($marketplaceTab, $marketplaceTabs, true)) $marketplaceTab = 'overview';
+
+/* Seller applications are managed from the Marketplace Overview. */
+$pdo->exec("CREATE TABLE IF NOT EXISTS marketplace_seller_accounts (
+ id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ user_id BIGINT UNSIGNED NOT NULL,
+ registered_last_name VARCHAR(120) NOT NULL,
+ registered_first_name VARCHAR(120) NOT NULL,
+ registered_middle_name VARCHAR(120) NULL,
+ registered_suffix VARCHAR(40) NULL,
+ business_type VARCHAR(100) NOT NULL,
+ business_name VARCHAR(220) NOT NULL,
+ business_address TEXT NOT NULL,
+ zip_code VARCHAR(12) NOT NULL,
+ registration_authority VARCHAR(180) NOT NULL,
+ registration_files LONGTEXT NULL,
+ permits_json LONGTEXT NULL,
+ permit_other TEXT NULL,
+ permit_files LONGTEXT NULL,
+ government_ids_json LONGTEXT NULL,
+ government_id_other VARCHAR(180) NULL,
+ id_files LONGTEXT NULL,
+ business_email VARCHAR(190) NOT NULL,
+ business_contact VARCHAR(40) NOT NULL,
+ vat_status VARCHAR(40) NOT NULL,
+ sworn_declaration VARCHAR(5) NOT NULL DEFAULT 'No',
+ sworn_file_path VARCHAR(500) NULL,
+ terms_accepted TINYINT(1) NOT NULL DEFAULT 0,
+ application_status VARCHAR(30) NOT NULL DEFAULT 'Draft',
+ submitted_at DATETIME NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ UNIQUE KEY uq_marketplace_seller_user (user_id),
+ INDEX idx_marketplace_seller_status (application_status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$marketplaceSellerApplications = $pdo->query("SELECT sa.*,u.email AS account_email,u.nickname AS account_nickname,u.firstname AS account_firstname,u.middlename AS account_middlename,u.lastname AS account_lastname,u.suffix AS account_suffix FROM marketplace_seller_accounts sa LEFT JOIN users u ON u.id=sa.user_id WHERE sa.application_status IN ('Pending Approval','Approved','Declined') ORDER BY CASE sa.application_status WHEN 'Pending Approval' THEN 0 WHEN 'Approved' THEN 1 WHEN 'Declined' THEN 2 ELSE 3 END, COALESCE(sa.submitted_at,sa.updated_at,sa.created_at) DESC,sa.id DESC")->fetchAll(PDO::FETCH_ASSOC);
 $marketplaceNotice = '';
 $marketplaceError = '';
 $marketplaceCreatedCategoryName = null;
@@ -1666,6 +1701,27 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
  <article class="marketplace-kpi"><span>Total Invoices</span><strong><?=number_format($marketplaceInvoiceCount)?></strong></article>
 </div>
 <section class="panel admin-panel"><div class="admin-panel-head"><h2>Marketplace Summary</h2><span class="status">Live records</span></div><p class="muted">Revenue is calculated from recorded purchase net income. Products, inventory, purchases and invoices are counted from their respective Marketplace records.</p></section>
+<section class="panel admin-panel marketplace-seller-overview">
+ <div class="admin-panel-head"><h2>Seller Accounts</h2><span class="status"><?=number_format(count($marketplaceSellerApplications))?> records</span></div>
+ <p class="muted">Registered seller/provider accounts and their current approval status.</p>
+ <div class="table-wrap"><table class="marketplace-table marketplace-seller-table">
+  <thead><tr><th>Seller Account</th><th>Business Name</th><th>Business Type</th><th>Business Email</th><th>Contact Number</th><th>Date Submitted</th><th>Status</th></tr></thead>
+  <tbody>
+  <?php if(!$marketplaceSellerApplications): ?><tr><td colspan="7" class="muted" style="text-align:center;padding:22px">No seller accounts have been submitted for approval yet.</td></tr>
+  <?php else: foreach($marketplaceSellerApplications as $sellerRow): $sellerCompleteName=trim(implode(' ',array_filter([(string)$sellerRow['registered_first_name'],(string)$sellerRow['registered_middle_name'],(string)$sellerRow['registered_last_name'],(string)$sellerRow['registered_suffix']],static fn($part)=>trim($part)!==''))); $sellerStatus=(string)$sellerRow['application_status']; ?>
+   <tr>
+    <td><strong><?=e($sellerCompleteName!==''?$sellerCompleteName:((string)($sellerRow['account_nickname']??'Seller')))?></strong><small style="display:block;color:var(--muted)">Account #<?=number_format((int)$sellerRow['user_id'])?></small></td>
+    <td><?=e((string)$sellerRow['business_name'])?></td>
+    <td><?=e((string)$sellerRow['business_type'])?></td>
+    <td><?=e((string)$sellerRow['business_email'])?></td>
+    <td><?=e((string)$sellerRow['business_contact'])?></td>
+    <td><?=!empty($sellerRow['submitted_at'])?$date($sellerRow['submitted_at']):'—'?></td>
+    <td><span class="status"><?=e($sellerStatus==='Pending Approval'?'Pending for Approval':$sellerStatus)?></span></td>
+   </tr>
+  <?php endforeach; endif; ?>
+  </tbody>
+ </table></div>
+</section>
 
 <?php elseif($marketplaceTab==='category'): ?>
 <section class="panel admin-panel marketplace-category-panel">
