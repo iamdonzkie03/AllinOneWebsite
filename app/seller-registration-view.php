@@ -4,8 +4,8 @@
 .zc-seller-open{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 17px;border:1px solid #d6a36b;border-radius:8px;background:linear-gradient(135deg,#9f263d,#68182d);color:#fff;font-size:11px;font-weight:800;letter-spacing:.35px;cursor:pointer}
 .zc-seller-open:hover{background:linear-gradient(135deg,#b8324b,#7b1e36)}
 .zc-seller-status{padding:8px 12px;border:1px solid rgba(226,174,111,.35);border-radius:8px;color:#f4d9a8;font-size:11px;font-weight:700}
-.zc-seller-modal{position:fixed;inset:0;z-index:1200;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(5,3,5,.84);backdrop-filter:blur(7px)}
-.zc-seller-modal.is-open{display:flex}.zc-seller-dialog{width:min(100%,1000px);max-height:94vh;overflow:auto;padding:26px;background:#160d11;color:#f7edf0;border:1px solid rgba(190,75,98,.4);border-radius:16px;box-shadow:0 24px 90px rgba(0,0,0,.6)}
+.zc-seller-modal{position:fixed!important;inset:0!important;z-index:2147483000!important;display:none;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;background:rgba(5,3,5,.88);backdrop-filter:blur(7px);isolation:isolate;overscroll-behavior:contain}
+.zc-seller-modal.is-open{display:flex!important}.zc-seller-dialog{position:relative;z-index:1;width:min(100%,1000px);max-height:calc(100vh - 36px);overflow:auto;overscroll-behavior:contain;padding:26px;background:#160d11;color:#f7edf0;border:1px solid rgba(190,75,98,.4);border-radius:16px;box-shadow:0 24px 90px rgba(0,0,0,.6)}
 .zc-seller-dialog h2{margin:0 0 6px;font:700 29px Georgia,serif}.zc-seller-intro{margin:0 0 20px;color:#cdbdc2;font-size:12px;line-height:1.6}
 .zc-seller-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 16px}.zc-seller-field{min-width:0}.zc-seller-field.wide{grid-column:1/-1}.zc-seller-field>label,.zc-seller-group-label{display:block;margin:0 0 6px;color:#f0dfe3;font-size:11px;font-weight:700}
 .zc-seller-field input:not([type=checkbox]):not([type=radio]),.zc-seller-field select,.zc-seller-field textarea{width:100%;min-height:39px;box-sizing:border-box;padding:9px 11px;border:1px solid rgba(215,154,165,.32);border-radius:7px;background:#21151b;color:#fff;font:12px Arial,sans-serif}
@@ -56,6 +56,8 @@
 <script>
 document.addEventListener('DOMContentLoaded',function(){
  const modal=document.getElementById('zc-seller-modal'),open=document.getElementById('zc-seller-open'),close=document.getElementById('zc-seller-cancel');
+ const successModal=document.getElementById('zc-seller-success-modal');
+ [modal,successModal].forEach(layer=>{if(layer&&layer.parentElement!==document.body)document.body.appendChild(layer);});
  const setOpen=function(value){if(!modal)return;modal.classList.toggle('is-open',value);modal.setAttribute('aria-hidden',value?'false':'true');document.body.style.overflow=value?'hidden':'';};
  open?.addEventListener('click',()=>setOpen(true));close?.addEventListener('click',()=>setOpen(false));
  if(document.querySelector('.zc-seller-error'))setOpen(true);
