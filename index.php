@@ -300,6 +300,7 @@ if ($activeForumPanel && $moduleSlug === '') {
     $moduleSlug = trim((string)preg_replace('/[^a-z0-9]+/i', '-', strtolower((string)($activeForumPanel['title'] ?? 'forum'))), '-');
 }
 $moduleView = $moduleSlug !== '' || $activeForumPanel !== null;
+$shoppingCartView = $moduleSlug === 'shopping-cart';
 $category = trim((string)($_GET['category'] ?? ''));
 // Defensive, idempotent upgrade for databases created before optional subcategories
 // were introduced. Keep this immediately before the public query as well as the
@@ -871,15 +872,92 @@ if ($isCreatorSignedIn) {
 <?php endif; ?>
 
 <?php if ($moduleView && !$activeForumPanel): ?>
-<section class="section module-page-head<?= $moduleSlug === 'marketplace' ? ' marketplace-module-page-head' : '' ?>"><div class="wrap">
-  <p class="eyebrow"><?= $moduleSlug === 'marketplace' ? 'DISCOVER · SUPPORT · SHOP LOCAL' : 'EXPLORE THE MODULE' ?></p>
-  <h1><?= $moduleSlug === 'marketplace' ? 'ZC Marketplace' : e((string)($activeModule['name'] ?? 'Module not found')) ?></h1>
-  <?php if ($activeModule && trim((string)$activeModule['description']) !== ''): ?><p class="muted"><?=e($moduleSlug === 'marketplace' ? ($isCreatorSignedIn ? 'Discover products, local makers, services and listings. Select a product to view its details.' : 'Explore products and offerings from the Zamboanga community. Find something you love and support local creativity and enterprise. Sign in is required to open a product.') : (string)$activeModule['description'])?></p><?php endif; ?>
-  <?php if ($moduleSlug !== 'marketplace'): ?><p><a class="btn light" href="index.php#modules">← Back to Explore modules</a></p><?php endif; ?>
+<section class="section module-page-head<?= $moduleSlug === 'marketplace' ? ' marketplace-module-page-head' : '' ?><?= $shoppingCartView ? ' shopping-cart-module-page-head' : '' ?>"><div class="wrap">
+  <?php if ($shoppingCartView): ?>
+  <p class="eyebrow">ZC Marketplace · Shopping Cart</p>
+  <h1>My Shopping Cart</h1>
+  <?php elseif ($moduleSlug === 'marketplace'): ?>
+  <p class="eyebrow">DISCOVER · SUPPORT · SHOP LOCAL</p>
+  <h1>ZC Marketplace</h1>
+  <?php if ($activeModule && trim((string)$activeModule['description']) !== ''): ?><p class="muted"><?=e($isCreatorSignedIn ? 'Discover products, local makers, services and listings. Select a product to view its details.' : 'Explore products and offerings from the Zamboanga community. Find something you love and support local creativity and enterprise. Sign in is required to open a product.')?></p><?php endif; ?>
+  <?php else: ?>
+  <p class="eyebrow">EXPLORE THE MODULE</p>
+  <h1><?=e((string)($activeModule['name'] ?? 'Module not found'))?></h1>
+  <?php if ($activeModule && trim((string)$activeModule['description']) !== ''): ?><p class="muted"><?=e((string)$activeModule['description'])?></p><?php endif; ?>
+  <?php endif; ?>
+  <?php if ($moduleSlug !== 'marketplace' && !$shoppingCartView): ?><p><a class="btn light" href="index.php#modules">← Back to Explore modules</a></p><?php endif; ?>
 </div></section>
 <?php endif; ?>
 
-<?php if ($moduleView && $moduleSlug === 'marketplace' && !$activeForumPanel): ?>
+<?php if ($shoppingCartView): ?>
+<style>
+.shopping-cart-module-page-head{padding-bottom:8px}
+.zc-shopping-cart-section{padding-top:12px}
+.zc-shopping-cart-table-wrap{overflow-x:auto;border:1px solid rgba(235,205,177,.2);border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025));box-shadow:0 16px 36px rgba(0,0,0,.2)}
+.zc-shopping-cart-table{width:100%;border-collapse:collapse;min-width:680px;color:#f8edf0}
+.zc-shopping-cart-table th,.zc-shopping-cart-table td{padding:15px 16px;border-bottom:1px solid rgba(235,205,177,.13);text-align:left;vertical-align:middle}
+.zc-shopping-cart-table th{background:rgba(94,27,46,.48);color:#e9c9a0;font-size:11px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}
+.zc-shopping-cart-table tbody tr:last-child td{border-bottom:0}
+.zc-shopping-cart-product{display:flex;align-items:center;gap:14px;min-width:250px}
+.zc-shopping-cart-product img,.zc-shopping-cart-product-placeholder{width:68px;height:68px;flex:0 0 68px;border-radius:9px;object-fit:cover;background:rgba(255,255,255,.07);border:1px solid rgba(235,205,177,.15)}
+.zc-shopping-cart-product-placeholder{display:grid;place-items:center;color:#d6b88e;font-size:24px}
+.zc-shopping-cart-product-name{font-size:13px;font-weight:800;color:#fff4e8}
+.zc-shopping-cart-product-meta{display:block;margin-top:5px;color:#cbb9bf;font-size:11px}
+.zc-shopping-cart-quantity{width:76px;height:36px;padding:0 8px;border:1px solid rgba(226,174,111,.35);border-radius:7px;background:#171116;color:#fff4e8;font:600 12px Arial,sans-serif}
+.zc-shopping-cart-unit-price{font-size:13px;font-weight:800;color:#f4d7a6;white-space:nowrap}
+.zc-shopping-cart-remove{border:1px solid rgba(184,50,63,.42);border-radius:7px;background:rgba(184,50,63,.13);color:#f1a8b2;padding:8px 12px;font:700 11px Arial,sans-serif;cursor:pointer}
+.zc-shopping-cart-remove:hover{background:rgba(184,50,63,.28)}
+.zc-shopping-cart-empty{padding:42px 18px;text-align:center;color:#d9c6cb}
+.zc-shopping-cart-empty strong{display:block;margin-bottom:8px;color:#fff4e8;font-size:17px}
+.zc-shopping-cart-footer{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:16px}
+.zc-shopping-cart-continue{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border:1px solid rgba(226,174,111,.4);border-radius:8px;color:#f5dfc3;text-decoration:none;font-size:11px;font-weight:700}
+@media(max-width:600px){.zc-shopping-cart-table th,.zc-shopping-cart-table td{padding:11px 10px}.zc-shopping-cart-product{gap:9px}.zc-shopping-cart-product img,.zc-shopping-cart-product-placeholder{width:54px;height:54px;flex-basis:54px}}
+</style>
+<section class="section zc-shopping-cart-section"><div class="wrap">
+<div class="zc-shopping-cart-table-wrap">
+<table class="zc-shopping-cart-table">
+<thead><tr><th><input type="checkbox" id="zc-shopping-cart-select-all" aria-label="Select all products"></th><th>Products</th><th>Quantity</th><th>Unit Price</th><th>Actions</th></tr></thead>
+<tbody id="zc-shopping-cart-page-items"><tr><td colspan="5"><div class="zc-shopping-cart-empty"><strong>Your shopping cart is empty.</strong>Browse ZC Marketplace and add products to your cart.</div></td></tr></tbody>
+</table>
+</div>
+<div class="zc-shopping-cart-footer"><a class="zc-shopping-cart-continue" href="index.php?session_context=creator&amp;module=marketplace">Continue Shopping</a></div>
+</div></section>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+ const body=document.getElementById('zc-shopping-cart-page-items');
+ const selectAll=document.getElementById('zc-shopping-cart-select-all');
+ if(!body||!selectAll)return;
+ let cart=[];try{cart=JSON.parse(localStorage.getItem('zcMarketplaceCart')||'[]');if(!Array.isArray(cart))cart=[];}catch(error){cart=[];}
+ const money=value=>'₱'+(Number(value)||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const persist=()=>{try{localStorage.setItem('zcMarketplaceCart',JSON.stringify(cart));}catch(error){}};
+ const render=()=>{
+  body.replaceChildren();
+  if(!cart.length){const row=document.createElement('tr'),cell=document.createElement('td'),empty=document.createElement('div');cell.colSpan=5;empty.className='zc-shopping-cart-empty';const title=document.createElement('strong');title.textContent='Your shopping cart is empty.';empty.append(title,document.createTextNode('Browse ZC Marketplace and add products to your cart.'));cell.append(empty);row.append(cell);body.append(row);selectAll.checked=false;selectAll.indeterminate=false;return;}
+  cart.forEach((item,index)=>{
+   const row=document.createElement('tr'),selectCell=document.createElement('td'),productCell=document.createElement('td'),quantityCell=document.createElement('td'),priceCell=document.createElement('td'),actionCell=document.createElement('td');
+   const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.className='zc-shopping-cart-row-select';checkbox.setAttribute('aria-label','Select '+(item.name||'product'));selectCell.append(checkbox);
+   const product=document.createElement('div');product.className='zc-shopping-cart-product';
+   if(item.photo){const img=document.createElement('img');img.src=item.photo;img.alt=item.name||'Product photo';product.append(img);}else{const placeholder=document.createElement('span');placeholder.className='zc-shopping-cart-product-placeholder';placeholder.textContent='◇';product.append(placeholder);}
+   const details=document.createElement('div'),name=document.createElement('div');name.className='zc-shopping-cart-product-name';name.textContent=item.name||'Marketplace product';details.append(name);
+   const meta=[item.brand,item.model].filter(Boolean).join(' · ');if(meta){const small=document.createElement('span');small.className='zc-shopping-cart-product-meta';small.textContent=meta;details.append(small);}
+   if(item.variationLabel){const variation=document.createElement('span');variation.className='zc-shopping-cart-product-meta';variation.textContent='Variation: '+item.variationLabel;details.append(variation);}
+   product.append(details);productCell.append(product);
+   const quantity=document.createElement('input');quantity.type='number';quantity.min='1';quantity.step='1';quantity.className='zc-shopping-cart-quantity';quantity.value=String(Math.max(1,Math.floor(Number(item.quantity)||1)));quantity.setAttribute('aria-label','Quantity for '+(item.name||'product'));
+   quantity.addEventListener('change',function(){let value=Math.max(1,Math.floor(Number(quantity.value)||1));if(Number.isFinite(Number(item.stockRemaining)))value=Math.min(value,Math.max(1,Math.floor(Number(item.stockRemaining))));cart[index].quantity=value;persist();render();});quantityCell.append(quantity);
+   const price=document.createElement('span');price.className='zc-shopping-cart-unit-price';price.textContent=money(item.unitPrice);priceCell.append(price);
+   const remove=document.createElement('button');remove.type='button';remove.className='zc-shopping-cart-remove';remove.textContent='Remove';remove.addEventListener('click',function(){cart.splice(index,1);persist();render();});actionCell.append(remove);
+   row.append(selectCell,productCell,quantityCell,priceCell,actionCell);body.append(row);
+  });
+  const updateSelection=()=>{const checks=Array.from(body.querySelectorAll('.zc-shopping-cart-row-select'));const selected=checks.filter(check=>check.checked).length;selectAll.checked=checks.length>0&&selected===checks.length;selectAll.indeterminate=selected>0&&selected<checks.length;};
+  body.querySelectorAll('.zc-shopping-cart-row-select').forEach(check=>check.addEventListener('change',updateSelection));updateSelection();
+ };
+ selectAll.addEventListener('change',function(){body.querySelectorAll('.zc-shopping-cart-row-select').forEach(check=>check.checked=selectAll.checked);selectAll.indeterminate=false;});
+ render();
+});
+</script>
+<?php endif; ?>
+
+<?php if ($moduleView && $moduleSlug === 'marketplace' && !$activeForumPanel && !$shoppingCartView): ?>
 <style id="zc-marketplace-product-page-styles">
 .module-page-head.marketplace-module-page-head{padding-bottom:0}
 .zc-marketplace-product-section{padding-top:12px}
@@ -1378,7 +1456,7 @@ document.addEventListener('DOMContentLoaded',function(){
 </div></section>
 <?php endif; ?>
 <?php endif; ?>
-<section class="section" id="latest"><div class="wrap">
+<?php if (!$shoppingCartView): ?><section class="section" id="latest"><div class="wrap">
 <?php if($category || $search): ?><p><a class="btn light" href="index.php#latest">Clear filters</a></p><?php endif; ?>
 <?php if (!$showAllStories): ?>
 <div class="stories-slider" id="stories-slider">
@@ -1400,6 +1478,7 @@ document.addEventListener('DOMContentLoaded',function(){
 </div>
 
 <?php endif; ?></div></section>
+<?php endif; ?>
 
 <?php endif; ?>
 </main>
