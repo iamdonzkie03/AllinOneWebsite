@@ -102,6 +102,7 @@ if ($moduleSlug === 'marketplace') {
                 $registrationFiles=$saveMultiple('registration_files',$existingJson($sellerApplication['registration_files']??'[]'));
                 $permitFiles=$saveMultiple('permit_files',$existingJson($sellerApplication['permit_files']??'[]'));
                 $idFiles=$saveMultiple('id_files',$existingJson($sellerApplication['id_files']??'[]'));
+                if (!$registrationFiles) throw new RuntimeException('Upload at least one Business Registration Certificate.');
                 $swornFile=(string)($sellerApplication['sworn_file_path']??'');
                 if ($sworn==='Yes' && isset($_FILES['sworn_file']) && (int)($_FILES['sworn_file']['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE) {
                     $one=$_FILES['sworn_file'];$ext=strtolower(pathinfo((string)$one['name'],PATHINFO_EXTENSION));
@@ -127,6 +128,8 @@ if ($moduleSlug === 'marketplace') {
             } catch(Throwable $sellerSaveError) {
                 $sellerApplicationError=$sellerSaveError->getMessage();
                 $sellerApplication=array_merge($sellerApplication??[],$_POST);
+                $sellerApplication['permits_json']=json_encode((array)($_POST['permits']??[]),JSON_UNESCAPED_UNICODE);
+                $sellerApplication['government_ids_json']=json_encode((array)($_POST['government_ids']??[]),JSON_UNESCAPED_UNICODE);
             }
         }
     }
