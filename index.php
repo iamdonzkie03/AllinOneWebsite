@@ -1064,7 +1064,7 @@ document.addEventListener('DOMContentLoaded',function(){
    const remove=document.createElement('button');remove.type='button';remove.className='zc-marketplace-cart-remove';remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+item.name+' from cart');remove.addEventListener('click',function(){cart=cart.filter(function(entry){return !(String(entry.id)===String(item.id)&&String(entry.variationId??'')===String(item.variationId??''));});saveCart();renderCart();});
    const detail=document.createElement('div');detail.style.cssText='display:flex;flex-direction:column;align-items:flex-end;gap:5px';detail.append(side,remove);row.append(info,detail);cartItems.appendChild(row);
   });
-  const view=document.createElement('a');view.className='zc-marketplace-cart-view';view.href='index.php?module=shopping-cart';view.textContent='View Shopping Cart';cartItems.appendChild(view);
+  const view=document.createElement('a');view.className='zc-marketplace-cart-view';view.href='index.php?session_context=creator&module=shopping-cart';view.textContent='View Shopping Cart';cartItems.appendChild(view);
   updateAddCartButtons();
  }
  renderCart();
