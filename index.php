@@ -1044,9 +1044,14 @@ document.addEventListener('DOMContentLoaded',function(){
    button.innerHTML=inCart?'<svg class="zc-marketplace-added-check" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5"></path></svg><span>Remove from Cart</span>':'<svg class="zc-marketplace-add-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg><span>Add to Cart</span>';
   });
  }
+ function formatCartMoney(value){return '₱'+(Number(value)||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});}
  function renderCart(){
   const total=cart.reduce(function(sum,item){return sum+(Number(item.quantity)||0);},0);
+  const amount=cart.reduce(function(sum,item){return sum+(Number(item.quantity)||0)*(Number(item.unitPrice)||0);},0);
+  const summary=document.getElementById('zc-marketplace-cart-summary');const totalNode=document.getElementById('zc-marketplace-cart-total');
   if(cartCount)cartCount.textContent=String(total);
+  if(totalNode)totalNode.textContent=formatCartMoney(amount);
+  if(summary)summary.hidden=!cart.length;
   if(!cartItems)return;
   cartItems.replaceChildren();
   if(!cart.length){const empty=document.createElement('div');empty.className='zc-marketplace-cart-empty';empty.textContent='Your cart is empty.';cartItems.appendChild(empty);updateAddCartButtons();return;}
@@ -1054,7 +1059,19 @@ document.addEventListener('DOMContentLoaded',function(){
    const row=document.createElement('div');row.className='zc-marketplace-cart-item';
    if(item.photo){const img=document.createElement('img');img.src=item.photo;img.alt='';row.appendChild(img);}
    else{const thumb=document.createElement('span');thumb.className='zc-marketplace-cart-thumb';row.appendChild(thumb);}
-   const info=document.createElement('div');const name=document.createElement('div');name.className='zc-marketplace-cart-item-name';name.textContent=item.variationLabel?item.name+' — '+item.variationLabel:item.name;const qty=document.createElement('div');qty.className='zc-marketplace-cart-item-qty';qty.textContent='Quantity: '+item.quantity;info.append(name,qty);row.appendChild(info);
+   const info=document.createElement('div');const name=document.createElement('div');name.className='zc-marketplace-cart-item-name';name.textContent=item.variationLabel?item.name+' — '+item.variationLabel:item.name;
+   const price=document.createElement('div');price.className='zc-marketplace-cart-item-price';price.textContent='Unit Cost: '+formatCartMoney(item.unitPrice);
+   const controls=document.createElement('div');controls.className='zc-marketplace-cart-item-controls';
+   const decrease=document.createElement('button');decrease.type='button';decrease.className='zc-marketplace-cart-qty-btn';decrease.textContent='−';decrease.setAttribute('aria-label','Decrease quantity');decrease.disabled=Number(item.quantity)<=1;
+   const qtyInput=document.createElement('input');qtyInput.type='number';qtyInput.min='1';qtyInput.step='1';qtyInput.className='zc-marketplace-cart-qty-input';qtyInput.value=String(Math.max(1,Number(item.quantity)||1));qtyInput.setAttribute('aria-label','Quantity for '+item.name);
+   const stockLimit=Number(item.stockRemaining);if(Number.isFinite(stockLimit)&&stockLimit>=0)qtyInput.max=String(Math.max(1,Math.floor(stockLimit)));
+   const increase=document.createElement('button');increase.type='button';increase.className='zc-marketplace-cart-qty-btn';increase.textContent='+';increase.setAttribute('aria-label','Increase quantity');increase.disabled=Number.isFinite(stockLimit)&&Number(item.quantity)>=stockLimit;
+   const lineTotal=document.createElement('div');lineTotal.className='zc-marketplace-cart-item-line-total';lineTotal.textContent='Subtotal: '+formatCartMoney((Number(item.quantity)||0)*(Number(item.unitPrice)||0));
+   const updateQuantity=function(value){let next=Math.max(1,Math.floor(Number(value)||1));if(Number.isFinite(stockLimit)&&stockLimit>=0)next=Math.min(next,Math.floor(stockLimit));if(next<1)next=1;item.quantity=next;saveCart();renderCart();};
+   decrease.addEventListener('click',function(){updateQuantity(Number(item.quantity)-1);});
+   increase.addEventListener('click',function(){updateQuantity(Number(item.quantity)+1);});
+   qtyInput.addEventListener('change',function(){updateQuantity(qtyInput.value);});
+   controls.append(decrease,qtyInput,increase);info.append(name,price,controls,lineTotal);row.appendChild(info);
    const remove=document.createElement('button');remove.type='button';remove.className='zc-marketplace-cart-remove';remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+item.name+' from cart');remove.addEventListener('click',function(){cart=cart.filter(function(entry){return !(String(entry.id)===String(item.id)&&String(entry.variationId??'')===String(item.variationId??''));});saveCart();renderCart();});row.appendChild(remove);cartItems.appendChild(row);
   });
   updateAddCartButtons();
@@ -1081,7 +1098,7 @@ document.addEventListener('DOMContentLoaded',function(){
     if(quantity<1){if(detailQuantity){detailQuantity.setCustomValidity('No remaining stock is available.');detailQuantity.reportValidity();}return;}
     if(detailQuantity&&requestedQuantity>stockLimit){detailQuantity.setCustomValidity('Quantity cannot exceed remaining stocks.');detailQuantity.reportValidity();return;}
     if(detailQuantity)detailQuantity.setCustomValidity('');
-    cart.push({id:id,variationId:variationId,variationLabel:button.getAttribute('data-variation-label')||'',name:name,photo:photo,quantity:quantity});
+    cart.push({id:id,variationId:variationId,variationLabel:button.getAttribute('data-variation-label')||'',name:name,photo:photo,unitPrice:Math.max(0,Number(button.getAttribute('data-unit-price'))||0),stockRemaining:Number.isFinite(stockLimit)?Math.max(0,Math.floor(stockLimit)):null,quantity:quantity});
    }
    saveCart();renderCart();
   });
