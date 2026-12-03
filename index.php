@@ -8,6 +8,19 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
 
+// Keep each signed-in Creator's cart in the database as the durable source of truth.
+$pdo->exec("CREATE TABLE IF NOT EXISTS marketplace_user_cart (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT UNSIGNED NOT NULL,
+    product_id VARCHAR(100) NOT NULL,
+    variation_id VARCHAR(100) NOT NULL DEFAULT '',
+    item_json LONGTEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_marketplace_user_cart_item (user_id, product_id, variation_id),
+    KEY idx_marketplace_user_cart_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
 // Persist Marketplace cart data in the Creator PHP session so the cart survives
 // navigation even when browser storage is blocked, stale, or unavailable.
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && (string)($_GET['zc_cart_action'] ?? '') === 'save') {
@@ -33,6 +46,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && (string)($_GET['zc_cart_
         ];
     }
     $_SESSION['zc_marketplace_cart'] = $safeItems;
+    $cartUserId = (int)(($_SESSION['user']['id'] ?? 0));
+    if ($cartUserId > 0) {
+        $pdo->beginTransaction();
+        try {
+            $deleteCart = $pdo->prepare('DELETE FROM marketplace_user_cart WHERE user_id=?');
+            $deleteCart->execute([$cartUserId]);
+            $insertCart = $pdo->prepare('INSERT INTO marketplace_user_cart (user_id,product_id,variation_id,item_json) VALUES (?,?,?,?)');
+            foreach ($safeItems as $cartItem) {
+                $insertCart->execute([$cartUserId,$cartItem['id'],$cartItem['variationId'],json_encode($cartItem,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)]);
+            }
+            $pdo->commit();
+        } catch (Throwable $cartSaveError) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            http_response_code(500);
+            echo json_encode(['success'=>false,'message'=>'Unable to save cart items.']);
+            exit;
+        }
+    }
     echo json_encode(['success'=>true, 'count'=>count($safeItems)]);
     exit;
 }
@@ -331,6 +362,20 @@ if ($activeForumPanel && $moduleSlug === '') {
 }
 $moduleView = $moduleSlug !== '' || $activeForumPanel !== null;
 $shoppingCartView = $moduleSlug === 'shopping-cart';
+$shoppingCartDatabaseItems = [];
+if ($shoppingCartView && (int)($_SESSION['user']['id'] ?? 0) > 0) {
+    try {
+        $cartLoad = $pdo->prepare('SELECT item_json FROM marketplace_user_cart WHERE user_id=? ORDER BY id ASC');
+        $cartLoad->execute([(int)$_SESSION['user']['id']]);
+        foreach ($cartLoad->fetchAll(PDO::FETCH_COLUMN) as $cartJson) {
+            $cartItem = json_decode((string)$cartJson, true);
+            if (is_array($cartItem) && isset($cartItem['id'])) $shoppingCartDatabaseItems[] = $cartItem;
+        }
+        if ($shoppingCartDatabaseItems) $_SESSION['zc_marketplace_cart'] = $shoppingCartDatabaseItems;
+    } catch (Throwable $cartLoadError) {
+        $shoppingCartDatabaseItems = [];
+    }
+}
 $shoppingCartSellerMap = [];
 if ($shoppingCartView) {
     try {
@@ -991,6 +1036,7 @@ document.addEventListener('DOMContentLoaded',function(){
   try{window.localStorage.setItem(cartStorageKey,value);}catch(error){}
   try{window.sessionStorage.setItem(cartStorageKey,value);}catch(error){}
  };
+ const databaseCart=<?=json_encode($shoppingCartDatabaseItems,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
  const sessionCart=<?=json_encode(array_values(array_filter((array)($_SESSION['zc_marketplace_cart'] ?? []), 'is_array')),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
  const hasSessionCart=<?=array_key_exists('zc_marketplace_cart', $_SESSION) ? 'true' : 'false'?>;
  const mergeCartItems=(serverItems,browserItems)=>{
@@ -1007,7 +1053,7 @@ document.addEventListener('DOMContentLoaded',function(){
   });
   return Array.from(merged.values());
  };
- let cart=mergeCartItems(sessionCart,readStoredCart());
+ let cart=mergeCartItems(databaseCart,mergeCartItems(sessionCart,readStoredCart()));
  const money=value=>'₱'+(Number(value)||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
  const persist=()=>{
   writeStoredCart(cart);
