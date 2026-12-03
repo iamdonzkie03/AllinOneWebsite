@@ -950,7 +950,7 @@ document.addEventListener('DOMContentLoaded',function(){
  let cart=[];try{cart=JSON.parse(localStorage.getItem('zcMarketplaceCart')||'[]');if(!Array.isArray(cart))cart=[];}catch(error){cart=[];}
  const money=value=>'₱'+(Number(value)||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
  const persist=()=>{try{localStorage.setItem('zcMarketplaceCart',JSON.stringify(cart));}catch(error){}};
- const serverSellerMap=<?=json_encode($shoppingCartSellerMap,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)?>;
+ const serverSellerMap=<?=json_encode($shoppingCartSellerMap,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
  const totalAmountNode=document.getElementById('zc-shopping-cart-total-amount');
  const render=()=>{
   body.replaceChildren();
@@ -961,8 +961,8 @@ document.addEventListener('DOMContentLoaded',function(){
   const groups=new Map();
   cart.forEach((item,index)=>{
    const resolved=serverSellerMap[String(item.id)]||{};
-   const sellerId=String(item.sellerAccountId||resolved.sellerAccountId||'0');
-   const sellerName=String(item.sellerName||resolved.sellerName||'Seller information unavailable');
+   const sellerId=String(resolved.sellerAccountId||item.sellerAccountId||'0');
+   const sellerName=String(resolved.sellerName||item.sellerName||'Seller information unavailable');
    const key=sellerId+'|'+sellerName;
    if(!groups.has(key))groups.set(key,{name:sellerName,items:[]});
    groups.get(key).items.push({item,index});
