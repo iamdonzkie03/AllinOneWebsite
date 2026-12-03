@@ -981,8 +981,10 @@ document.addEventListener('DOMContentLoaded',function(){
  const readStoredCart=()=>{
   const read=storage=>{try{const raw=storage.getItem(cartStorageKey);if(raw===null)return null;const value=JSON.parse(raw);return Array.isArray(value)?value:null;}catch(error){return null;}};
   const localCart=read(window.localStorage);
-  if(localCart!==null)return localCart;
-  return read(window.sessionStorage)||[];
+  const sessionStorageCart=read(window.sessionStorage);
+  if(localCart&&localCart.length)return localCart;
+  if(sessionStorageCart&&sessionStorageCart.length)return sessionStorageCart;
+  return localCart||sessionStorageCart||[];
  };
  const writeStoredCart=items=>{
   const value=JSON.stringify(items);
@@ -1165,8 +1167,10 @@ document.addEventListener('DOMContentLoaded',function(){
  const readStoredCart=()=>{
   const read=storage=>{try{const raw=storage.getItem(cartStorageKey);if(raw===null)return null;const value=JSON.parse(raw);return Array.isArray(value)?value:null;}catch(error){return null;}};
   const localCart=read(window.localStorage);
-  if(localCart!==null)return localCart;
-  return read(window.sessionStorage)||[];
+  const sessionStorageCart=read(window.sessionStorage);
+  if(localCart&&localCart.length)return localCart;
+  if(sessionStorageCart&&sessionStorageCart.length)return sessionStorageCart;
+  return localCart||sessionStorageCart||[];
  };
  const writeStoredCart=items=>{
   const value=JSON.stringify(items);
