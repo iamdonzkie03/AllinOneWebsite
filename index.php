@@ -949,11 +949,10 @@ document.addEventListener('DOMContentLoaded',function(){
  if(!body||!selectAll)return;
  const cartStorageKey='zcMarketplaceCart';
  const readStoredCart=()=>{
-  const read=storage=>{try{const value=JSON.parse(storage.getItem(cartStorageKey)||'[]');return Array.isArray(value)?value:[];}catch(error){return null;}};
-  const localCart=read(window.localStorage),sessionCart=read(window.sessionStorage);
-  const combined=[...(localCart||[]),...(sessionCart||[])],unique=new Map();
-  combined.forEach(item=>{if(!item||item.id===undefined||item.id===null)return;const key=String(item.id)+'|'+String(item.variationId??'');const previous=unique.get(key);if(!previous||Number(item.quantity)>Number(previous.quantity))unique.set(key,item);});
-  return Array.from(unique.values());
+  const read=storage=>{try{const raw=storage.getItem(cartStorageKey);if(raw===null)return null;const value=JSON.parse(raw);return Array.isArray(value)?value:null;}catch(error){return null;}};
+  const localCart=read(window.localStorage);
+  if(localCart!==null)return localCart;
+  return read(window.sessionStorage)||[];
  };
  const writeStoredCart=items=>{
   const value=JSON.stringify(items);
@@ -1115,11 +1114,10 @@ document.addEventListener('DOMContentLoaded',function(){
  let activeCategory='all';
  const cartStorageKey='zcMarketplaceCart';
  const readStoredCart=()=>{
-  const read=storage=>{try{const value=JSON.parse(storage.getItem(cartStorageKey)||'[]');return Array.isArray(value)?value:[];}catch(error){return null;}};
-  const localCart=read(window.localStorage),sessionCart=read(window.sessionStorage);
-  const combined=[...(localCart||[]),...(sessionCart||[])],unique=new Map();
-  combined.forEach(item=>{if(!item||item.id===undefined||item.id===null)return;const key=String(item.id)+'|'+String(item.variationId??'');const previous=unique.get(key);if(!previous||Number(item.quantity)>Number(previous.quantity))unique.set(key,item);});
-  return Array.from(unique.values());
+  const read=storage=>{try{const raw=storage.getItem(cartStorageKey);if(raw===null)return null;const value=JSON.parse(raw);return Array.isArray(value)?value:null;}catch(error){return null;}};
+  const localCart=read(window.localStorage);
+  if(localCart!==null)return localCart;
+  return read(window.sessionStorage)||[];
  };
  const writeStoredCart=items=>{
   const value=JSON.stringify(items);
