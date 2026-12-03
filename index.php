@@ -311,6 +311,7 @@ if (!(int)$subcategoryColumnCheck->fetchColumn()) {
     $pdo->exec('ALTER TABLE content ADD INDEX idx_content_subcategory (subcategory_id)');
 }
 $isPublicUserSignedIn = is_array($currentPublicUser) && (int)($currentPublicUser['id'] ?? 0) > 0;
+if ($moduleSlug === 'marketplace') require __DIR__ . '/app/seller-registration.php';
 $marketplaceProducts = [];
 $marketplaceCategoryGroups = [];
 $selectedMarketplaceProduct = null;
@@ -1126,6 +1127,7 @@ document.addEventListener('DOMContentLoaded',function(){
 });
 </script>
 <section class="section zc-marketplace-product-section"><div class="wrap">
+<?php if ($moduleSlug === 'marketplace') require __DIR__ . '/app/seller-registration-view.php'; ?>
 <div class="zc-marketplace-tools" aria-label="Search products and shopping cart">
  <div class="zc-marketplace-search" role="search">
   <div class="zc-marketplace-search-field">
