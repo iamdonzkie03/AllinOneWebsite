@@ -64,9 +64,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && in_array((string)($_GET[
             $pdo->commit();
         } catch (Throwable $cartSaveError) {
             if ($pdo->inTransaction()) $pdo->rollBack();
-            http_response_code(500);
-            echo json_encode(['success'=>false,'message'=>'Unable to save cart items.']);
-            exit;
+            // The PHP session remains a working fallback if database writes are unavailable.
         }
     }
     if ($cartAction === 'transfer') {
