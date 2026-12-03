@@ -238,9 +238,13 @@ $formatProfileDate=static function(?string $value, string $format='F j, Y'): str
 $postsStmt=$pdo->prepare("SELECT c.title,c.slug,c.published_at,cat.name AS category_name FROM content c JOIN categories cat ON cat.id=c.category_id WHERE c.owner_id=? AND c.status='published' ORDER BY c.published_at DESC,c.updated_at DESC");
 $postsStmt->execute([(int)$user['id']]);
 $publishedPosts=$postsStmt->fetchAll();
-$creatorSellerStmt=$pdo->prepare("SELECT id,business_name,application_status,submitted_at FROM marketplace_seller_accounts WHERE user_id=? ORDER BY id DESC LIMIT 1");
-$creatorSellerStmt->execute([(int)$user['id']]);
-$creatorSellerAccount=$creatorSellerStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+$creatorSellerAccount=null;
+$sellerTableExists=$pdo->query("SHOW TABLES LIKE 'marketplace_seller_accounts'")->fetchColumn();
+if ($sellerTableExists) {
+    $creatorSellerStmt=$pdo->prepare("SELECT id,business_name,application_status,submitted_at FROM marketplace_seller_accounts WHERE user_id=? ORDER BY id DESC LIMIT 1");
+    $creatorSellerStmt->execute([(int)$user['id']]);
+    $creatorSellerAccount=$creatorSellerStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+}
 $creatorSellerStatus=(string)($creatorSellerAccount['application_status']??'');
 if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='request_seller_reactivation') {
     verify_csrf();
