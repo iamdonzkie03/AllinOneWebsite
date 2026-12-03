@@ -58,7 +58,7 @@ document.addEventListener('DOMContentLoaded',function(){
  const modal=document.getElementById('zc-seller-modal'),open=document.getElementById('zc-seller-open'),close=document.getElementById('zc-seller-cancel');
  const successModal=document.getElementById('zc-seller-success-modal');
  [modal,successModal].forEach(layer=>{if(layer&&layer.parentElement!==document.body)document.body.appendChild(layer);});
- const setOpen=function(value){if(!modal)return;modal.classList.toggle('is-open',value);modal.setAttribute('aria-hidden',value?'false':'true');document.body.style.overflow=value?'hidden':'';};
+ const setOpen=function(value){if(!modal)return;if(value){modal.scrollTop=0;const dialog=modal.querySelector('.zc-seller-dialog');if(dialog)dialog.scrollTop=0;}modal.classList.toggle('is-open',value);modal.setAttribute('aria-hidden',value?'false':'true');document.body.style.overflow=value?'hidden':'';if(value){requestAnimationFrame(()=>{modal.scrollTop=0;const dialog=modal.querySelector('.zc-seller-dialog');if(dialog)dialog.scrollTop=0;});}};
  open?.addEventListener('click',()=>setOpen(true));close?.addEventListener('click',()=>setOpen(false));
  if(document.querySelector('.zc-seller-error'))setOpen(true);
  modal?.addEventListener('click',event=>{if(event.target===modal)setOpen(false);});
