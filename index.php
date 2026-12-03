@@ -1064,7 +1064,7 @@ document.addEventListener('DOMContentLoaded',function(){
    const controls=document.createElement('div');controls.className='zc-marketplace-cart-item-controls';
    const decrease=document.createElement('button');decrease.type='button';decrease.className='zc-marketplace-cart-qty-btn';decrease.textContent='−';decrease.setAttribute('aria-label','Decrease quantity');decrease.disabled=Number(item.quantity)<=1;
    const qtyInput=document.createElement('input');qtyInput.type='number';qtyInput.min='1';qtyInput.step='1';qtyInput.className='zc-marketplace-cart-qty-input';qtyInput.value=String(Math.max(1,Number(item.quantity)||1));qtyInput.setAttribute('aria-label','Quantity for '+item.name);
-   const stockLimit=Number(item.stockRemaining);if(Number.isFinite(stockLimit)&&stockLimit>=0)qtyInput.max=String(Math.max(1,Math.floor(stockLimit)));
+   const stockLimit=item.stockRemaining===null||item.stockRemaining===undefined?NaN:Number(item.stockRemaining);if(Number.isFinite(stockLimit)&&stockLimit>=0)qtyInput.max=String(Math.max(1,Math.floor(stockLimit)));
    const increase=document.createElement('button');increase.type='button';increase.className='zc-marketplace-cart-qty-btn';increase.textContent='+';increase.setAttribute('aria-label','Increase quantity');increase.disabled=Number.isFinite(stockLimit)&&Number(item.quantity)>=stockLimit;
    const lineTotal=document.createElement('div');lineTotal.className='zc-marketplace-cart-item-line-total';lineTotal.textContent='Subtotal: '+formatCartMoney((Number(item.quantity)||0)*(Number(item.unitPrice)||0));
    const updateQuantity=function(value){let next=Math.max(1,Math.floor(Number(value)||1));if(Number.isFinite(stockLimit)&&stockLimit>=0)next=Math.min(next,Math.floor(stockLimit));if(next<1)next=1;item.quantity=next;saveCart();renderCart();};
@@ -1093,7 +1093,7 @@ document.addEventListener('DOMContentLoaded',function(){
     const name=button.getAttribute('data-product-name')||'Marketplace product';const photo=button.getAttribute('data-product-photo')||'';
     const detailQuantity=document.getElementById('zc-marketplace-detail-quantity');
     const requestedQuantity=detailQuantity?Math.max(1,Math.floor(Number(detailQuantity.value)||1)):1;
-    const stockLimit=Number(button.getAttribute('data-stock-remaining'));
+    const stockRaw=button.getAttribute('data-stock-remaining');const stockLimit=stockRaw===null||stockRaw===''?NaN:Number(stockRaw);
     const quantity=Number.isFinite(stockLimit)?Math.min(requestedQuantity,Math.max(0,Math.floor(stockLimit))):requestedQuantity;
     if(quantity<1){if(detailQuantity){detailQuantity.setCustomValidity('No remaining stock is available.');detailQuantity.reportValidity();}return;}
     if(detailQuantity&&requestedQuantity>stockLimit){detailQuantity.setCustomValidity('Quantity cannot exceed remaining stocks.');detailQuantity.reportValidity();return;}
