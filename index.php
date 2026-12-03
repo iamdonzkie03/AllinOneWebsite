@@ -308,7 +308,7 @@ if ($shoppingCartView) {
         foreach ($sellerMapRows as $sellerMapRow) {
             $shoppingCartSellerMap[(string)(int)$sellerMapRow['id']] = [
                 'sellerAccountId'=>(string)(int)($sellerMapRow['seller_account_id'] ?? 0),
-                'sellerName'=>(string)($sellerMapRow['business_name'] ?? 'Seller information unavailable')
+                'sellerName'=>(string)($sellerMapRow['business_name'] ?? 'Seller not assigned')
             ];
         }
     } catch (Throwable $shoppingCartSellerMapError) {
@@ -962,7 +962,7 @@ document.addEventListener('DOMContentLoaded',function(){
   cart.forEach((item,index)=>{
    const resolved=serverSellerMap[String(item.id)]||{};
    const sellerId=String(resolved.sellerAccountId||item.sellerAccountId||'0');
-   const sellerName=String(resolved.sellerName||item.sellerName||'Seller information unavailable');
+   const sellerName=String(resolved.sellerName||item.sellerName||'Seller not assigned');
    const key=sellerId+'|'+sellerName;
    if(!groups.has(key))groups.set(key,{name:sellerName,items:[]});
    groups.get(key).items.push({item,index});
@@ -1213,7 +1213,7 @@ document.addEventListener('DOMContentLoaded',function(){
     if(quantity<1){if(detailQuantity){detailQuantity.setCustomValidity('No remaining stock is available.');detailQuantity.reportValidity();}return;}
     if(detailQuantity&&requestedQuantity>stockLimit){detailQuantity.setCustomValidity('Quantity cannot exceed remaining stocks.');detailQuantity.reportValidity();return;}
     if(detailQuantity)detailQuantity.setCustomValidity('');
-    cart.push({id:id,variationId:variationId,variationLabel:button.getAttribute('data-variation-label')||'',name:name,brand:button.getAttribute('data-product-brand')||'',model:button.getAttribute('data-product-model')||'',sellerAccountId:button.getAttribute('data-seller-account-id')||'0',sellerName:button.getAttribute('data-seller-business-name')||'Seller information unavailable',photo:photo,unitPrice:Math.max(0,Number(button.getAttribute('data-unit-price'))||0),stockRemaining:Number.isFinite(stockLimit)?Math.max(0,Math.floor(stockLimit)):null,quantity:quantity});
+    cart.push({id:id,variationId:variationId,variationLabel:button.getAttribute('data-variation-label')||'',name:name,brand:button.getAttribute('data-product-brand')||'',model:button.getAttribute('data-product-model')||'',sellerAccountId:button.getAttribute('data-seller-account-id')||'0',sellerName:button.getAttribute('data-seller-business-name')||'Seller not assigned',photo:photo,unitPrice:Math.max(0,Number(button.getAttribute('data-unit-price'))||0),stockRemaining:Number.isFinite(stockLimit)?Math.max(0,Math.floor(stockLimit)):null,quantity:quantity});
    }
    saveCart();renderCart();
   });
@@ -1290,7 +1290,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <div class="zc-marketplace-detail-stock" id="zc-marketplace-detail-stock"><div><span class="zc-marketplace-stock-label">Remaining stocks for selected variation</span><strong id="zc-marketplace-detail-remaining"><?=e(number_format($detailRemaining,0,'.',','))?></strong></div><span id="zc-marketplace-detail-status" class="zc-marketplace-detail-status <?=e($detailStatusClass)?>" style="<?=e($detailStatusInlineStyle)?>"><?=e($detailStatus)?></span></div>
 <div class="zc-marketplace-detail-cart" data-detail-cart>
 <label for="zc-marketplace-detail-quantity">Quantity to add</label><input id="zc-marketplace-detail-quantity" type="number" min="1" max="<?=e((string)$detailRemaining)?>" step="1" value="1" <?=!$detailAvailable?'disabled':''?>>
-<button type="button" class="zc-marketplace-add-cart" data-product-id="<?= (int)$selectedMarketplaceProduct['id'] ?>" data-variation-id="<?= (int)$firstMarketplaceVariation['id'] ?>" data-variation-label="<?=e((string)$firstMarketplaceVariation['variation_label'])?>" data-product-name="<?=e((string)$selectedMarketplaceProduct['product_name'])?>" data-product-brand="<?=e((string)($selectedMarketplaceProduct['brand']??''))?>" data-product-model="<?=e((string)($selectedMarketplaceProduct['model']??''))?>" data-seller-account-id="<?=(int)($selectedMarketplaceProduct['seller_account_id']??0)?>" data-seller-business-name="<?=e((string)($selectedMarketplaceProduct['seller_business_name']??'Seller information unavailable'))?>" data-unit-price="<?=e((string)($selectedMarketplaceProduct['selling_price']??0))?>" data-product-photo="<?=e($mainProductPhoto)?>" data-stock-remaining="<?=e((string)$detailRemaining)?>" <?=!$detailAvailable?'disabled':''?>>Add to Cart</button>
+<button type="button" class="zc-marketplace-add-cart" data-product-id="<?= (int)$selectedMarketplaceProduct['id'] ?>" data-variation-id="<?= (int)$firstMarketplaceVariation['id'] ?>" data-variation-label="<?=e((string)$firstMarketplaceVariation['variation_label'])?>" data-product-name="<?=e((string)$selectedMarketplaceProduct['product_name'])?>" data-product-brand="<?=e((string)($selectedMarketplaceProduct['brand']??''))?>" data-product-model="<?=e((string)($selectedMarketplaceProduct['model']??''))?>" data-seller-account-id="<?=(int)($selectedMarketplaceProduct['seller_account_id']??0)?>" data-seller-business-name="<?=e((string)($selectedMarketplaceProduct['seller_business_name']??'Seller not assigned'))?>" data-unit-price="<?=e((string)($selectedMarketplaceProduct['selling_price']??0))?>" data-product-photo="<?=e($mainProductPhoto)?>" data-stock-remaining="<?=e((string)$detailRemaining)?>" <?=!$detailAvailable?'disabled':''?>>Add to Cart</button>
 </div>
 </div></div>
 <?php else: ?>
