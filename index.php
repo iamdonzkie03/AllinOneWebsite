@@ -260,11 +260,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['form_action'] ?? '
         $_SESSION['user'] = $loginUser;
         $_SESSION['login_progress'] = true;
         $marketplaceReturn = (string)($_GET['module'] ?? '') === 'marketplace';
-        $marketplaceProductReturnId = $marketplaceReturn ? max(0, (int)($_GET['product_id'] ?? 0)) : 0;
+        $marketplaceProductReturnHash = $marketplaceReturn ? strtolower(trim((string)($_GET['product_id'] ?? ''))) : '';
         $_SESSION['login_redirect'] = ($targetContext === 'admin')
             ? 'public/admin.php'
             : ($marketplaceReturn
-                ? 'index.php?session_context=creator&module=marketplace' . ($marketplaceProductReturnId > 0 ? '&product_id=' . $marketplaceProductReturnId : '')
+                ? 'index.php?session_context=creator&module=marketplace' . (preg_match('/^[a-f0-9]{32}$/', $marketplaceProductReturnHash) ? '&product_id=' . $marketplaceProductReturnHash : '')
                 : 'index.php?session_context=creator');
         header('Location: index.php?session_context=' . $targetContext);
         exit;
@@ -322,7 +322,13 @@ if ($moduleSlug === 'marketplace') {
     }
     $marketplaceProducts = $pdo->query("SELECT p.id,p.category_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.selling_price,p.created_at,c.name AS category_name,sc.name AS subcategory_name FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id ORDER BY p.created_at DESC,p.id DESC")->fetchAll(PDO::FETCH_ASSOC);
     $marketplaceCategoryGroups = $pdo->query("SELECT c.id,c.name,c.icon,COUNT(DISTINCT p.id) AS product_count FROM marketplace_categories c LEFT JOIN marketplace_products p ON (p.category_id=c.id OR p.subcategory_id=c.id) WHERE c.parent_id IS NULL GROUP BY c.id,c.name,c.icon HAVING COUNT(DISTINCT p.id)>0 ORDER BY c.name")->fetchAll(PDO::FETCH_ASSOC);
-    $requestedMarketplaceProductId = max(0, (int)($_GET['product_id'] ?? 0));
+    $requestedMarketplaceProductHash = strtolower(trim((string)($_GET['product_id'] ?? '')));
+    $requestedMarketplaceProductId = 0;
+    if (preg_match('/^[a-f0-9]{32}$/', $requestedMarketplaceProductHash)) {
+        $marketplaceProductIdLookup = $pdo->prepare('SELECT id FROM marketplace_products WHERE MD5(CAST(id AS CHAR)) = ? LIMIT 1');
+        $marketplaceProductIdLookup->execute([$requestedMarketplaceProductHash]);
+        $requestedMarketplaceProductId = (int)($marketplaceProductIdLookup->fetchColumn() ?: 0);
+    }
     if ($requestedMarketplaceProductId > 0 && $isPublicUserSignedIn) {
         $marketplaceProductStmt = $pdo->prepare("SELECT p.id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.selling_price,p.created_at,c.name AS category_name,sc.name AS subcategory_name FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id WHERE p.id=? LIMIT 1");
         $marketplaceProductStmt->execute([$requestedMarketplaceProductId]);
@@ -966,7 +972,7 @@ if ($isCreatorSignedIn) {
 @media(max-width:760px){.zc-marketplace-products{grid-template-columns:repeat(3,minmax(0,1fr))}.zc-marketplace-product-detail{grid-template-columns:1fr}}
 @media(max-width:520px){.zc-marketplace-products{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.zc-marketplace-product-photo{height:125px}.zc-marketplace-product-info{padding:10px}.zc-marketplace-product-info h2{font-size:16px}.zc-marketplace-product-detail{padding:16px}}
 </style>
-<script>window.zcMarketplaceSearchRecords=<?=json_encode(array_map(static function(array $product): array { $signed=isset($_SESSION['user'])&&is_array($_SESSION['user'])&&(string)($_SESSION['user']['role']??'')==='creator';$id=(int)$product['id'];return ['id'=>$id,'name'=>(string)$product['product_name'],'brand'=>(string)($product['brand']??''),'model'=>(string)($product['model']??''),'category'=>(string)($product['category_name']??''),'photo'=>!empty($product['photo_path'])?'public/'.ltrim((string)$product['photo_path'],'/'):'','search'=>mb_strtolower(trim((string)$product['product_name'].' '.(string)($product['brand']??'').' '.(string)($product['model']??'').' '.(string)($product['category_name']??'').' '.(string)($product['description']??''))),'href'=>$signed?'index.php?session_context=creator&module=marketplace&product_id='.$id:'index.php?module=marketplace&product_id='.$id.'#sign-in-modal'];},$marketplaceProducts),JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT)?>;</script>
+<script>window.zcMarketplaceSearchRecords=<?=json_encode(array_map(static function(array $product): array { $signed=isset($_SESSION['user'])&&is_array($_SESSION['user'])&&(string)($_SESSION['user']['role']??'')==='creator';$id=(int)$product['id'];return ['id'=>$id,'name'=>(string)$product['product_name'],'brand'=>(string)($product['brand']??''),'model'=>(string)($product['model']??''),'category'=>(string)($product['category_name']??''),'photo'=>!empty($product['photo_path'])?'public/'.ltrim((string)$product['photo_path'],'/'):'','search'=>mb_strtolower(trim((string)$product['product_name'].' '.(string)($product['brand']??'').' '.(string)($product['model']??'').' '.(string)($product['category_name']??'').' '.(string)($product['description']??''))),'href'=>$signed?'index.php?session_context=creator&module=marketplace&product_id='.md5((string)$id):'index.php?module=marketplace&product_id='.md5((string)$id).'#sign-in-modal'];},$marketplaceProducts),JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT)?>;</script>
 <script>
 document.addEventListener('DOMContentLoaded',function(){
  const panel=document.querySelector('.zc-marketplace-category-panel');
@@ -1176,7 +1182,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 <?php if (!$marketplaceProducts): ?><div class="panel empty-state"><span class="empty-mark">◇</span><h3>No products available yet.</h3><p class="muted">Products added through the Products tab will appear here automatically.</p></div>
 <?php else: ?><div class="zc-marketplace-products">
-<?php foreach($marketplaceProducts as $marketplaceProduct): $marketplaceProductHref=$isPublicUserSignedIn?'index.php?session_context=creator&amp;module=marketplace&amp;product_id='.(int)$marketplaceProduct['id']:'index.php?module=marketplace&amp;product_id='.(int)$marketplaceProduct['id'].'#sign-in-modal'; ?>
+<?php foreach($marketplaceProducts as $marketplaceProduct): $marketplaceProductHash=md5((string)(int)$marketplaceProduct['id']); $marketplaceProductHref=$isPublicUserSignedIn?'index.php?session_context=creator&amp;module=marketplace&amp;product_id='.$marketplaceProductHash:'index.php?module=marketplace&amp;product_id='.$marketplaceProductHash.'#sign-in-modal'; ?>
 <article class="zc-marketplace-product-card" data-marketplace-category="<?=e((string)($marketplaceProduct['category_name']??''))?>" data-marketplace-category-id="<?=e((string)($marketplaceProduct['category_id']??''))?>" data-search-text="<?=e(mb_strtolower(trim((string)$marketplaceProduct['product_name'].' '.(string)($marketplaceProduct['brand']??'').' '.(string)($marketplaceProduct['model']??'').' '.(string)($marketplaceProduct['category_name']??'').' '.(string)($marketplaceProduct['description']??''))))?>">
 <a class="zc-marketplace-product-card-link" href="<?=$marketplaceProductHref?>" aria-label="<?= $isPublicUserSignedIn ? 'View ' : 'Sign in to view ' ?><?=e((string)$marketplaceProduct['product_name'])?>">
 <div class="zc-marketplace-product-photo"><?php if(!empty($marketplaceProduct['photo_path'])): ?><img src="public/<?=e(ltrim((string)$marketplaceProduct['photo_path'],'/'))?>" alt="<?=e((string)$marketplaceProduct['product_name'])?>"><?php else: ?>◇<?php endif; ?></div>
@@ -1406,7 +1412,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <div class="eyebrow">Welcome back</div><h2 id="signin-title">Sign in</h2>
 <?php if ((string)($_GET['email_verified'] ?? '') === '1'): ?><p class="signin-success" role="status">Your new email address has been verified. Please sign in again.</p><?php elseif ((string)($_GET['registered'] ?? '') === '1'): ?><p class="signin-success" role="status">Your email is verified and your password is set. You can now sign in.</p><?php endif; ?>
 <?php if ($loginError !== ''): ?><p class="signin-error" role="alert"><?=e($loginError)?></p><?php endif; ?>
-<form method="post" action="<?= (string)($_GET['module'] ?? '') === 'marketplace' ? 'index.php?module=marketplace' . ((int)($_GET['product_id'] ?? 0) > 0 ? '&amp;product_id=' . (int)$_GET['product_id'] : '') : 'index.php' ?>"><input type="hidden" name="csrf" value="<?=e(signin_csrf_token())?>"><input type="hidden" name="form_action" value="sign_in">
+<form method="post" action="<?= (string)($_GET['module'] ?? '') === 'marketplace' ? 'index.php?module=marketplace' . (preg_match('/^[a-f0-9]{32}$/', strtolower((string)($_GET['product_id'] ?? ''))) ? '&amp;product_id=' . strtolower((string)$_GET['product_id'] : '') : 'index.php' ?>"><input type="hidden" name="csrf" value="<?=e(signin_csrf_token())?>"><input type="hidden" name="form_action" value="sign_in">
 <fieldset style="border:0;padding:0;margin:0"><legend style="font-size:13px;font-weight:600">Sign in using</legend><div class="signin-methods">
 <label><input type="radio" name="login_method" value="email" <?= $loginMethod !== 'mobile' ? 'checked' : '' ?>> Email</label>
 <label><input type="radio" name="login_method" value="mobile" <?= $loginMethod === 'mobile' ? 'checked' : '' ?>> Contact/Mobile No.</label>
