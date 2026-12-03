@@ -80,6 +80,11 @@ foreach ($marketplaceProductColumns as $columnName => $columnDefinition) {
         $pdo->exec("ALTER TABLE marketplace_products ADD COLUMN " . $columnName . " " . $columnDefinition);
     }
 }
+$productSellerColumn = $pdo->query("SHOW COLUMNS FROM marketplace_products LIKE 'seller_account_id'");
+if (!$productSellerColumn->fetch(PDO::FETCH_ASSOC)) {
+    $pdo->exec("ALTER TABLE marketplace_products ADD COLUMN seller_account_id BIGINT UNSIGNED NULL AFTER subcategory_id");
+    $pdo->exec("ALTER TABLE marketplace_products ADD INDEX idx_marketplace_product_seller(seller_account_id)");
+}
 $pdo->exec("CREATE TABLE IF NOT EXISTS marketplace_product_photos (
  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, product_id BIGINT UNSIGNED NOT NULL,
  photo_path VARCHAR(500) NOT NULL, sort_order TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -275,6 +280,7 @@ $pdo->exec("CREATE TABLE IF NOT EXISTS marketplace_seller_accounts (
  INDEX idx_marketplace_seller_status (application_status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $marketplaceSellerApplications = $pdo->query("SELECT sa.*,u.email AS account_email,u.nickname AS account_nickname,u.firstname AS account_firstname,u.middlename AS account_middlename,u.lastname AS account_lastname,u.suffix AS account_suffix FROM marketplace_seller_accounts sa LEFT JOIN users u ON u.id=sa.user_id WHERE sa.application_status IN ('Pending Approval','Approved','Declined','Active','Inactive') ORDER BY CASE WHEN sa.application_status='Pending Approval' THEN 0 WHEN sa.application_status IN ('Approved','Active') THEN 1 ELSE 2 END, COALESCE(sa.submitted_at,sa.updated_at,sa.created_at) DESC,sa.id DESC")->fetchAll(PDO::FETCH_ASSOC);
+$marketplaceActiveSellers = array_values(array_filter($marketplaceSellerApplications, static fn(array $seller): bool => (string)($seller['application_status'] ?? '') === 'Active'));
 $marketplaceNotice = '';
 $marketplaceError = '';
 $marketplaceSellerDecisionSuccess = null;
@@ -652,6 +658,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
             $productNames = (array)($_POST['product_name'] ?? []);
             $categoryInputs = (array)($_POST['category_id'] ?? []);
             $subcategoryInputs = (array)($_POST['subcategory_id'] ?? []);
+            $sellerAccountInputs = (array)($_POST['seller_account_id'] ?? []);
             $brands = (array)($_POST['brand'] ?? []);
             $models = (array)($_POST['model'] ?? []);
             $manufacturers = (array)($_POST['manufacturer'] ?? []);
@@ -670,6 +677,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 $name = trim((string)$rawName);
                 $categoryId = max(0, (int)($categoryInputs[$index] ?? ($_POST['category_id'] ?? 0)));
                 $subcategoryId = max(0, (int)($subcategoryInputs[$index] ?? 0));
+                $sellerAccountId = max(0, (int)($sellerAccountInputs[$index] ?? 0));
                 $brand = trim((string)($brands[$index] ?? ''));
                 $model = trim((string)($models[$index] ?? ''));
                 $manufacturer = trim((string)($manufacturers[$index] ?? ''));
@@ -730,6 +738,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 if ($name === '') throw new RuntimeException('Product Name is required for every product row.');
                 if (!$isProductEdit && $categoryId < 1) throw new RuntimeException('Category is required for every product row.');
                 if ($brand === '') throw new RuntimeException('Brand is required for every product row.');
+                if ($sellerAccountId < 1) throw new RuntimeException('Select an approved Seller Account for every product row.');
+                $sellerCheck = $pdo->prepare("SELECT 1 FROM marketplace_seller_accounts WHERE id = ? AND application_status = 'Active' LIMIT 1");
+                $sellerCheck->execute([$sellerAccountId]);
+                if (!$sellerCheck->fetchColumn()) throw new RuntimeException('Choose a valid active Seller Account. Only approved and active sellers may own marketplace products.');
                 if ($categoryId > 0) {
                     $categoryCheck = $pdo->prepare('SELECT 1 FROM marketplace_categories WHERE id = ? AND parent_id IS NULL LIMIT 1');
                     $categoryCheck->execute([$categoryId]);
@@ -742,7 +754,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                     if (!$subcategoryCheck->fetchColumn()) throw new RuntimeException('Choose a subcategory that belongs to the selected category.');
                 }
                 if ($supplyEntity !== '' && !in_array($supplyEntity, $marketplaceSupplyEntities, true)) throw new RuntimeException('Choose a valid Supply Chain Entity.');
-                $rows[] = [$name,'',$brand,$model,$manufacturer,$supplyEntity,$country,$description,$categoryId,$subcategoryId,(int)$index,$productTags,$uom,$retail,$vat,$income,$withholding,$other,$discountType,$discountValue,$selling,$batch,$weight,$height,$depth,$productStatus,$percentageTax,$weightUnit,$length,$width,$dimensionUnit];
+                $rows[] = [$name,'',$brand,$model,$manufacturer,$supplyEntity,$country,$description,$categoryId,$subcategoryId,(int)$index,$productTags,$uom,$retail,$vat,$income,$withholding,$other,$discountType,$discountValue,$selling,$batch,$weight,$height,$depth,$productStatus,$percentageTax,$weightUnit,$length,$width,$dimensionUnit,null,$sellerAccountId];
             }
             if (!$rows) throw new RuntimeException('Add at least one product with a Product Name.');
             $productId = max(0, (int)($_POST['product_id'] ?? 0));
