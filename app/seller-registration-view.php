@@ -58,6 +58,7 @@ document.addEventListener('DOMContentLoaded',function(){
  const modal=document.getElementById('zc-seller-modal'),open=document.getElementById('zc-seller-open'),close=document.getElementById('zc-seller-cancel');
  const setOpen=function(value){if(!modal)return;modal.classList.toggle('is-open',value);modal.setAttribute('aria-hidden',value?'false':'true');document.body.style.overflow=value?'hidden':'';};
  open?.addEventListener('click',()=>setOpen(true));close?.addEventListener('click',()=>setOpen(false));
+ if(document.querySelector('.zc-seller-error'))setOpen(true);
  modal?.addEventListener('click',event=>{if(event.target===modal)setOpen(false);});
  document.querySelectorAll('[data-seller-other-permit]').forEach(box=>box.addEventListener('change',function(){const field=document.getElementById('seller-permit-other');if(field){field.disabled=!document.querySelector('[data-seller-other-permit="1"]:checked');if(field.disabled)field.value='';}}));
  document.querySelectorAll('[data-seller-other-id]').forEach(box=>box.addEventListener('change',function(){const field=document.getElementById('seller-government-id-other');if(field){field.disabled=!document.querySelector('[data-seller-other-id="1"]:checked');if(field.disabled)field.value='';}}));
