@@ -903,7 +903,7 @@ if ($isCreatorSignedIn) {
 .zc-shopping-cart-product-placeholder{display:grid;place-items:center;color:#d6b88e;font-size:24px}
 .zc-shopping-cart-product-name{font-size:13px;font-weight:800;color:#fff4e8}
 .zc-shopping-cart-product-meta{display:block;margin-top:5px;color:#cbb9bf;font-size:11px}
-.zc-shopping-cart-quantity{width:76px;height:36px;padding:0 8px;border:1px solid rgba(226,174,111,.35);border-radius:7px;background:#171116;color:#fff4e8;font:600 12px Arial,sans-serif}
+.zc-shopping-cart-quantity{width:70px;min-width:70px;max-width:70px;height:36px;padding:0 8px;border:1px solid rgba(226,174,111,.35);border-radius:7px;background:#171116;color:#fff4e8;font:600 12px Arial,sans-serif}
 .zc-shopping-cart-unit-price{font-size:13px;font-weight:800;color:#f4d7a6;white-space:nowrap}
 .zc-shopping-cart-remove{border:1px solid rgba(184,50,63,.42);border-radius:7px;background:rgba(184,50,63,.13);color:#f1a8b2;padding:8px 12px;font:700 11px Arial,sans-serif;cursor:pointer}
 .zc-shopping-cart-remove:hover{background:rgba(184,50,63,.28)}
@@ -1120,6 +1120,8 @@ document.addEventListener('DOMContentLoaded',function(){
    const photo=option.dataset.variationPhoto||option.dataset.fallbackPhoto||'';if(photo){const matchingThumb=galleryThumbnails.find(function(thumb){return thumb.dataset.galleryKind==='variation'&&thumb.dataset.variationId===option.dataset.variationId;});if(matchingThumb)showGalleryPhoto(matchingThumb.dataset.galleryPhoto);else{const image=document.getElementById('zc-marketplace-detail-carousel-image');if(image)image.src=photo;}}if(detailCartButton)detailCartButton.dataset.productPhoto=photo;
    if(detailCartButton)updateAddCartButtons();
   });});
+  const initiallySelectedVariation=Array.from(variationOptions).find(function(option){return option.classList.contains('is-active');})||variationOptions[0];
+  if(initiallySelectedVariation)initiallySelectedVariation.click();
  }
  function updateAddCartButtons(){
   document.querySelectorAll('.zc-marketplace-add-cart').forEach(function(button){
