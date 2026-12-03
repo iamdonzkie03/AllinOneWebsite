@@ -75,12 +75,20 @@ if ($moduleSlug === 'marketplace') {
                 if (!isset($_POST['terms_accepted'])) throw new RuntimeException('Please agree to the Terms and Conditions and Data Privacy Policy.');
                 if (!in_array($action,['save','submit'],true)) throw new RuntimeException('Choose Save or Submit to continue.');
 
-                $uploadRoot=__DIR__.'/../public/uploads/seller_accounts/'.$sellerUserId;
-                $relativeRoot='uploads/seller_accounts/'.$sellerUserId;
+                $creatorName=trim((string)($currentPublicUser['full_name']??$currentPublicUser['nickname']??'Creator'));
+                $creatorName=preg_replace('/[^A-Za-z0-9_-]+/','-',iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$creatorName)?:$creatorName);
+                $creatorName=trim((string)$creatorName,'-_');
+                if($creatorName==='')$creatorName='Creator';
+                $sellerFolder=$sellerUserId.'-'.$creatorName;
+                $relativeRoot='seller/'.$sellerFolder;
+                $uploadRoot=__DIR__.'/../public/'.$relativeRoot;
                 if (!is_dir($uploadRoot) && !mkdir($uploadRoot,0775,true) && !is_dir($uploadRoot)) throw new RuntimeException('The seller document upload folder could not be created.');
                 $allowedExtensions=['pdf','doc','docx','jpg','jpeg','tif','tiff','bmp','png','avif','webp'];
-                $saveMultiple=static function(string $field,array $existing) use($uploadRoot,$relativeRoot,$allowedExtensions): array {
+                $saveMultiple=static function(string $field,array $existing,string $category) use($uploadRoot,$relativeRoot,$allowedExtensions): array {
                     if (!isset($_FILES[$field]) || !is_array($_FILES[$field]['name']??null)) return $existing;
+                    $targetDirectory=$uploadRoot.($category!==''?'/'.$category:'');
+                    $targetRelative=$relativeRoot.($category!==''?'/'.$category:'');
+                    if(!is_dir($targetDirectory)&&!mkdir($targetDirectory,0775,true)&&!is_dir($targetDirectory))throw new RuntimeException('A seller document category folder could not be created.');
                     $files=$_FILES[$field];$saved=$existing;
                     foreach($files['name'] as $i=>$originalName){
                         $error=(int)($files['error'][$i]??UPLOAD_ERR_NO_FILE);
@@ -92,24 +100,31 @@ if ($moduleSlug === 'marketplace') {
                         if(!in_array($extension,$allowedExtensions,true))throw new RuntimeException('Unsupported document type. Upload PDF, Word, JPEG, JPG, TIFF, BMP, PNG, AVIF or WEBP files only.');
                         $tmp=(string)($files['tmp_name'][$i]??'');
                         if(!is_uploaded_file($tmp))throw new RuntimeException('An uploaded document could not be verified.');
-                        $filename=bin2hex(random_bytes(16)).'.'.$extension;
-                        if(!move_uploaded_file($tmp,$uploadRoot.'/'.$filename))throw new RuntimeException('A document could not be saved. Please try again.');
-                        $saved[]=['path'=>$relativeRoot.'/'.$filename,'name'=>basename((string)$originalName)];
+                        $baseName=pathinfo(basename((string)$originalName),PATHINFO_FILENAME);
+                        $safeBase=preg_replace('/[^A-Za-z0-9_-]+/','-',iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$baseName)?:$baseName);
+                        $safeBase=trim((string)$safeBase,'-_')?:'document';
+                        $filename=$safeBase.'.'.$extension;$suffix=1;
+                        while(file_exists($targetDirectory.'/'.$filename)){$filename=$safeBase.'-'.$suffix.'.'.$extension;$suffix++;}
+                        if(!move_uploaded_file($tmp,$targetDirectory.'/'.$filename))throw new RuntimeException('A document could not be saved. Please try again.');
+                        $saved[]=['path'=>$targetRelative.'/'.$filename,'name'=>basename((string)$originalName)];
                     }
                     return $saved;
                 };
                 $existingJson=static function($raw): array {$decoded=json_decode((string)$raw,true);return is_array($decoded)?$decoded:[];};
-                $registrationFiles=$saveMultiple('registration_files',$existingJson($sellerApplication['registration_files']??'[]'));
-                $permitFiles=$saveMultiple('permit_files',$existingJson($sellerApplication['permit_files']??'[]'));
-                $idFiles=$saveMultiple('id_files',$existingJson($sellerApplication['id_files']??'[]'));
+                $registrationFiles=$saveMultiple('registration_files',$existingJson($sellerApplication['registration_files']??'[]'),'Business Registration Certificate');
+                $permitFiles=$saveMultiple('permit_files',$existingJson($sellerApplication['permit_files']??'[]'),'Permits and Licenses');
+                $idFiles=$saveMultiple('id_files',$existingJson($sellerApplication['id_files']??'[]'),'Government Issued  ID');
                 if (!$registrationFiles) throw new RuntimeException('Upload at least one Business Registration Certificate.');
                 $swornFile=(string)($sellerApplication['sworn_file_path']??'');
                 if ($sworn==='Yes' && isset($_FILES['sworn_file']) && (int)($_FILES['sworn_file']['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE) {
                     $one=$_FILES['sworn_file'];$ext=strtolower(pathinfo((string)$one['name'],PATHINFO_EXTENSION));
                     if ((int)$one['error']!==UPLOAD_ERR_OK||(int)$one['size']<1||(int)$one['size']>10*1024*1024||!in_array($ext,$allowedExtensions,true)||!is_uploaded_file((string)$one['tmp_name'])) throw new RuntimeException('The Sworn Declaration document must be a supported file type and 10MB or smaller.');
-                    $filename='sworn-'.bin2hex(random_bytes(16)).'.'.$ext;
-                    if(!move_uploaded_file((string)$one['tmp_name'],$uploadRoot.'/'.$filename))throw new RuntimeException('The Sworn Declaration document could not be saved.');
-                    $swornFile=$relativeRoot.'/'.$filename;
+                    $swornDirectory=$uploadRoot.'/Sworn Declaration';$swornRelative=$relativeRoot.'/Sworn Declaration';
+                    if(!is_dir($swornDirectory)&&!mkdir($swornDirectory,0775,true)&&!is_dir($swornDirectory))throw new RuntimeException('The Sworn Declaration folder could not be created.');
+                    $swornBase=pathinfo(basename((string)$one['name']),PATHINFO_FILENAME);$swornBase=preg_replace('/[^A-Za-z0-9_-]+/','-',iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$swornBase)?:$swornBase);$swornBase=trim((string)$swornBase,'-_')?:'sworn-declaration';
+                    $filename=$swornBase.'.'.$ext;$suffix=1;while(file_exists($swornDirectory.'/'.$filename)){$filename=$swornBase.'-'.$suffix.'.'.$ext;$suffix++;}
+                    if(!move_uploaded_file((string)$one['tmp_name'],$swornDirectory.'/'.$filename))throw new RuntimeException('The Sworn Declaration document could not be saved.');
+                    $swornFile=$swornRelative.'/'.$filename;
                 }
                 if($sworn==='Yes'&&$swornFile==='')throw new RuntimeException('Upload the Sworn Declaration document when Yes is selected.');
                 if($sworn==='No')$swornFile='';
@@ -123,7 +138,7 @@ if ($moduleSlug === 'marketplace') {
                     $sql='INSERT INTO marketplace_seller_accounts (registered_last_name,registered_first_name,registered_middle_name,registered_suffix,business_type,business_name,business_address,zip_code,registration_authority,registration_files,permits_json,permit_other,permit_files,government_ids_json,government_id_other,id_files,business_email,business_contact,vat_status,sworn_declaration,sworn_file_path,terms_accepted,application_status,submitted_at,user_id) VALUES ('.implode(',',array_fill(0,count($params),'?')).',?)';
                     $params[]=$sellerUserId;$stmt=$pdo->prepare($sql);$stmt->execute($params);
                 }
-                header('Location: index.php?module=marketplace&seller_notice='.($action==='submit'?'submitted':'saved'));
+                header('Location: index.php?session_context=creator&module=marketplace&seller_notice='.($action==='submit'?'submitted':'saved'));
                 exit;
             } catch(Throwable $sellerSaveError) {
                 $sellerApplicationError=$sellerSaveError->getMessage();
