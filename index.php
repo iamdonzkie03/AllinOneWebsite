@@ -947,9 +947,22 @@ document.addEventListener('DOMContentLoaded',function(){
  const body=document.getElementById('zc-shopping-cart-page-items');
  const selectAll=document.getElementById('zc-shopping-cart-select-all');
  if(!body||!selectAll)return;
- let cart=[];try{cart=JSON.parse(localStorage.getItem('zcMarketplaceCart')||'[]');if(!Array.isArray(cart))cart=[];}catch(error){cart=[];}
+ const cartStorageKey='zcMarketplaceCart';
+ const readStoredCart=()=>{
+  const read=storage=>{try{const value=JSON.parse(storage.getItem(cartStorageKey)||'[]');return Array.isArray(value)?value:[];}catch(error){return null;}};
+  const localCart=read(window.localStorage),sessionCart=read(window.sessionStorage);
+  const combined=[...(localCart||[]),...(sessionCart||[])],unique=new Map();
+  combined.forEach(item=>{if(!item||item.id===undefined||item.id===null)return;const key=String(item.id)+'|'+String(item.variationId??'');const previous=unique.get(key);if(!previous||Number(item.quantity)>Number(previous.quantity))unique.set(key,item);});
+  return Array.from(unique.values());
+ };
+ const writeStoredCart=items=>{
+  const value=JSON.stringify(items);
+  try{window.localStorage.setItem(cartStorageKey,value);}catch(error){}
+  try{window.sessionStorage.setItem(cartStorageKey,value);}catch(error){}
+ };
+ let cart=readStoredCart();
  const money=value=>'₱'+(Number(value)||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
- const persist=()=>{try{localStorage.setItem('zcMarketplaceCart',JSON.stringify(cart));}catch(error){}};
+ const persist=()=>writeStoredCart(cart);
  const serverSellerMap=<?=json_encode($shoppingCartSellerMap,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
  const totalAmountNode=document.getElementById('zc-shopping-cart-total-amount');
  const render=()=>{
@@ -1100,8 +1113,20 @@ document.addEventListener('DOMContentLoaded',function(){
  const cartItems=document.getElementById('zc-marketplace-cart-items');
  const cartClear=document.getElementById('zc-marketplace-cart-clear');
  let activeCategory='all';
- let cart=[];
- try{cart=JSON.parse(localStorage.getItem('zcMarketplaceCart')||'[]');if(!Array.isArray(cart))cart=[];}catch(error){cart=[];}
+ const cartStorageKey='zcMarketplaceCart';
+ const readStoredCart=()=>{
+  const read=storage=>{try{const value=JSON.parse(storage.getItem(cartStorageKey)||'[]');return Array.isArray(value)?value:[];}catch(error){return null;}};
+  const localCart=read(window.localStorage),sessionCart=read(window.sessionStorage);
+  const combined=[...(localCart||[]),...(sessionCart||[])],unique=new Map();
+  combined.forEach(item=>{if(!item||item.id===undefined||item.id===null)return;const key=String(item.id)+'|'+String(item.variationId??'');const previous=unique.get(key);if(!previous||Number(item.quantity)>Number(previous.quantity))unique.set(key,item);});
+  return Array.from(unique.values());
+ };
+ const writeStoredCart=items=>{
+  const value=JSON.stringify(items);
+  try{window.localStorage.setItem(cartStorageKey,value);}catch(error){}
+  try{window.sessionStorage.setItem(cartStorageKey,value);}catch(error){}
+ };
+ let cart=readStoredCart();
  const noResults=document.createElement('div');
  noResults.className='zc-marketplace-no-results';
  noResults.textContent='No products match your search.';
@@ -1136,7 +1161,7 @@ document.addEventListener('DOMContentLoaded',function(){
  if(searchButton)searchButton.addEventListener('click',submitProductSearch);
  document.addEventListener('click',function(event){if(suggestions&&!event.target.closest('.zc-marketplace-search'))suggestions.hidden=true;});
  if(new URLSearchParams(window.location.search).has('search'))applyProductFilters(new URLSearchParams(window.location.search).get('search'));
- function saveCart(){try{localStorage.setItem('zcMarketplaceCart',JSON.stringify(cart));}catch(error){}}
+ function saveCart(){writeStoredCart(cart);}
  const variationOptions=document.querySelectorAll('[data-marketplace-variation]');
  if(variationOptions.length){
   const stockBox=document.getElementById('zc-marketplace-detail-stock');const remainingNode=document.getElementById('zc-marketplace-detail-remaining');const statusNode=document.getElementById('zc-marketplace-detail-status');const quantityInput=document.getElementById('zc-marketplace-detail-quantity');const detailCartButton=document.querySelector('[data-detail-cart] .zc-marketplace-add-cart');const photoContainer=document.getElementById('zc-marketplace-detail-main-photo');
