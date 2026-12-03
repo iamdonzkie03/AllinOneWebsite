@@ -991,7 +991,21 @@ document.addEventListener('DOMContentLoaded',function(){
  };
  const sessionCart=<?=json_encode(array_values(array_filter((array)($_SESSION['zc_marketplace_cart'] ?? []), 'is_array')),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
  const hasSessionCart=<?=array_key_exists('zc_marketplace_cart', $_SESSION) ? 'true' : 'false'?>;
- let cart=hasSessionCart?sessionCart:readStoredCart();
+ const mergeCartItems=(serverItems,browserItems)=>{
+  const merged=new Map();
+  (Array.isArray(browserItems)?browserItems:[]).forEach(item=>{
+   if(!item||item.id===undefined||item.id===null)return;
+   merged.set(String(item.id)+'|'+String(item.variationId??''),item);
+  });
+  (Array.isArray(serverItems)?serverItems:[]).forEach(item=>{
+   if(!item||item.id===undefined||item.id===null)return;
+   const key=String(item.id)+'|'+String(item.variationId??'');
+   const previous=merged.get(key);
+   merged.set(key,previous?{...previous,...item,quantity:Math.max(1,Number(item.quantity)||Number(previous.quantity)||1)}:item);
+  });
+  return Array.from(merged.values());
+ };
+ let cart=mergeCartItems(sessionCart,readStoredCart());
  const money=value=>'₱'+(Number(value)||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
  const persist=()=>{
   writeStoredCart(cart);
@@ -1161,7 +1175,21 @@ document.addEventListener('DOMContentLoaded',function(){
  };
  const sessionCart=<?=json_encode(array_values(array_filter((array)($_SESSION['zc_marketplace_cart'] ?? []), 'is_array')),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
  const hasSessionCart=<?=array_key_exists('zc_marketplace_cart', $_SESSION) ? 'true' : 'false'?>;
- let cart=hasSessionCart?sessionCart:readStoredCart();
+ const mergeCartItems=(serverItems,browserItems)=>{
+  const merged=new Map();
+  (Array.isArray(browserItems)?browserItems:[]).forEach(item=>{
+   if(!item||item.id===undefined||item.id===null)return;
+   merged.set(String(item.id)+'|'+String(item.variationId??''),item);
+  });
+  (Array.isArray(serverItems)?serverItems:[]).forEach(item=>{
+   if(!item||item.id===undefined||item.id===null)return;
+   const key=String(item.id)+'|'+String(item.variationId??'');
+   const previous=merged.get(key);
+   merged.set(key,previous?{...previous,...item,quantity:Math.max(1,Number(item.quantity)||Number(previous.quantity)||1)}:item);
+  });
+  return Array.from(merged.values());
+ };
+ let cart=mergeCartItems(sessionCart,readStoredCart());
  const noResults=document.createElement('div');
  noResults.className='zc-marketplace-no-results';
  noResults.textContent='No products match your search.';
