@@ -990,7 +990,8 @@ document.addEventListener('DOMContentLoaded',function(){
   try{window.sessionStorage.setItem(cartStorageKey,value);}catch(error){}
  };
  const sessionCart=<?=json_encode(array_values(array_filter((array)($_SESSION['zc_marketplace_cart'] ?? []), 'is_array')),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
- let cart=sessionCart.length?sessionCart:readStoredCart();
+ const hasSessionCart=<?=array_key_exists('zc_marketplace_cart', $_SESSION) ? 'true' : 'false'?>;
+ let cart=hasSessionCart?sessionCart:readStoredCart();
  const money=value=>'₱'+(Number(value)||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
  const persist=()=>{
   writeStoredCart(cart);
@@ -1159,7 +1160,8 @@ document.addEventListener('DOMContentLoaded',function(){
   try{window.sessionStorage.setItem(cartStorageKey,value);}catch(error){}
  };
  const sessionCart=<?=json_encode(array_values(array_filter((array)($_SESSION['zc_marketplace_cart'] ?? []), 'is_array')),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
- let cart=sessionCart.length?sessionCart:readStoredCart();
+ const hasSessionCart=<?=array_key_exists('zc_marketplace_cart', $_SESSION) ? 'true' : 'false'?>;
+ let cart=hasSessionCart?sessionCart:readStoredCart();
  const noResults=document.createElement('div');
  noResults.className='zc-marketplace-no-results';
  noResults.textContent='No products match your search.';
