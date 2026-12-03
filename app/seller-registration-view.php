@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded',function(){
  document.querySelectorAll('[data-seller-other-permit]').forEach(box=>box.addEventListener('change',function(){const field=document.getElementById('seller-permit-other');if(field){field.disabled=!document.querySelector('[data-seller-other-permit="1"]:checked');if(field.disabled)field.value='';}}));
  document.querySelectorAll('[data-seller-other-id]').forEach(box=>box.addEventListener('change',function(){const field=document.getElementById('seller-government-id-other');if(field){field.disabled=!document.querySelector('[data-seller-other-id="1"]:checked');if(field.disabled)field.value='';}}));
  document.querySelectorAll('input[name="sworn_declaration"]').forEach(radio=>radio.addEventListener('change',function(){const field=document.getElementById('seller-sworn-upload');if(field)field.hidden=this.value!=='Yes';}));
- const form=document.getElementById('zc-seller-form');form?.addEventListener('submit',function(event){const action=event.submitter?.value;if(action==='submit'&&!window.confirm('Submit your seller information for administrator approval? You will not be able to edit it while it is pending approval.'))event.preventDefault();});
+ // Submit directly to the server so the dedicated Seller Information Successfully Submitted overlay appears after the application is saved.
 });
 </script>
 <?php endif; ?>
