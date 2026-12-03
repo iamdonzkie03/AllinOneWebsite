@@ -8,6 +8,36 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
 
+// Persist Marketplace cart data in the Creator PHP session so the cart survives
+// navigation even when browser storage is blocked, stale, or unavailable.
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && (string)($_GET['zc_cart_action'] ?? '') === 'save') {
+    header('Content-Type: application/json; charset=utf-8');
+    $payload = json_decode((string)file_get_contents('php://input'), true);
+    $items = is_array($payload['items'] ?? null) ? array_slice($payload['items'], 0, 100) : [];
+    $safeItems = [];
+    foreach ($items as $item) {
+        if (!is_array($item) || !isset($item['id'])) continue;
+        $safeItems[] = [
+            'id'=>(string)$item['id'],
+            'variationId'=>(string)($item['variationId'] ?? ''),
+            'variationLabel'=>substr((string)($item['variationLabel'] ?? ''), 0, 250),
+            'name'=>substr((string)($item['name'] ?? 'Marketplace product'), 0, 250),
+            'brand'=>substr((string)($item['brand'] ?? ''), 0, 150),
+            'model'=>substr((string)($item['model'] ?? ''), 0, 150),
+            'sellerAccountId'=>(string)($item['sellerAccountId'] ?? '0'),
+            'sellerName'=>substr((string)($item['sellerName'] ?? 'Seller not assigned'), 0, 250),
+            'photo'=>substr((string)($item['photo'] ?? ''), 0, 1500),
+            'unitPrice'=>max(0, (float)($item['unitPrice'] ?? 0)),
+            'stockRemaining'=>isset($item['stockRemaining']) ? max(0, (int)$item['stockRemaining']) : null,
+            'quantity'=>max(1, min(9999, (int)($item['quantity'] ?? 1))),
+        ];
+    }
+    $_SESSION['zc_marketplace_cart'] = $safeItems;
+    echo json_encode(['success'=>true, 'count'=>count($safeItems)]);
+    exit;
+}
+
+
 // Load the header settings configured by the System Administrator.
 $pdo->exec("CREATE TABLE IF NOT EXISTS site_header_settings (
   id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
@@ -959,9 +989,13 @@ document.addEventListener('DOMContentLoaded',function(){
   try{window.localStorage.setItem(cartStorageKey,value);}catch(error){}
   try{window.sessionStorage.setItem(cartStorageKey,value);}catch(error){}
  };
- let cart=readStoredCart();
+ const sessionCart=<?=json_encode(array_values(array_filter((array)($_SESSION['zc_marketplace_cart'] ?? []), 'is_array')),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
+ let cart=sessionCart.length?sessionCart:readStoredCart();
  const money=value=>'₱'+(Number(value)||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
- const persist=()=>writeStoredCart(cart);
+ const persist=()=>{
+  writeStoredCart(cart);
+  try{const xhr=new XMLHttpRequest();xhr.open('POST','index.php?session_context=creator&zc_cart_action=save',false);xhr.setRequestHeader('Content-Type','application/json');xhr.send(JSON.stringify({items:cart}));}catch(error){}
+ };
  const serverSellerMap=<?=json_encode($shoppingCartSellerMap,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
  const totalAmountNode=document.getElementById('zc-shopping-cart-total-amount');
  const render=()=>{
@@ -1124,7 +1158,8 @@ document.addEventListener('DOMContentLoaded',function(){
   try{window.localStorage.setItem(cartStorageKey,value);}catch(error){}
   try{window.sessionStorage.setItem(cartStorageKey,value);}catch(error){}
  };
- let cart=readStoredCart();
+ const sessionCart=<?=json_encode(array_values(array_filter((array)($_SESSION['zc_marketplace_cart'] ?? []), 'is_array')),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
+ let cart=sessionCart.length?sessionCart:readStoredCart();
  const noResults=document.createElement('div');
  noResults.className='zc-marketplace-no-results';
  noResults.textContent='No products match your search.';
@@ -1159,7 +1194,10 @@ document.addEventListener('DOMContentLoaded',function(){
  if(searchButton)searchButton.addEventListener('click',submitProductSearch);
  document.addEventListener('click',function(event){if(suggestions&&!event.target.closest('.zc-marketplace-search'))suggestions.hidden=true;});
  if(new URLSearchParams(window.location.search).has('search'))applyProductFilters(new URLSearchParams(window.location.search).get('search'));
- function saveCart(){writeStoredCart(cart);}
+ function saveCart(){
+  writeStoredCart(cart);
+  try{const xhr=new XMLHttpRequest();xhr.open('POST','index.php?session_context=creator&zc_cart_action=save',false);xhr.setRequestHeader('Content-Type','application/json');xhr.send(JSON.stringify({items:cart}));}catch(error){}
+ }
  const variationOptions=document.querySelectorAll('[data-marketplace-variation]');
  if(variationOptions.length){
   const stockBox=document.getElementById('zc-marketplace-detail-stock');const remainingNode=document.getElementById('zc-marketplace-detail-remaining');const statusNode=document.getElementById('zc-marketplace-detail-status');const quantityInput=document.getElementById('zc-marketplace-detail-quantity');const detailCartButton=document.querySelector('[data-detail-cart] .zc-marketplace-add-cart');const photoContainer=document.getElementById('zc-marketplace-detail-main-photo');
