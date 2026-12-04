@@ -1500,7 +1500,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <?php if(!empty($marketplaceProduct['brand'])||!empty($marketplaceProduct['model'])): ?><span class="zc-marketplace-product-meta"><?=e(trim((string)($marketplaceProduct['brand']??'').' '.(string)($marketplaceProduct['model']??'')))?></span><?php endif; ?>
 <?php if(!empty($marketplaceProduct['description'])): ?><span class="zc-marketplace-product-meta"><?=e(mb_strimwidth((string)$marketplaceProduct['description'],0,125,'…'))?></span><?php endif; ?>
 <span class="zc-marketplace-product-open"><?=$isPublicUserSignedIn?'View Product ↗':'Sign in to view product ↗'?></span></div></a>
-<button type="button" class="zc-marketplace-add-cart" data-product-detail-url="<?=e('index.php?session_context=creator&module=marketplace&product_id='.md5((string)(int)$marketplaceProduct['id']))?>" data-product-id="<?= (int)$marketplaceProduct['id'] ?>" data-product-name="<?=e((string)$marketplaceProduct['product_name'])?>" data-product-brand="<?=e((string)($marketplaceProduct['brand']??''))?>" data-product-model="<?=e((string)($marketplaceProduct['model']??''))?>" data-unit-price="<?=e((string)($marketplaceProduct['selling_price']??0))?>" data-product-photo="<?=!empty($marketplaceProduct['photo_path'])?'public/'.e(ltrim((string)$marketplaceProduct['photo_path'],'/')):''?>">Add to Cart</button>
+
 </article>
 <?php endforeach; ?></div><?php endif; ?>
 <?php endif; ?>
