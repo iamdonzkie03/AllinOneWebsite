@@ -1122,7 +1122,7 @@ if ($isCreatorSignedIn) {
 <td><input type="checkbox" class="zc-shopping-cart-row-select" aria-label="Select <?=e((string)($cartItem['name'] ?? 'product'))?>"></td>
 <td><div class="zc-shopping-cart-product"><?php if (!empty($cartItem['photo'])): ?><img src="<?=e((string)$cartItem['photo'])?>" alt="<?=e((string)($cartItem['name'] ?? 'Product photo'))?>"><?php else: ?><span class="zc-shopping-cart-product-placeholder">◇</span><?php endif; ?><div><div class="zc-shopping-cart-product-name"><?=e((string)($cartItem['name'] ?? 'Marketplace product'))?></div><?php $cartMeta = array_filter([(string)($cartItem['brand'] ?? ''),(string)($cartItem['model'] ?? '')]); if ($cartMeta): ?><span class="zc-shopping-cart-product-meta"><?=e(implode(' · ', $cartMeta))?></span><?php endif; ?><?php if (!empty($cartItem['variationLabel'])): ?><span class="zc-shopping-cart-product-meta"><?=e((string)$cartItem['variationLabel'])?></span><?php endif; ?><?php if (!empty($cartItem['availabilityMessage'])): ?><span class="zc-shopping-cart-product-meta" style="color:#f2bd83;font-weight:800"><?=e((string)$cartItem['availabilityMessage'])?></span><?php endif; ?></div></div></td>
 <td><input class="zc-shopping-cart-quantity" type="number" min="1" max="<?=max(0,(int)($cartItem['stockRemaining'] ?? 9999))?>" value="<?=max(1,(int)($cartItem['quantity'] ?? 1))?>" aria-label="Quantity" <?=((int)($cartItem['stockRemaining'] ?? 1) < 1 || !empty($cartItem['productUnavailable']))?'disabled':''?>></td>
-<td class="zc-shopping-cart-unit-price">₱<?=number_format((float)($cartItem['unitPrice'] ?? 0),2)?></td>
+<td class="zc-shopping-cart-unit-price">₱<?=number_format(max((float)($cartItem['retailPrice'] ?? 0),(float)($cartItem['unitPrice'] ?? 0)),2)?></td>
 <td><button type="button" class="zc-shopping-cart-remove" disabled title="Cart controls will load shortly">Remove</button></td>
 </tr>
 <?php endforeach; endif; ?>
@@ -1211,7 +1211,7 @@ document.addEventListener('DOMContentLoaded',function(){
     const quantity=document.createElement('input');quantity.type='number';quantity.min='1';quantity.step='1';quantity.className='zc-shopping-cart-quantity';quantity.value=String(Math.max(1,Math.floor(Number(item.quantity)||1)));quantity.setAttribute('aria-label','Quantity for '+(item.name||'product'));
     if(Number.isFinite(Number(item.stockRemaining))){quantity.max=String(Math.max(0,Math.floor(Number(item.stockRemaining))));if(Number(item.stockRemaining)<1)quantity.disabled=true;}
     quantity.addEventListener('change',function(){let value=Math.max(1,Math.floor(Number(quantity.value)||1));if(Number.isFinite(Number(item.stockRemaining)))value=Math.min(value,Math.max(1,Math.floor(Number(item.stockRemaining))));cart[index].quantity=value;persist();render();});quantityCell.append(quantity);
-    const price=document.createElement('span');price.className='zc-shopping-cart-unit-price';price.textContent=money(item.unitPrice);priceCell.append(price);
+    const price=document.createElement('span');price.className='zc-shopping-cart-unit-price';price.textContent=money(Math.max(numericAmount(item.retailPrice??0),numericAmount(item.unitPrice)));priceCell.append(price);
     const remove=document.createElement('button');remove.type='button';remove.className='zc-shopping-cart-remove';remove.textContent='Remove';remove.addEventListener('click',function(){cart.splice(index,1);persist();render();});actionCell.append(remove);
     row.append(selectCell,productCell,quantityCell,priceCell,actionCell);body.append(row);
    });
