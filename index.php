@@ -443,6 +443,9 @@ if (in_array($moduleSlug, ['marketplace', 'shopping-cart'], true) && $marketplac
         $freshStock->execute([$productId, $variationId > 0 ? $variationId : null]);
         $stockRow = $freshStock->fetch(PDO::FETCH_ASSOC) ?: [];
         $cartItem['stockRemaining'] = max(0, (int)floor((float)($stockRow['stock_on_hand'] ?? 0) - (float)($stockRow['sold'] ?? 0)));
+        if ($cartItem['stockRemaining'] > 0) {
+            $cartItem['quantity'] = min(max(1, (int)($cartItem['quantity'] ?? 1)), $cartItem['stockRemaining']);
+        }
         $cartItem['availabilityMessage'] = $cartItem['stockRemaining'] > 0 ? '' : 'Currently out of stock.';
     }
     unset($cartItem);
