@@ -1117,7 +1117,19 @@ if ($isCreatorSignedIn) {
 <thead><tr><th><input type="checkbox" id="zc-shopping-cart-select-all" aria-label="Select all products"></th><th>Products</th><th>Quantity</th><th>Unit Price</th><th>Actions</th></tr></thead>
 <tbody id="zc-shopping-cart-page-items">
 <?php if (!$shoppingCartRenderItems): ?><tr><td colspan="5"><div class="zc-shopping-cart-empty"><strong>Your shopping cart is empty.</strong>Browse ZC Marketplace and add products to your cart.</div></td></tr>
-<?php else: foreach ($shoppingCartRenderItems as $cartItem): ?>
+<?php else:
+$shoppingCartRenderGroups = [];
+foreach ($shoppingCartRenderItems as $cartItem) {
+    $sellerId = (string)($cartItem['sellerAccountId'] ?? '0');
+    $sellerName = trim((string)($cartItem['sellerName'] ?? ''));
+    if ($sellerName === '') $sellerName = ((int)$sellerId > 0) ? 'Seller not assigned' : 'Admin';
+    $sellerKey = $sellerId . '|' . $sellerName;
+    if (!isset($shoppingCartRenderGroups[$sellerKey])) $shoppingCartRenderGroups[$sellerKey] = ['name'=>$sellerName,'items'=>[]];
+    $shoppingCartRenderGroups[$sellerKey]['items'][] = $cartItem;
+}
+foreach ($shoppingCartRenderGroups as $sellerGroup): ?>
+<tr class="zc-shopping-cart-seller-row"><td colspan="5"><div class="zc-shopping-cart-seller-panel"><div><span class="zc-shopping-cart-seller-panel-label">Seller</span><strong class="zc-shopping-cart-seller-panel-name"><?=e($sellerGroup['name'])?></strong></div><span class="zc-shopping-cart-seller-panel-count"><?=count($sellerGroup['items'])?> <?=count($sellerGroup['items']) === 1 ? 'product' : 'products'?></span></div></td></tr>
+<?php foreach ($sellerGroup['items'] as $cartItem): ?>
 <tr>
 <td><input type="checkbox" class="zc-shopping-cart-row-select" aria-label="Select <?=e((string)($cartItem['name'] ?? 'product'))?>"></td>
 <td><div class="zc-shopping-cart-product"><?php if (!empty($cartItem['photo'])): ?><img src="<?=e((string)$cartItem['photo'])?>" alt="<?=e((string)($cartItem['name'] ?? 'Product photo'))?>"><?php else: ?><span class="zc-shopping-cart-product-placeholder">◇</span><?php endif; ?><div><div class="zc-shopping-cart-product-name"><?=e((string)($cartItem['name'] ?? 'Marketplace product'))?></div><?php $cartMeta = array_filter([(string)($cartItem['brand'] ?? ''),(string)($cartItem['model'] ?? '')]); if ($cartMeta): ?><span class="zc-shopping-cart-product-meta"><?=e(implode(' · ', $cartMeta))?></span><?php endif; ?><?php if (!empty($cartItem['variationLabel'])): ?><span class="zc-shopping-cart-product-meta"><?=e((string)$cartItem['variationLabel'])?></span><?php endif; ?><?php if (!empty($cartItem['availabilityMessage'])): ?><span class="zc-shopping-cart-product-meta" style="color:#f2bd83;font-weight:800"><?=e((string)$cartItem['availabilityMessage'])?></span><?php endif; ?></div></div></td>
@@ -1125,7 +1137,7 @@ if ($isCreatorSignedIn) {
 <td class="zc-shopping-cart-unit-price">₱<?=number_format(max((float)($cartItem['retailPrice'] ?? 0),(float)($cartItem['unitPrice'] ?? 0)),2)?></td>
 <td><button type="button" class="zc-shopping-cart-remove" disabled title="Cart controls will load shortly">Remove</button></td>
 </tr>
-<?php endforeach; endif; ?>
+<?php endforeach; endforeach; endif; ?>
 </tbody>
 </table>
 </div>
