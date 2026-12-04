@@ -1143,7 +1143,7 @@ document.addEventListener('DOMContentLoaded',function(){
   try{window.localStorage.setItem(cartStorageKey,value);}catch(error){}
   try{window.sessionStorage.setItem(cartStorageKey,value);}catch(error){}
  };
- const databaseCart=<?=json_encode($shoppingCartDatabaseItems,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
+ const databaseCart=<?=json_encode($marketplaceCanonicalCartItems,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
  const sessionCart=<?=json_encode($marketplaceCanonicalCartItems,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
  const hasSessionCart=<?=array_key_exists('zc_marketplace_cart', $_SESSION) ? 'true' : 'false'?>;
  const mergeCartItems=(serverItems,browserItems)=>{
