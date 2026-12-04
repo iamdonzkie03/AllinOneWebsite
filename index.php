@@ -384,6 +384,7 @@ if ($shoppingCartView && (int)($_SESSION['user']['id'] ?? 0) > 0) {
     }
 }
 $shoppingCartRenderItems = [];
+$shoppingCartInitialTotal = 0.0;
 if ($shoppingCartView) {
     // Build the initial cart rows on the server as well as in JavaScript. This
     // keeps saved items visible even if browser storage or page scripts fail.
@@ -400,6 +401,11 @@ if ($shoppingCartView) {
         }
     }
     $shoppingCartRenderItems = array_values($cartByKey);
+    foreach ($shoppingCartRenderItems as $cartTotalItem) {
+        $cartUnitPrice = (float)preg_replace('/[^0-9.\\-]/', '', (string)($cartTotalItem['unitPrice'] ?? 0));
+        $cartQuantity = max(1, min(9999, (int)($cartTotalItem['quantity'] ?? 1)));
+        $shoppingCartInitialTotal += max(0, $cartUnitPrice) * $cartQuantity;
+    }
 }
 $shoppingCartSellerMap = [];
 if ($shoppingCartView) {
@@ -1050,7 +1056,7 @@ if ($isCreatorSignedIn) {
 </tbody>
 </table>
 </div>
-<div class="zc-shopping-cart-summary"><span class="zc-shopping-cart-summary-label">Total Amount</span><strong class="zc-shopping-cart-total-amount" id="zc-shopping-cart-total-amount">₱0.00</strong></div>
+<div class="zc-shopping-cart-summary"><span class="zc-shopping-cart-summary-label">Total Amount</span><strong class="zc-shopping-cart-total-amount" id="zc-shopping-cart-total-amount">₱<?=number_format($shoppingCartInitialTotal, 2)?></strong></div>
 <div class="zc-shopping-cart-footer"><a class="zc-shopping-cart-continue" href="index.php?session_context=creator&amp;module=marketplace">Continue Shopping</a></div>
 </div></section>
 <script>
@@ -1090,7 +1096,8 @@ document.addEventListener('DOMContentLoaded',function(){
   return Array.from(merged.values());
  };
  let cart=mergeCartItems(databaseCart,mergeCartItems(sessionCart,readStoredCart()));
- const money=value=>'₱'+(Number(value)||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const numericAmount=value=>{const parsed=Number(String(value??0).replace(/[^0-9.\\-]/g,''));return Number.isFinite(parsed)?Math.max(0,parsed):0;};
+ const money=value=>'₱'+numericAmount(value).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
  const persist=()=>{
   writeStoredCart(cart);
   try{const xhr=new XMLHttpRequest();xhr.open('POST','index.php?session_context=creator&zc_cart_action=save',false);xhr.setRequestHeader('Content-Type','application/json');xhr.send(JSON.stringify({items:cart}));}catch(error){}
@@ -1100,7 +1107,7 @@ document.addEventListener('DOMContentLoaded',function(){
  const render=()=>{
   body.replaceChildren();
   let grandTotal=0;
-  cart.forEach(item=>{grandTotal+=(Number(item.unitPrice)||0)*Math.max(1,Math.floor(Number(item.quantity)||1));});
+  cart.forEach(item=>{grandTotal+=numericAmount(item.unitPrice)*Math.max(1,Math.min(9999,Math.floor(Number(item.quantity)||1)));});
   if(totalAmountNode)totalAmountNode.textContent=money(grandTotal);
   if(!cart.length){const row=document.createElement('tr'),cell=document.createElement('td'),empty=document.createElement('div');cell.colSpan=5;empty.className='zc-shopping-cart-empty';const title=document.createElement('strong');title.textContent='Your shopping cart is empty.';empty.append(title,document.createTextNode('Browse ZC Marketplace and add products to your cart.'));cell.append(empty);row.append(cell);body.append(row);selectAll.checked=false;selectAll.indeterminate=false;return;}
   const groups=new Map();
