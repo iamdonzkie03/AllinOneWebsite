@@ -732,7 +732,6 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
  if(open&&modal)open.addEventListener('click',()=>{modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';});
  if(modal&&document.querySelector('.creator-seller-edit-error')){modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';}
  document.querySelectorAll('[data-close-seller-info-edit]').forEach(b=>b.addEventListener('click',close));
- if(modal)modal.addEventListener('click',e=>{if(e.target===modal)close();});
  const form=modal?.querySelector('.creator-seller-edit-form');
  if(form){
   const permitOther=form.querySelector('#seller-permit-other');
