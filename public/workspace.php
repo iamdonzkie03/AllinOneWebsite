@@ -523,7 +523,7 @@ $sellerGovernmentIds=$sellerJsonList($creatorSellerAccount['government_ids_json'
 $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAccount['registered_first_name']??''),(string)($creatorSellerAccount['registered_middle_name']??''),(string)($creatorSellerAccount['registered_last_name']??''),(string)($creatorSellerAccount['registered_suffix']??'')],static fn($part)=>trim($part)!=='')));
 ?>
 <section class="creator-seller-workspace" id="my-seller-page">
- <div class="creator-seller-workspace-heading"><div><div class="eyebrow">Seller workspace</div><h2>My Seller Page</h2><p class="muted">Manage your shop, orders, products, marketing, finances, and customer service.</p></div><span class="creator-seller-workspace-status">Active</span></div>
+ <div class="creator-seller-workspace-heading"><div><div class="eyebrow">Seller workspace</div><h2>My Seller Page</h2><p class="muted">Manage your shop, orders, products, marketing, finances, and customer service.</p></div></div>
  <div class="creator-seller-workspace-layout">
   <aside class="creator-seller-sidebar" aria-label="My Seller Page menu">
    <a class="creator-seller-menu-link<?=$sellerSection==='shop-information'?' active':''?>" href="workspace.php?page=my-seller-page&amp;seller_section=shop-information"<?=$sellerSection==='shop-information'?' aria-current="page"':''?>><span class="creator-seller-menu-icon">⌂</span>Shop Information</a>
@@ -540,9 +540,8 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
   </aside>
   <div class="creator-seller-workspace-content">
    <?php if($sellerSection==='shop-information'): ?>
-   <div class="creator-seller-content-heading"><div><div class="eyebrow">Shop Information</div><h3>Seller Account Information</h3><p class="muted">These are the details and documents saved during Create Seller Account.</p></div></div>
+   <div class="creator-seller-content-heading"><div><div class="eyebrow">Shop Information</div><h3>Seller Account Information</h3></div></div>
    <div class="creator-seller-information-card">
-    <h4>Registered Seller</h4>
     <div class="creator-seller-information-grid">
      <div><span>Registered Complete Name</span><strong><?=$sellerDisplay($sellerRegisteredName)?></strong></div>
      <div><span>Business Type</span><strong><?=$sellerDisplay($creatorSellerAccount['business_type']??'')?></strong></div>
