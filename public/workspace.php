@@ -727,27 +727,48 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 <script>
 (function(){
  const modal=document.getElementById('creator-seller-edit-modal');
+ const dialog=modal?.querySelector('.creator-seller-edit-dialog');
  const open=document.querySelector('[data-open-seller-info-edit]');
- function close(){if(!modal)return;modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');document.body.style.overflow='';}
- if(open&&modal)open.addEventListener('click',()=>{modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';});
- if(modal&&document.querySelector('.creator-seller-edit-error')){modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';}
- document.querySelectorAll('[data-close-seller-info-edit]').forEach(b=>b.addEventListener('click',close));
  const form=modal?.querySelector('.creator-seller-edit-form');
- if(form){
-  const permitOther=form.querySelector('#seller-permit-other');
-  const idOther=form.querySelector('#seller-government-id-other');
-  const terms=form.querySelector('#seller-terms-accepted');
-  const updateButton=form.querySelector('#seller-update-info-button');
-  const syncOther=(selector,input)=>{const selected=Array.from(form.querySelectorAll(selector)).some(el=>el.checked);input.disabled=!selected;if(!selected)input.value='';};
-  const syncTerms=()=>{updateButton.disabled=!terms.checked;};
-  form.querySelectorAll('input[name="permits[]"]').forEach(el=>el.addEventListener('change',()=>syncOther('input[name="permits[]"][value="Other Permits/Licenses"]',permitOther)));
-  form.querySelectorAll('input[name="government_ids[]"]').forEach(el=>el.addEventListener('change',()=>syncOther('input[name="government_ids[]"][value="Others"]',idOther)));
-  terms.addEventListener('change',syncTerms);
+ const permitOther=form?.querySelector('#seller-permit-other');
+ const idOther=form?.querySelector('#seller-government-id-other');
+ const terms=form?.querySelector('#seller-terms-accepted');
+ const updateButton=form?.querySelector('#seller-update-info-button');
+ const syncOther=(selector,input)=>{if(!input)return;const selected=Array.from(form.querySelectorAll(selector)).some(el=>el.checked);input.disabled=!selected;if(!selected)input.value='';};
+ const syncTerms=()=>{if(updateButton&&terms)updateButton.disabled=!terms.checked;};
+ const syncControls=()=>{
+  if(!form)return;
   syncOther('input[name="permits[]"][value="Other Permits/Licenses"]',permitOther);
   syncOther('input[name="government_ids[]"][value="Others"]',idOther);
   syncTerms();
+ };
+ function showModal(){
+  if(!modal)return;
+  modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');
+  document.body.style.overflow='hidden';
+  modal.scrollTop=0;
+  if(dialog)dialog.scrollTop=0;
+  requestAnimationFrame(()=>{modal.scrollTop=0;if(dialog)dialog.scrollTop=0;});
  }
- document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+ function close(){
+  if(!modal)return;
+  if(form)form.reset();
+  syncControls();
+  if(dialog)dialog.scrollTop=0;
+  modal.scrollTop=0;
+  modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');
+  document.body.style.overflow='';
+ }
+ if(open&&modal)open.addEventListener('click',showModal);
+ if(modal&&document.querySelector('.creator-seller-edit-error'))showModal();
+ document.querySelectorAll('[data-close-seller-info-edit]').forEach(b=>b.addEventListener('click',close));
+ if(form){
+  form.querySelectorAll('input[name="permits[]"]').forEach(el=>el.addEventListener('change',()=>syncOther('input[name="permits[]"][value="Other Permits/Licenses"]',permitOther)));
+  form.querySelectorAll('input[name="government_ids[]"]').forEach(el=>el.addEventListener('change',()=>syncOther('input[name="government_ids[]"][value="Others"]',idOther)));
+  terms?.addEventListener('change',syncTerms);
+  syncControls();
+ }
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal?.classList.contains('is-open'))close();});
 })();
 </script>
 <?php if(!empty($_GET['seller_info_updated'])): ?><div class="creator-seller-update-success is-open" role="dialog" aria-modal="true"><div><h3>Seller Account Information Successfully Updated.</h3><p>You seller account information has been successfully updated.</p><button type="button" onclick="window.location.href='workspace.php?page=my-seller-page&amp;seller_section=shop-information'">OK</button></div></div><?php endif; ?>
@@ -817,7 +838,7 @@ document.querySelectorAll('[data-pm-group] .creator-pm-group-toggle').forEach(to
 
 .creator-seller-info-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .creator-seller-edit-button,.creator-seller-edit-actions button{border:1px solid rgba(226,174,111,.45);border-radius:8px;background:linear-gradient(135deg,#9f263d,#68182d);color:#fff;padding:10px 16px;font-size:11px;font-weight:800;cursor:pointer}
-.creator-seller-edit-modal{display:none;position:fixed;inset:0;z-index:10050;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.78);backdrop-filter:blur(7px)}
+.creator-seller-edit-modal{display:none;position:fixed;inset:0;z-index:10050;align-items:flex-start;justify-content:center;overflow-y:auto;padding:18px;background:rgba(0,0,0,.78);backdrop-filter:blur(7px)}
 .creator-seller-edit-modal.is-open{display:flex}
 .creator-seller-edit-dialog{width:min(900px,100%);max-height:92vh;overflow:auto;padding:22px;border:1px solid rgba(224,82,96,.35);border-radius:15px;background:#170e13;color:#fff;box-shadow:0 24px 80px rgba(0,0,0,.55)}
 .creator-seller-edit-modal-head{display:flex;align-items:center;justify-content:space-between;gap:14px;position:sticky;top:-22px;z-index:2;margin:-22px -22px 18px;padding:18px 22px;background:#170e13;border-bottom:1px solid rgba(255,255,255,.08)}
