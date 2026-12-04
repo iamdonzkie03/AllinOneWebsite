@@ -265,6 +265,8 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='update_sell
         if($last===''||$first===''||!in_array($businessType,$businessTypes,true)||$businessName===''||$businessAddress===''||$zip===''||!in_array($authority,$authorities,true)||!filter_var($email,FILTER_VALIDATE_EMAIL)||$contact===''||!in_array($vat,['VAT Registered','Non-VAT Registered'],true)||!in_array($sworn,['Yes','No'],true)||!$permits||!$ids) throw new RuntimeException('Please complete all required seller information fields and select at least one permit/license and government-issued ID.');
         if(in_array('Other Permits/Licenses',$permits,true)&&$permitOther==='')throw new RuntimeException('Please specify the other permit/license.');
         if(in_array('Others',$ids,true)&&$idOther==='')throw new RuntimeException('Please specify the other government-issued ID.');
+        if(!in_array('Other Permits/Licenses',$permits,true))$permitOther='';
+        if(!in_array('Others',$ids,true))$idOther='';
         if(empty($_POST['terms_accepted']))throw new RuntimeException('Please accept the Terms and Conditions / Data Privacy.');
         $creatorName=trim((string)($user['full_name']??$user['nickname']??'Creator'));
         $creatorName=preg_replace('/[^A-Za-z0-9_-]+/','-',iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$creatorName)?:$creatorName);
@@ -327,7 +329,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='update_sell
         if($sworn==='No'&&$swornPath!==''){if(str_starts_with($swornPath,$relativeRoot.'/')){$real=realpath($uploadRoot.'/'.ltrim($swornPath,'/'));if($real!==false&&str_starts_with($real,$sellerRoot.DIRECTORY_SEPARATOR)&&is_file($real))@unlink($real);}$swornPath='';}
         if($sworn==='Yes'&&$swornPath==='')throw new RuntimeException('Upload a Sworn Declaration file when Yes is selected.');
         if(!$fileSets['registration_files']||$fileSets['registration_files']==='[]')throw new RuntimeException('At least one Business Registration Certificate file must remain attached.');
-        $stmt=$pdo->prepare("UPDATE marketplace_seller_accounts SET registered_last_name=?,registered_first_name=?,registered_middle_name=?,registered_suffix=?,business_type=?,business_name=?,business_address=?,zip_code=?,registration_authority=?,registration_files=?,permits_json=?,permit_other=?,permit_files=?,government_ids_json=?,government_id_other=?,id_files=?,business_email=?,business_contact=?,vat_status=?,sworn_declaration=?,sworn_file_path=?,terms_accepted=1 WHERE id=? AND user_id=?");
+        $stmt=$pdo->prepare("UPDATE marketplace_seller_accounts SET registered_last_name=?,registered_first_name=?,registered_middle_name=?,registered_suffix=?,business_type=?,business_name=?,business_address=?,zip_code=?,registration_authority=?,registration_files=?,permits_json=?,permit_other=?,permit_files=?,government_ids_json=?,government_id_other=?,id_files=?,business_email=?,business_contact=?,vat_status=?,sworn_declaration=?,sworn_file_path=?,terms_accepted=1,updated_at=NOW() WHERE id=? AND user_id=?");
         $stmt->execute([$last,$first,$middle?:null,$suffix?:null,$businessType,$businessName,$businessAddress,$zip,$authority,$fileSets['registration_files'],json_encode($permits,JSON_UNESCAPED_UNICODE),$permitOther?:null,$fileSets['permit_files'],json_encode($ids,JSON_UNESCAPED_UNICODE),$idOther?:null,$fileSets['id_files'],$email,$contact,$vat,$sworn,$swornPath?:null,(int)$creatorSellerAccount['id'],(int)$user['id']]);
         header('Location: workspace.php?page=my-seller-page&seller_section=shop-information&seller_info_updated=1');exit;
     } catch(Throwable $error) {
@@ -671,7 +673,7 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
    </div>
    <div class="creator-seller-edit-modal" id="creator-seller-edit-modal" aria-hidden="true">
     <div class="creator-seller-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="creator-seller-edit-title">
-     <div class="creator-seller-edit-modal-head"><div><div class="eyebrow">Shop Information</div><h3 id="creator-seller-edit-title">Edit Seller Account Information</h3></div><button type="button" class="creator-seller-edit-close" data-close-seller-info-edit aria-label="Close">×</button></div>
+     <div class="creator-seller-edit-modal-head"><div><div class="eyebrow">Shop Information</div><h3 id="creator-seller-edit-title">Edit Seller Account Information</h3></div></div>
      <?php if($sellerInfoEditError!==''): ?><div class="creator-seller-edit-error"><?=e($sellerInfoEditError)?></div><?php endif; ?>
      <form method="post" enctype="multipart/form-data" class="creator-seller-edit-form">
       <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="update_seller_account_information">
@@ -690,10 +692,7 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
        <label>Business Contact Number *<input name="business_contact" required value="<?=e((string)($creatorSellerAccount['business_contact']??''))?>"></label>
        <label>VAT Registration Status *<select name="vat_status" required><?php foreach(['VAT Registered','Non-VAT Registered'] as $v): ?><option value="<?=e($v)?>"<?=($creatorSellerAccount['vat_status']??'')===$v?' selected':''?>><?=e($v)?></option><?php endforeach; ?></select></label>
        <label>Registration Authority *<select name="registration_authority" required><?php foreach(['Department of Trade and Industry (DTI)','Security and Exchange Commission (SEC)','Cooperative Development Authority'] as $v): ?><option value="<?=e($v)?>"<?=($creatorSellerAccount['registration_authority']??'')===$v?' selected':''?>><?=e($v)?></option><?php endforeach; ?></select></label>
-       <label>Seller Account Status<input value="<?=e((string)($creatorSellerAccount['application_status']??''))?>" readonly></label>
-       <label>Date Submitted<input value="<?=e((string)($creatorSellerAccount['submitted_at']??'Not submitted'))?>" readonly></label>
-       <label>Account Created<input value="<?=e((string)($creatorSellerAccount['created_at']??''))?>" readonly></label>
-       <label>Last Updated<input value="<?=e((string)($creatorSellerAccount['updated_at']??''))?>" readonly></label>
+       <label>Seller Account Status<input class="creator-seller-status-readonly" value="<?=e((string)($creatorSellerAccount['application_status']??''))?>" readonly disabled></label>
       </div>
       <h4>Business Registration Certificate</h4><div class="creator-seller-edit-files">
        <?php $editRegistration=json_decode((string)($creatorSellerAccount['registration_files']??'[]'),true);$editRegistration=is_array($editRegistration)?$editRegistration:[];foreach($editRegistration as $i=>$file): ?><label class="creator-seller-edit-file"><span><?=e((string)($file['name']??basename((string)($file['path']??''))))?></span><span><a href="<?=e('../'.ltrim((string)($file['path']??''),'/'))?>" target="_blank" rel="noopener noreferrer">View</a><input type="checkbox" name="delete_files[]" value="registration_files:<?=$i?>"> Delete</span></label><?php endforeach; ?>
@@ -701,19 +700,19 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
       </div>
       <h4>Permits and Licenses</h4><div class="creator-seller-edit-checks">
        <?php $editPermits=json_decode((string)($creatorSellerAccount['permits_json']??'[]'),true);$editPermits=is_array($editPermits)?$editPermits:[];foreach(['Business Permit/Mayor\'s Permit','DHSUD License to Sell (LTS)','FDA License to Operate (LTO)','Sanitary Permit & Health Certificates','Fire Safety Inspection Certificate (FSIC)','Locational / Zoning Clearance','Barangay Clearance','BIR Certificate of Registration (COR / Form 2303)','Special / Ambulant / Bazaar Vendor Permits','Import Commodity Clearance (ICC)','Other Permits/Licenses'] as $v): ?><label><input type="checkbox" name="permits[]" value="<?=e($v)?>"<?=in_array($v,$editPermits,true)?' checked':''?>><?=e($v)?></label><?php endforeach; ?>
-      </div><label class="creator-seller-edit-single">Other Permit / License<input name="permit_other" value="<?=e((string)($creatorSellerAccount['permit_other']??''))?>"></label>
+      </div><label class="creator-seller-edit-single">Other Permit / License<input id="seller-permit-other" name="permit_other" value="<?=e((string)($creatorSellerAccount['permit_other']??''))?>"<?=in_array('Other Permits/Licenses',$editPermits,true)?'':' disabled'?>></label>
       <div class="creator-seller-edit-files"><?php $editPermitFiles=json_decode((string)($creatorSellerAccount['permit_files']??'[]'),true);$editPermitFiles=is_array($editPermitFiles)?$editPermitFiles:[];foreach($editPermitFiles as $i=>$file): ?><label class="creator-seller-edit-file"><span><?=e((string)($file['name']??basename((string)($file['path']??''))))?></span><span><a href="<?=e('../'.ltrim((string)($file['path']??''),'/'))?>" target="_blank" rel="noopener noreferrer">View</a><input type="checkbox" name="delete_files[]" value="permit_files:<?=$i?>"> Delete</span></label><?php endforeach; ?><label class="creator-seller-file-upload">Add permits / licenses<input type="file" name="permit_files[]" multiple></label></div>
       <h4>Government-Issued IDs</h4><div class="creator-seller-edit-checks">
        <?php $editIds=json_decode((string)($creatorSellerAccount['government_ids_json']??'[]'),true);$editIds=is_array($editIds)?$editIds:[];foreach(['Philippine National ID','Philippine Passport','Driver’s License','PRC ID','Postal ID','Voter’s ID','SSS ID / UMID / MySSS Card','GSIS ID','PhilHealth ID','TIN ID','Pag-IBIG Loyalty Card Plus','Others'] as $v): ?><label><input type="checkbox" name="government_ids[]" value="<?=e($v)?>"<?=in_array($v,$editIds,true)?' checked':''?>><?=e($v)?></label><?php endforeach; ?>
-      </div><label class="creator-seller-edit-single">Other Government ID<input name="government_id_other" value="<?=e((string)($creatorSellerAccount['government_id_other']??''))?>"></label>
+      </div><label class="creator-seller-edit-single">Other Government ID<input id="seller-government-id-other" name="government_id_other" value="<?=e((string)($creatorSellerAccount['government_id_other']??''))?>"<?=in_array('Others',$editIds,true)?'':' disabled'?>></label>
       <div class="creator-seller-edit-files"><?php $editIdFiles=json_decode((string)($creatorSellerAccount['id_files']??'[]'),true);$editIdFiles=is_array($editIdFiles)?$editIdFiles:[];foreach($editIdFiles as $i=>$file): ?><label class="creator-seller-edit-file"><span><?=e((string)($file['name']??basename((string)($file['path']??''))))?></span><span><a href="<?=e('../'.ltrim((string)($file['path']??''),'/'))?>" target="_blank" rel="noopener noreferrer">View</a><input type="checkbox" name="delete_files[]" value="id_files:<?=$i?>"> Delete</span></label><?php endforeach; ?><label class="creator-seller-file-upload">Add government ID files<input type="file" name="id_files[]" multiple></label></div>
       <h4>Sworn Declaration and Terms</h4><div class="creator-seller-edit-grid">
-       <label>Sworn Declaration *<select name="sworn_declaration"><option value="Yes"<?=($creatorSellerAccount['sworn_declaration']??'')==='Yes'?' selected':''?>>Yes</option><option value="No"<?=($creatorSellerAccount['sworn_declaration']??'')==='No'?' selected':''?>>No</option></select></label>
+       <fieldset class="creator-seller-sworn-options"><legend>Sworn Declaration *</legend><label><input type="radio" name="sworn_declaration" value="Yes"<?=($creatorSellerAccount['sworn_declaration']??'No')==='Yes'?' checked':''?> required> Yes</label><label><input type="radio" name="sworn_declaration" value="No"<?=($creatorSellerAccount['sworn_declaration']??'No')==='No'?' checked':''?> required> No</label></fieldset>
        <label class="creator-seller-file-upload">Add / Replace Sworn Declaration File<input type="file" name="sworn_file"></label>
       </div>
       <?php if(!empty($creatorSellerAccount['sworn_file_path'])): ?><label class="creator-seller-edit-file"><span><?=e(basename((string)$creatorSellerAccount['sworn_file_path']))?></span><span><a href="<?=e('../'.ltrim((string)$creatorSellerAccount['sworn_file_path'],'/'))?>" target="_blank" rel="noopener noreferrer">View</a><input type="checkbox" name="delete_sworn_file" value="1"> Delete</span></label><?php endif; ?>
-      <label class="creator-seller-terms"><input type="checkbox" name="terms_accepted" value="1"<?=!empty($creatorSellerAccount['terms_accepted'])?' checked':''?> required> I accept the Terms and Conditions / Data Privacy.</label>
-      <div class="creator-seller-edit-actions"><button type="button" data-close-seller-info-edit>Cancel</button><button type="submit">Update Info</button></div>
+      <label class="creator-seller-terms"><input id="seller-terms-accepted" type="checkbox" name="terms_accepted" value="1" required> I accept the Terms and Conditions / Data Privacy.</label>
+      <div class="creator-seller-edit-actions"><button type="button" data-close-seller-info-edit>Cancel</button><button id="seller-update-info-button" type="submit" disabled>Update Info</button></div>
      </form>
     </div>
    </div>
@@ -734,6 +733,21 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
  if(modal&&document.querySelector('.creator-seller-edit-error')){modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';}
  document.querySelectorAll('[data-close-seller-info-edit]').forEach(b=>b.addEventListener('click',close));
  if(modal)modal.addEventListener('click',e=>{if(e.target===modal)close();});
+ const form=modal?.querySelector('.creator-seller-edit-form');
+ if(form){
+  const permitOther=form.querySelector('#seller-permit-other');
+  const idOther=form.querySelector('#seller-government-id-other');
+  const terms=form.querySelector('#seller-terms-accepted');
+  const updateButton=form.querySelector('#seller-update-info-button');
+  const syncOther=(selector,input)=>{const selected=Array.from(form.querySelectorAll(selector)).some(el=>el.checked);input.disabled=!selected;if(!selected)input.value='';};
+  const syncTerms=()=>{updateButton.disabled=!terms.checked;};
+  form.querySelectorAll('input[name="permits[]"]').forEach(el=>el.addEventListener('change',()=>syncOther('input[name="permits[]"][value="Other Permits/Licenses"]',permitOther)));
+  form.querySelectorAll('input[name="government_ids[]"]').forEach(el=>el.addEventListener('change',()=>syncOther('input[name="government_ids[]"][value="Others"]',idOther)));
+  terms.addEventListener('change',syncTerms);
+  syncOther('input[name="permits[]"][value="Other Permits/Licenses"]',permitOther);
+  syncOther('input[name="government_ids[]"][value="Others"]',idOther);
+  syncTerms();
+ }
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
 })();
 </script>
@@ -814,7 +828,12 @@ document.querySelectorAll('[data-pm-group] .creator-pm-group-toggle').forEach(to
 .creator-seller-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .creator-seller-edit-grid label,.creator-seller-edit-single{display:flex;flex-direction:column;gap:6px;color:#cdbbc2;font-size:11px}
 .creator-seller-edit-grid label.wide{grid-column:1/-1}
-.creator-seller-edit-form input:not([type=checkbox]):not([type=file]),.creator-seller-edit-form select,.creator-seller-edit-form textarea,.creator-seller-file-upload input{width:100%;min-height:38px;padding:9px 10px;border:1px solid rgba(255,255,255,.13);border-radius:7px;background:#24171e;color:#fff;font:inherit}
+ .creator-seller-edit-form input:not([type=checkbox]):not([type=radio]):not([type=file]),.creator-seller-edit-form select,.creator-seller-edit-form textarea,.creator-seller-file-upload input{width:100%;min-height:38px;padding:9px 10px;border:1px solid rgba(255,255,255,.13);border-radius:7px;background:#24171e;color:#fff;font:inherit}
+.creator-seller-edit-form .creator-seller-status-readonly:disabled,.creator-seller-edit-form input:disabled{background:#514a4e!important;border-color:#686064!important;color:#bcb5b8!important;opacity:1;cursor:not-allowed}
+.creator-seller-sworn-options{display:flex;align-items:center;gap:18px;min-width:0;margin:0;padding:10px 12px;border:1px solid rgba(255,255,255,.12);border-radius:8px}
+.creator-seller-sworn-options legend{padding:0 5px;color:#cdbbc2;font-size:11px}
+.creator-seller-sworn-options label{display:flex;align-items:center;gap:6px;color:#e8d6dc;font-size:12px}
+.creator-seller-sworn-options input{accent-color:#c43b53}
 .creator-seller-edit-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
 .creator-seller-edit-checks label,.creator-seller-terms{display:flex;align-items:center;gap:8px;color:#d7c8ce;font-size:11px}
 .creator-seller-edit-files{display:grid;gap:7px;margin-top:10px}
