@@ -372,7 +372,7 @@ $moduleView = $moduleSlug !== '' || $activeForumPanel !== null;
 $shoppingCartView = $moduleSlug === 'shopping-cart';
 $shoppingCartDatabaseItems = [];
 $marketplaceCanonicalCartItems = [];
-if ($moduleSlug === 'marketplace' && (int)($_SESSION['user']['id'] ?? 0) > 0) {
+if (in_array($moduleSlug, ['marketplace', 'shopping-cart'], true) && (int)($_SESSION['user']['id'] ?? 0) > 0) {
     try {
         $cartLoad = $pdo->prepare('SELECT item_json FROM marketplace_user_cart WHERE user_id=? ORDER BY id ASC');
         $cartLoad->execute([(int)$_SESSION['user']['id']]);
@@ -394,7 +394,7 @@ $marketplaceCanonicalCartItems = array_values($cartByKey);
 
 // Always re-read product, variation, price, photo, seller, and stock values
 // from the live records so saved cart snapshots cannot become stale.
-if ($moduleSlug === 'marketplace' && $marketplaceCanonicalCartItems) {
+if (in_array($moduleSlug, ['marketplace', 'shopping-cart'], true) && $marketplaceCanonicalCartItems) {
     $freshProduct = $pdo->prepare("SELECT p.id,p.product_name,p.brand,p.model,p.photo_path,p.retail_price,p.selling_price,p.seller_account_id,sa.business_name
         FROM marketplace_products p LEFT JOIN marketplace_seller_accounts sa ON sa.id=p.seller_account_id WHERE p.id=? LIMIT 1");
     $freshVariation = $pdo->prepare('SELECT id,variation_label,photo_path FROM marketplace_product_variations WHERE id=? AND product_id=? LIMIT 1');
