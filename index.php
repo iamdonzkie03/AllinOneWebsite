@@ -395,7 +395,7 @@ $marketplaceCanonicalCartItems = array_values($cartByKey);
 // Always re-read product, variation, price, photo, seller, and stock values
 // from the live records so saved cart snapshots cannot become stale.
 if (in_array($moduleSlug, ['marketplace', 'shopping-cart'], true) && $marketplaceCanonicalCartItems) {
-    $freshProduct = $pdo->prepare("SELECT p.id,p.product_name,p.brand,p.model,p.photo_path,p.retail_price,p.selling_price,p.seller_account_id,sa.business_name
+    $freshProduct = $pdo->prepare("SELECT p.id,p.product_name,p.brand,p.model,p.photo_path,p.retail_price,p.selling_price,p.product_status,p.seller_account_id,sa.business_name
         FROM marketplace_products p LEFT JOIN marketplace_seller_accounts sa ON sa.id=p.seller_account_id WHERE p.id=? LIMIT 1");
     $freshVariation = $pdo->prepare('SELECT id,variation_label,photo_path FROM marketplace_product_variations WHERE id=? AND product_id=? LIMIT 1');
     $freshStock = $pdo->prepare('SELECT COALESCE(SUM(stock_on_hand),0) AS stock_on_hand,COALESCE(SUM(sold),0) AS sold FROM marketplace_inventory WHERE product_id=? AND (variation_id <=> ?)');
@@ -416,7 +416,7 @@ if (in_array($moduleSlug, ['marketplace', 'shopping-cart'], true) && $marketplac
             $freshVariation->execute([$variationId, $productId]);
             $variation = $freshVariation->fetch(PDO::FETCH_ASSOC) ?: null;
         }
-        $cartItem['productUnavailable'] = false;
+        $cartItem['productUnavailable'] = (string)($product['product_status'] ?? 'Active') !== 'Active';
         $cartItem['name'] = (string)$product['product_name'];
         $cartItem['brand'] = (string)($product['brand'] ?? '');
         $cartItem['model'] = (string)($product['model'] ?? '');
@@ -424,6 +424,11 @@ if (in_array($moduleSlug, ['marketplace', 'shopping-cart'], true) && $marketplac
         $cartItem['retailPrice'] = max((float)$product['retail_price'], (float)$product['selling_price']);
         $cartItem['sellerAccountId'] = (string)($product['seller_account_id'] ?? '0');
         $cartItem['sellerName'] = trim((string)($product['business_name'] ?? '')) ?: 'Seller not assigned';
+        if ($cartItem['productUnavailable']) {
+            $cartItem['stockRemaining'] = 0;
+            $cartItem['availabilityMessage'] = 'This product is not currently available.';
+            continue;
+        }
         if ($variationId > 0 && !$variation) {
             $cartItem['variationLabel'] = 'Selected variation is no longer available';
             $cartItem['photo'] = '';
@@ -506,8 +511,8 @@ if ($moduleSlug === 'marketplace') {
     if (!$marketplaceCategoryIconColumn->fetch(PDO::FETCH_ASSOC)) {
         $pdo->exec("ALTER TABLE marketplace_categories ADD COLUMN icon VARCHAR(120) NOT NULL DEFAULT 'tabler:category' AFTER parent_id");
     }
-    $marketplaceProducts = $pdo->query("SELECT p.id,p.category_id,p.seller_account_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.retail_price,p.discount_type,p.discount_value,p.selling_price,p.created_at,c.name AS category_name,sc.name AS subcategory_name,sa.business_name AS seller_business_name FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id LEFT JOIN marketplace_seller_accounts sa ON sa.id=p.seller_account_id ORDER BY p.created_at DESC,p.id DESC")->fetchAll(PDO::FETCH_ASSOC);
-    $marketplaceCategoryGroups = $pdo->query("SELECT c.id,c.name,c.icon,COUNT(DISTINCT p.id) AS product_count FROM marketplace_categories c LEFT JOIN marketplace_products p ON (p.category_id=c.id OR p.subcategory_id=c.id) WHERE c.parent_id IS NULL GROUP BY c.id,c.name,c.icon HAVING COUNT(DISTINCT p.id)>0 ORDER BY c.name")->fetchAll(PDO::FETCH_ASSOC);
+    $marketplaceProducts = $pdo->query("SELECT p.id,p.category_id,p.seller_account_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.retail_price,p.discount_type,p.discount_value,p.selling_price,p.product_status,p.created_at,c.name AS category_name,sc.name AS subcategory_name,sa.business_name AS seller_business_name FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id LEFT JOIN marketplace_seller_accounts sa ON sa.id=p.seller_account_id WHERE p.product_status='Active' ORDER BY p.created_at DESC,p.id DESC")->fetchAll(PDO::FETCH_ASSOC);
+    $marketplaceCategoryGroups = $pdo->query("SELECT c.id,c.name,c.icon,COUNT(DISTINCT p.id) AS product_count FROM marketplace_categories c LEFT JOIN marketplace_products p ON (p.category_id=c.id OR p.subcategory_id=c.id) AND p.product_status='Active' WHERE c.parent_id IS NULL GROUP BY c.id,c.name,c.icon HAVING COUNT(DISTINCT p.id)>0 ORDER BY c.name")->fetchAll(PDO::FETCH_ASSOC);
     $requestedMarketplaceProductHash = strtolower(trim((string)($_GET['product_id'] ?? '')));
     $requestedMarketplaceProductId = 0;
     if (preg_match('/^[a-f0-9]{32}$/', $requestedMarketplaceProductHash)) {
@@ -516,7 +521,7 @@ if ($moduleSlug === 'marketplace') {
         $requestedMarketplaceProductId = (int)($marketplaceProductIdLookup->fetchColumn() ?: 0);
     }
     if ($requestedMarketplaceProductId > 0 && $isPublicUserSignedIn) {
-        $marketplaceProductStmt = $pdo->prepare("SELECT p.id,p.seller_account_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.selling_price,p.created_at,c.name AS category_name,sc.name AS subcategory_name,sa.business_name AS seller_business_name FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id LEFT JOIN marketplace_seller_accounts sa ON sa.id=p.seller_account_id WHERE p.id=? LIMIT 1");
+        $marketplaceProductStmt = $pdo->prepare("SELECT p.id,p.seller_account_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.retail_price,p.discount_type,p.discount_value,p.selling_price,p.product_status,p.created_at,c.name AS category_name,sc.name AS subcategory_name,sa.business_name AS seller_business_name FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id LEFT JOIN marketplace_seller_accounts sa ON sa.id=p.seller_account_id WHERE p.id=? AND p.product_status='Active' LIMIT 1");
         $marketplaceProductStmt->execute([$requestedMarketplaceProductId]);
         $selectedMarketplaceProduct = $marketplaceProductStmt->fetch(PDO::FETCH_ASSOC) ?: null;
         if ($selectedMarketplaceProduct) {
