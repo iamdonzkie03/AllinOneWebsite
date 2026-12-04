@@ -1982,7 +1982,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 <div class="account-status-modal marketplace-category-modal" id="marketplace-product-edit-modal" hidden>
 <div class="account-status-modal-card marketplace-product-add-card" role="dialog" aria-modal="true" aria-labelledby="marketplace-product-edit-title">
 <h2 id="marketplace-product-edit-title">Edit Product</h2>
-<form id="marketplace-product-edit-form" method="post" enctype="multipart/form-data" action="admin.php?section=marketplace&amp;marketplace_tab=products">
+<form id="marketplace-product-edit-form" method="post" enctype="multipart/form-data" action="admin.php?section=marketplace&amp;marketplace_tab=products" novalidate>
 <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="marketplace_save_product"><input type="hidden" name="product_id" id="marketplace-product-edit-id" value="">
 <div id="marketplace-product-edit-entry-rows"><div class="marketplace-product-entry-row" data-row-index="0">
 <div class="marketplace-product-panel" data-panel-index="0">
@@ -2927,7 +2927,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&viewModal&&!viewModal.hidden)viewModal.hidden=true;});
  document.querySelectorAll('.marketplace-product-edit-open').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();if(modal){modal.hidden=true;modal.style.display='none';}editPopulate(link);}));
  document.getElementById('marketplace-product-edit-cancel')?.addEventListener('click',()=>{if(productEditModal){productEditModal.hidden=true;productEditModal.style.display='none';}const editId=document.getElementById('marketplace-product-edit-id');if(editId)editId.value='';});
- productEditForm?.addEventListener('submit',event=>{const invalid=Array.from(productEditForm.querySelectorAll('input,select,textarea')).find(field=>!field.disabled&&!field.checkValidity());if(invalid){event.preventDefault();const panels=Array.from(productEditRow.querySelectorAll('.marketplace-product-panel[data-panel-index]')).filter(panel=>panel.closest('.marketplace-product-entry-row')===productEditRow).sort((a,b)=>Number(a.dataset.panelIndex)-Number(b.dataset.panelIndex));const index=panels.findIndex(panel=>panel.contains(invalid));if(index>=0)productEditRow.querySelectorAll('.marketplace-product-tab')[index]?.click();invalid.reportValidity();}});
+ productEditForm?.addEventListener('submit',event=>{const invalid=Array.from(productEditForm.querySelectorAll('input,select,textarea')).find(field=>!field.disabled&&!field.checkValidity());if(invalid){event.preventDefault();const panels=Array.from(productEditRow.querySelectorAll('.marketplace-product-panel[data-panel-index]')).filter(panel=>panel.closest('.marketplace-product-entry-row')===productEditRow).sort((a,b)=>Number(a.dataset.panelIndex)-Number(b.dataset.panelIndex));const index=panels.findIndex(panel=>panel.contains(invalid));if(index>=0){productEditRow.querySelectorAll('.marketplace-product-tab')[index]?.click();}invalid.reportValidity();invalid.focus({preventScroll:false});return;}const submitButton=productEditForm.querySelector('button[type="submit"]');if(submitButton){submitButton.disabled=true;submitButton.dataset.originalText=submitButton.textContent;submitButton.textContent='Updating...';}});
  const showMainPhotoLimitModal=message=>{
   let overlay=document.getElementById('marketplace-edit-photo-limit-modal');
   if(!overlay){
