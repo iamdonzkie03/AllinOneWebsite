@@ -5,6 +5,8 @@ declare(strict_types=1);
  * Marketplace administration workspace.
  * Tables are created additively so existing website content/categories remain untouched.
  */
+$isMarketplaceAdmin = (($admin['role'] ?? '') === 'system_admin');
+
 $pdo->exec("CREATE TABLE IF NOT EXISTS marketplace_categories (
  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
  parent_id BIGINT UNSIGNED NULL,
@@ -738,10 +740,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 if ($name === '') throw new RuntimeException('Product Name is required for every product row.');
                 if (!$isProductEdit && $categoryId < 1) throw new RuntimeException('Category is required for every product row.');
                 if ($brand === '') throw new RuntimeException('Brand is required for every product row.');
-                if ($sellerAccountId < 1) throw new RuntimeException('Select an approved Seller Account for every product row.');
-                $sellerCheck = $pdo->prepare("SELECT 1 FROM marketplace_seller_accounts WHERE id = ? AND application_status = 'Active' LIMIT 1");
-                $sellerCheck->execute([$sellerAccountId]);
-                if (!$sellerCheck->fetchColumn()) throw new RuntimeException('Choose a valid active Seller Account. Only approved and active sellers may own marketplace products.');
+                if (!$isMarketplaceAdmin) {
+                    if ($sellerAccountId < 1) throw new RuntimeException('Select an approved Seller Account for every product row.');
+                    $sellerCheck = $pdo->prepare("SELECT 1 FROM marketplace_seller_accounts WHERE id = ? AND application_status = 'Active' LIMIT 1");
+                    $sellerCheck->execute([$sellerAccountId]);
+                    if (!$sellerCheck->fetchColumn()) throw new RuntimeException('Choose a valid active Seller Account. Only approved and active sellers may own marketplace products.');
+                } else {
+                    $sellerAccountId = 0;
+                }
                 if ($categoryId > 0) {
                     $categoryCheck = $pdo->prepare('SELECT 1 FROM marketplace_categories WHERE id = ? AND parent_id IS NULL LIMIT 1');
                     $categoryCheck->execute([$categoryId]);
@@ -754,7 +760,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                     if (!$subcategoryCheck->fetchColumn()) throw new RuntimeException('Choose a subcategory that belongs to the selected category.');
                 }
                 if ($supplyEntity !== '' && !in_array($supplyEntity, $marketplaceSupplyEntities, true)) throw new RuntimeException('Choose a valid Supply Chain Entity.');
-                $rows[] = [$name,'',$brand,$model,$manufacturer,$supplyEntity,$country,$description,$categoryId,$subcategoryId,(int)$index,$productTags,$uom,$retail,$vat,$income,$withholding,$other,$discountType,$discountValue,$selling,$batch,$weight,$height,$depth,$productStatus,$percentageTax,$weightUnit,$length,$width,$dimensionUnit,null,$sellerAccountId];
+                $rows[] = [$name,'',$brand,$model,$manufacturer,$supplyEntity,$country,$description,$categoryId,$subcategoryId,(int)$index,$productTags,$uom,$retail,$vat,$income,$withholding,$other,$discountType,$discountValue,$selling,$batch,$weight,$height,$depth,$productStatus,$percentageTax,$weightUnit,$length,$width,$dimensionUnit,null,$isMarketplaceAdmin ? null : $sellerAccountId];
             }
             if (!$rows) throw new RuntimeException('Add at least one product with a Product Name.');
             $productId = max(0, (int)($_POST['product_id'] ?? 0));
@@ -766,6 +772,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 $productCodeFolder = trim((string)($existingProduct['product_code'] ?? ''));
                 if ($productCodeFolder === '' || !preg_match('/^[A-Za-z0-9_-]+$/', $productCodeFolder)) throw new RuntimeException('The product has an invalid Product Code. Please correct the Product Code before uploading photos.');
                 $row = $rows[0];
+                if ($isMarketplaceAdmin) $row[32] = $existingProduct['seller_account_id'] !== null ? (int)$existingProduct['seller_account_id'] : null;
                 $newCategoryId = $row[8] > 0 ? $row[8] : null;
                 $newSubcategoryId = $row[9] > 0 ? $row[9] : null;
                 $newCategoryName = null;
@@ -1987,7 +1994,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 <div id="marketplace-product-edit-entry-rows"><div class="marketplace-product-entry-row" data-row-index="0">
 <div class="marketplace-product-panel" data-panel-index="0">
 <div class="wide marketplace-product-category-group"><span class="marketplace-field-label">Category *</span><div class="marketplace-product-category-selects"><select name="category_id[]" class="marketplace-product-category" aria-label="Select Category" required><option value="">Select Category</option><?php foreach($marketplaceCategories as $category): if(empty($category['parent_id'])): ?><option value="<?=(int)$category['id']?>" <?=((int)($marketplaceProductInputRows[0]['category_id']??0)===(int)$category['id'])?'selected':''?>><?=e($category['name'])?></option><?php endif; endforeach; ?></select><select name="subcategory_id[]" class="marketplace-product-subcategory" aria-label="Select Subcategory" disabled><option value="">Select category first</option><?php foreach($marketplaceCategories as $subcategory): if(!empty($subcategory['parent_id'])): ?><option value="<?=(int)$subcategory['id']?>" data-parent-id="<?=(int)$subcategory['parent_id']?>"><?=e($subcategory['name'])?></option><?php endif; endforeach; ?></select></div></div>
-<label>Seller Account *<select name="seller_account_id[]" class="marketplace-product-seller-account" required><option value="">Select Approved Seller</option><?php foreach($marketplaceActiveSellers as $sellerOption): $sellerOwnerName=trim(implode(' ',array_filter([(string)($sellerOption['registered_first_name']??''),(string)($sellerOption['registered_middle_name']??''),(string)($sellerOption['registered_last_name']??''),(string)($sellerOption['registered_suffix']??'')],static fn($part)=>trim($part)!==''))); ?><option value="<?=(int)$sellerOption['id']?>"><?php echo e((string)$sellerOption['business_name'].($sellerOwnerName!=='' ? ' — ' . $sellerOwnerName : '')); ?></option><?php endforeach; ?></select></label>
+<?php if (!$isMarketplaceAdmin): ?><label>Seller Account *<select name="seller_account_id[]" class="marketplace-product-seller-account" required><option value="">Select Approved Seller</option><?php foreach($marketplaceActiveSellers as $sellerOption): $sellerOwnerName=trim(implode(' ',array_filter([(string)($sellerOption['registered_first_name']??''),(string)($sellerOption['registered_middle_name']??''),(string)($sellerOption['registered_last_name']??''),(string)($sellerOption['registered_suffix']??'')],static fn($part)=>trim($part)!==''))); ?><option value="<?=(int)$sellerOption['id']?>"><?php echo e((string)$sellerOption['business_name'].($sellerOwnerName!=='' ? ' — ' . $sellerOwnerName : '')); ?></option><?php endforeach; ?></select></label><?php endif; ?>
 <label>Product Name *<input name="product_name[]" maxlength="220" required value="<?=e((string)($marketplaceProductInputRows[0]['product_name']??''))?>"></label>
 <label>Brand *<input name="brand[]" maxlength="140" required value="<?=e((string)($marketplaceProductInputRows[0]['brand']??''))?>"></label>
 <label>Model<input name="model[]" maxlength="140" value="<?=e((string)($marketplaceProductInputRows[0]['model']??''))?>"></label><label>UOM<select name="uom[]"><option value="">Select UOM</option><?php foreach($marketplaceUoms as $uomOption): ?><option value="<?=e($uomOption)?>"><?=e($uomOption)?></option><?php endforeach; ?></select></label>
@@ -2284,7 +2291,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 <div id="marketplace-product-entry-rows"><div class="marketplace-product-entry-row" data-row-index="0">
 <div class="marketplace-product-panel" data-panel-index="0">
 <div class="wide marketplace-product-category-group"><span class="marketplace-field-label">Category *</span><div class="marketplace-product-category-selects"><select name="category_id[]" class="marketplace-product-category" aria-label="Select Category" required><option value="">Select Category</option><?php foreach($marketplaceCategories as $category): if(empty($category['parent_id'])): ?><option value="<?=(int)$category['id']?>" <?=((int)($marketplaceProductInputRows[0]['category_id']??0)===(int)$category['id'])?'selected':''?>><?=e($category['name'])?></option><?php endif; endforeach; ?></select><select name="subcategory_id[]" class="marketplace-product-subcategory" aria-label="Select Subcategory" disabled><option value="">Select category first</option><?php foreach($marketplaceCategories as $subcategory): if(!empty($subcategory['parent_id'])): ?><option value="<?=(int)$subcategory['id']?>" data-parent-id="<?=(int)$subcategory['parent_id']?>"><?=e($subcategory['name'])?></option><?php endif; endforeach; ?></select></div></div>
-<label>Seller Account *<select name="seller_account_id[]" class="marketplace-product-seller-account" required><option value="">Select Approved Seller</option><?php foreach($marketplaceActiveSellers as $sellerOption): $sellerOwnerName=trim(implode(' ',array_filter([(string)($sellerOption['registered_first_name']??''),(string)($sellerOption['registered_middle_name']??''),(string)($sellerOption['registered_last_name']??''),(string)($sellerOption['registered_suffix']??'')],static fn($part)=>trim($part)!==''))); ?><option value="<?=(int)$sellerOption['id']?>"><?php echo e((string)$sellerOption['business_name'].($sellerOwnerName!=='' ? ' — ' . $sellerOwnerName : '')); ?></option><?php endforeach; ?></select></label>
+<?php if (!$isMarketplaceAdmin): ?><label>Seller Account *<select name="seller_account_id[]" class="marketplace-product-seller-account" required><option value="">Select Approved Seller</option><?php foreach($marketplaceActiveSellers as $sellerOption): $sellerOwnerName=trim(implode(' ',array_filter([(string)($sellerOption['registered_first_name']??''),(string)($sellerOption['registered_middle_name']??''),(string)($sellerOption['registered_last_name']??''),(string)($sellerOption['registered_suffix']??'')],static fn($part)=>trim($part)!==''))); ?><option value="<?=(int)$sellerOption['id']?>"><?php echo e((string)$sellerOption['business_name'].($sellerOwnerName!=='' ? ' — ' . $sellerOwnerName : '')); ?></option><?php endforeach; ?></select></label><?php endif; ?>
 <label>Product Name *<input name="product_name[]" maxlength="220" required value="<?=e((string)($marketplaceProductInputRows[0]['product_name']??''))?>"></label>
 <label>Brand *<input name="brand[]" maxlength="140" required value="<?=e((string)($marketplaceProductInputRows[0]['brand']??''))?>"></label>
 <label>Model<input name="model[]" maxlength="140" value="<?=e((string)($marketplaceProductInputRows[0]['model']??''))?>"></label><label>UOM<select name="uom[]"><option value="">Select UOM</option><?php foreach($marketplaceUoms as $uomOption): ?><option value="<?=e($uomOption)?>"><?=e($uomOption)?></option><?php endforeach; ?></select></label>
