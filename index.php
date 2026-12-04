@@ -371,7 +371,8 @@ if ($activeForumPanel && $moduleSlug === '') {
 $moduleView = $moduleSlug !== '' || $activeForumPanel !== null;
 $shoppingCartView = $moduleSlug === 'shopping-cart';
 $shoppingCartDatabaseItems = [];
-if ($shoppingCartView && (int)($_SESSION['user']['id'] ?? 0) > 0) {
+$marketplaceCanonicalCartItems = [];
+if ($moduleSlug === 'marketplace' && (int)($_SESSION['user']['id'] ?? 0) > 0) {
     try {
         $cartLoad = $pdo->prepare('SELECT item_json FROM marketplace_user_cart WHERE user_id=? ORDER BY id ASC');
         $cartLoad->execute([(int)$_SESSION['user']['id']]);
@@ -379,39 +380,96 @@ if ($shoppingCartView && (int)($_SESSION['user']['id'] ?? 0) > 0) {
             $cartItem = json_decode((string)$cartJson, true);
             if (is_array($cartItem) && isset($cartItem['id'])) $shoppingCartDatabaseItems[] = $cartItem;
         }
-        if ($shoppingCartDatabaseItems) $_SESSION['zc_marketplace_cart'] = $shoppingCartDatabaseItems;
-    } catch (Throwable $cartLoadError) {
-        $shoppingCartDatabaseItems = [];
+    } catch (Throwable $cartLoadError) { $shoppingCartDatabaseItems = []; }
+}
+$cartByKey = [];
+foreach ([$shoppingCartDatabaseItems, array_values(array_filter((array)($_SESSION['zc_marketplace_cart'] ?? []), 'is_array'))] as $sourceItems) {
+    foreach ($sourceItems as $cartItem) {
+        if (!is_array($cartItem) || !isset($cartItem['id'])) continue;
+        $key = (string)$cartItem['id'] . '|' . (string)($cartItem['variationId'] ?? '');
+        $cartByKey[$key] = array_replace($cartByKey[$key] ?? [], $cartItem);
     }
 }
-$shoppingCartRenderItems = [];
+$marketplaceCanonicalCartItems = array_values($cartByKey);
+
+// Always re-read product, variation, price, photo, seller, and stock values
+// from the live records so saved cart snapshots cannot become stale.
+if ($moduleSlug === 'marketplace' && $marketplaceCanonicalCartItems) {
+    $freshProduct = $pdo->prepare("SELECT p.id,p.product_name,p.brand,p.model,p.photo_path,p.retail_price,p.selling_price,p.seller_account_id,sa.business_name
+        FROM marketplace_products p LEFT JOIN marketplace_seller_accounts sa ON sa.id=p.seller_account_id WHERE p.id=? LIMIT 1");
+    $freshVariation = $pdo->prepare('SELECT id,variation_label,photo_path FROM marketplace_product_variations WHERE id=? AND product_id=? LIMIT 1');
+    $freshStock = $pdo->prepare('SELECT COALESCE(SUM(stock_on_hand),0) AS stock_on_hand,COALESCE(SUM(sold),0) AS sold FROM marketplace_inventory WHERE product_id=? AND (variation_id <=> ?)');
+    foreach ($marketplaceCanonicalCartItems as &$cartItem) {
+        $productId = (int)($cartItem['id'] ?? 0);
+        if ($productId < 1) continue;
+        $freshProduct->execute([$productId]);
+        $product = $freshProduct->fetch(PDO::FETCH_ASSOC);
+        if (!$product) {
+            $cartItem['productUnavailable'] = true;
+            $cartItem['stockRemaining'] = 0;
+            $cartItem['availabilityMessage'] = 'This product is no longer available.';
+            continue;
+        }
+        $variationId = max(0, (int)($cartItem['variationId'] ?? 0));
+        $variation = null;
+        if ($variationId > 0) {
+            $freshVariation->execute([$variationId, $productId]);
+            $variation = $freshVariation->fetch(PDO::FETCH_ASSOC) ?: null;
+        }
+        $cartItem['productUnavailable'] = false;
+        $cartItem['name'] = (string)$product['product_name'];
+        $cartItem['brand'] = (string)($product['brand'] ?? '');
+        $cartItem['model'] = (string)($product['model'] ?? '');
+        $cartItem['unitPrice'] = max(0, (float)$product['selling_price']);
+        $cartItem['retailPrice'] = max((float)$product['retail_price'], (float)$product['selling_price']);
+        $cartItem['sellerAccountId'] = (string)($product['seller_account_id'] ?? '0');
+        $cartItem['sellerName'] = trim((string)($product['business_name'] ?? '')) ?: 'Seller not assigned';
+        if ($variationId > 0 && !$variation) {
+            $cartItem['variationLabel'] = 'Selected variation is no longer available';
+            $cartItem['photo'] = '';
+            $cartItem['stockRemaining'] = 0;
+            $cartItem['productUnavailable'] = true;
+            $cartItem['availabilityMessage'] = 'This selected variation is no longer available.';
+            continue;
+        }
+        $cartItem['variationLabel'] = $variation ? (string)$variation['variation_label'] : (string)($cartItem['variationLabel'] ?? '');
+        $photoPath = trim((string)($variation['photo_path'] ?? $product['photo_path'] ?? ''));
+        $cartItem['photo'] = $photoPath !== '' ? (str_starts_with($photoPath, 'public/') ? $photoPath : 'public/' . ltrim($photoPath, '/')) : '';
+        $freshStock->execute([$productId, $variationId > 0 ? $variationId : null]);
+        $stockRow = $freshStock->fetch(PDO::FETCH_ASSOC) ?: [];
+        $cartItem['stockRemaining'] = max(0, (int)floor((float)($stockRow['stock_on_hand'] ?? 0) - (float)($stockRow['sold'] ?? 0)));
+        $cartItem['availabilityMessage'] = $cartItem['stockRemaining'] > 0 ? '' : 'Currently out of stock.';
+    }
+    unset($cartItem);
+    $_SESSION['zc_marketplace_cart'] = $marketplaceCanonicalCartItems;
+    $cartUserId = (int)($_SESSION['user']['id'] ?? 0);
+    if ($cartUserId > 0) {
+        try {
+            $pdo->beginTransaction();
+            $pdo->prepare('DELETE FROM marketplace_user_cart WHERE user_id=?')->execute([$cartUserId]);
+            $cartInsert = $pdo->prepare('INSERT INTO marketplace_user_cart(user_id,product_id,variation_id,item_json) VALUES(?,?,?,?)');
+            foreach ($marketplaceCanonicalCartItems as $cartItem) {
+                $cartInsert->execute([$cartUserId,(string)$cartItem['id'],(string)($cartItem['variationId'] ?? ''),json_encode($cartItem,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)]);
+            }
+            $pdo->commit();
+        } catch (Throwable $cartRefreshError) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+        }
+    }
+}
+$shoppingCartView = $moduleSlug === 'shopping-cart';
+$shoppingCartRenderItems = $shoppingCartView ? $marketplaceCanonicalCartItems : [];
 $shoppingCartInitialTotal = 0.0;
 $shoppingCartInitialRetail = 0.0;
 $shoppingCartInitialDiscount = 0.0;
 if ($shoppingCartView) {
-    // Build the initial cart rows on the server as well as in JavaScript. This
-    // keeps saved items visible even if browser storage or page scripts fail.
-    $cartSources = [
-        $shoppingCartDatabaseItems,
-        array_values(array_filter((array)($_SESSION['zc_marketplace_cart'] ?? []), 'is_array')),
-    ];
-    $cartByKey = [];
-    foreach ($cartSources as $sourceItems) {
-        foreach ($sourceItems as $cartItem) {
-            if (!is_array($cartItem) || !isset($cartItem['id'])) continue;
-            $key = (string)$cartItem['id'] . '|' . (string)($cartItem['variationId'] ?? '');
-            $cartByKey[$key] = array_replace($cartByKey[$key] ?? [], $cartItem);
-        }
-    }
-    $shoppingCartRenderItems = array_values($cartByKey);
     foreach ($shoppingCartRenderItems as $cartTotalItem) {
-        $cartUnitPrice = (float)preg_replace('/[^0-9.\\-]/', '', (string)($cartTotalItem['unitPrice'] ?? 0));
+        $cartUnitPrice = max(0, (float)($cartTotalItem['unitPrice'] ?? 0));
         $cartQuantity = max(1, min(9999, (int)($cartTotalItem['quantity'] ?? 1)));
-        $cartRetailPrice = (float)preg_replace('/[^0-9.\\-]/', '', (string)($cartTotalItem['retailPrice'] ?? $cartUnitPrice));
-        $cartRetailPrice = max($cartRetailPrice, $cartUnitPrice);
+        $cartRetailPrice = max($cartUnitPrice, (float)($cartTotalItem['retailPrice'] ?? $cartUnitPrice));
         $shoppingCartInitialRetail += $cartRetailPrice * $cartQuantity;
         $shoppingCartInitialDiscount += max(0, $cartRetailPrice - $cartUnitPrice) * $cartQuantity;
-        $shoppingCartInitialTotal += max(0, $cartUnitPrice) * $cartQuantity;
+        $shoppingCartInitialTotal += $cartUnitPrice * $cartQuantity;
     }
 }
 $shoppingCartSellerMap = [];
@@ -1086,7 +1144,7 @@ document.addEventListener('DOMContentLoaded',function(){
   try{window.sessionStorage.setItem(cartStorageKey,value);}catch(error){}
  };
  const databaseCart=<?=json_encode($shoppingCartDatabaseItems,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
- const sessionCart=<?=json_encode(array_values(array_filter((array)($_SESSION['zc_marketplace_cart'] ?? []), 'is_array')),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
+ const sessionCart=<?=json_encode($marketplaceCanonicalCartItems,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
  const hasSessionCart=<?=array_key_exists('zc_marketplace_cart', $_SESSION) ? 'true' : 'false'?>;
  const mergeCartItems=(serverItems,browserItems)=>{
   const merged=new Map();
@@ -1098,7 +1156,7 @@ document.addEventListener('DOMContentLoaded',function(){
    if(!item||item.id===undefined||item.id===null)return;
    const key=String(item.id)+'|'+String(item.variationId??'');
    const previous=merged.get(key);
-   merged.set(key,previous?{...previous,...item,quantity:Math.max(1,Number(item.quantity)||Number(previous.quantity)||1)}:item);
+   merged.set(key,previous?{...item,quantity:Math.max(1,Number(previous.quantity)||Number(item.quantity)||1)}:item);
   });
   return Array.from(merged.values());
  };
