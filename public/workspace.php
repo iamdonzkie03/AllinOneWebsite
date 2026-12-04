@@ -690,6 +690,10 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
        <label>Business Contact Number *<input name="business_contact" required value="<?=e((string)($creatorSellerAccount['business_contact']??''))?>"></label>
        <label>VAT Registration Status *<select name="vat_status" required><?php foreach(['VAT Registered','Non-VAT Registered'] as $v): ?><option value="<?=e($v)?>"<?=($creatorSellerAccount['vat_status']??'')===$v?' selected':''?>><?=e($v)?></option><?php endforeach; ?></select></label>
        <label>Registration Authority *<select name="registration_authority" required><?php foreach(['Department of Trade and Industry (DTI)','Security and Exchange Commission (SEC)','Cooperative Development Authority'] as $v): ?><option value="<?=e($v)?>"<?=($creatorSellerAccount['registration_authority']??'')===$v?' selected':''?>><?=e($v)?></option><?php endforeach; ?></select></label>
+       <label>Seller Account Status<input value="<?=e((string)($creatorSellerAccount['application_status']??''))?>" readonly></label>
+       <label>Date Submitted<input value="<?=e((string)($creatorSellerAccount['submitted_at']??'Not submitted'))?>" readonly></label>
+       <label>Account Created<input value="<?=e((string)($creatorSellerAccount['created_at']??''))?>" readonly></label>
+       <label>Last Updated<input value="<?=e((string)($creatorSellerAccount['updated_at']??''))?>" readonly></label>
       </div>
       <h4>Business Registration Certificate</h4><div class="creator-seller-edit-files">
        <?php $editRegistration=json_decode((string)($creatorSellerAccount['registration_files']??'[]'),true);$editRegistration=is_array($editRegistration)?$editRegistration:[];foreach($editRegistration as $i=>$file): ?><label class="creator-seller-edit-file"><span><?=e((string)($file['name']??basename((string)($file['path']??''))))?></span><span><a href="<?=e('../'.ltrim((string)($file['path']??''),'/'))?>" target="_blank" rel="noopener noreferrer">View</a><input type="checkbox" name="delete_files[]" value="registration_files:<?=$i?>"> Delete</span></label><?php endforeach; ?>
@@ -727,6 +731,7 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
  const open=document.querySelector('[data-open-seller-info-edit]');
  function close(){if(!modal)return;modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');document.body.style.overflow='';}
  if(open&&modal)open.addEventListener('click',()=>{modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';});
+ if(modal&&document.querySelector('.creator-seller-edit-error')){modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';}
  document.querySelectorAll('[data-close-seller-info-edit]').forEach(b=>b.addEventListener('click',close));
  if(modal)modal.addEventListener('click',e=>{if(e.target===modal)close();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
