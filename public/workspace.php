@@ -735,7 +735,13 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
  const terms=form?.querySelector('#seller-terms-accepted');
  const updateButton=form?.querySelector('#seller-update-info-button');
  const syncOther=(selector,input)=>{if(!input)return;const selected=Array.from(form.querySelectorAll(selector)).some(el=>el.checked);input.disabled=!selected;if(!selected)input.value='';};
- const syncTerms=()=>{if(updateButton&&terms)updateButton.disabled=!terms.checked;};
+ const syncTerms=()=>{
+  if(!updateButton||!terms)return;
+  const accepted=terms.checked===true;
+  updateButton.disabled=!accepted;
+  updateButton.setAttribute('aria-disabled',accepted?'false':'true');
+  updateButton.classList.toggle('is-disabled',!accepted);
+ };
  const syncControls=()=>{
   if(!form)return;
   syncOther('input[name="permits[]"][value="Other Permits/Licenses"]',permitOther);
@@ -765,8 +771,17 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
  if(form){
   form.querySelectorAll('input[name="permits[]"]').forEach(el=>el.addEventListener('change',()=>syncOther('input[name="permits[]"][value="Other Permits/Licenses"]',permitOther)));
   form.querySelectorAll('input[name="government_ids[]"]').forEach(el=>el.addEventListener('change',()=>syncOther('input[name="government_ids[]"][value="Others"]',idOther)));
-  terms?.addEventListener('change',syncTerms);
+  if(terms){
+   terms.checked=false;
+   terms.addEventListener('change',syncTerms);
+   terms.addEventListener('input',syncTerms);
+   terms.addEventListener('click',()=>requestAnimationFrame(syncTerms));
+  }
+  if(updateButton)updateButton.disabled=true;
   syncControls();
+  form.addEventListener('submit',event=>{
+   if(!terms?.checked){event.preventDefault();syncTerms();terms?.focus();}
+  });
  }
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal?.classList.contains('is-open'))close();});
 })();
@@ -865,6 +880,7 @@ document.querySelectorAll('[data-pm-group] .creator-pm-group-toggle').forEach(to
 .creator-seller-terms{margin-top:18px}
 .creator-seller-edit-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid rgba(255,255,255,.1)}
 .creator-seller-edit-actions button:first-child{background:transparent;border-color:rgba(255,255,255,.18)}
+.creator-seller-edit-actions button:disabled,.creator-seller-edit-actions button.is-disabled{background:#514a4e!important;border-color:#686064!important;color:#bcb5b8!important;opacity:1;cursor:not-allowed;filter:none}
 .creator-seller-edit-error{margin-bottom:14px;padding:11px;border:1px solid rgba(255,100,100,.3);border-radius:8px;color:#ffb7b7;font-size:12px}
 .creator-seller-update-success{display:none;position:fixed;inset:0;z-index:10060;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.78)}
 .creator-seller-update-success.is-open{display:flex}
