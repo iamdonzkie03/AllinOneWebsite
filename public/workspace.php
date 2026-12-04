@@ -238,8 +238,28 @@ $formatProfileDate=static function(?string $value, string $format='F j, Y'): str
 $postsStmt=$pdo->prepare("SELECT c.title,c.slug,c.published_at,cat.name AS category_name FROM content c JOIN categories cat ON cat.id=c.category_id WHERE c.owner_id=? AND c.status='published' ORDER BY c.published_at DESC,c.updated_at DESC");
 $postsStmt->execute([(int)$user['id']]);
 $publishedPosts=$postsStmt->fetchAll();
+$creatorSellerAccount=null;
+$sellerTableExists=$pdo->query("SHOW TABLES LIKE 'marketplace_seller_accounts'")->fetchColumn();
+if ($sellerTableExists) {
+    $creatorSellerStmt=$pdo->prepare("SELECT id,business_name,application_status,submitted_at FROM marketplace_seller_accounts WHERE user_id=? ORDER BY id DESC LIMIT 1");
+    $creatorSellerStmt->execute([(int)$user['id']]);
+    $creatorSellerAccount=$creatorSellerStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+$creatorSellerStatus=(string)($creatorSellerAccount['application_status']??'');
+if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='request_seller_reactivation') {
+    verify_csrf();
+    if ($creatorSellerAccount && $creatorSellerStatus==='Inactive') {
+        $reactivateStmt=$pdo->prepare("UPDATE marketplace_seller_accounts SET application_status='Pending Approval',submitted_at=NOW() WHERE id=? AND user_id=? AND application_status='Inactive'");
+        $reactivateStmt->execute([(int)$creatorSellerAccount['id'],(int)$user['id']]);
+        header('Location: workspace.php?page=dashboard&seller_reactivation_requested=1');
+        exit;
+    }
+    header('Location: workspace.php?page=dashboard');
+    exit;
+}
 $activePage=(string)($_GET['page']??'dashboard');
-if (!in_array($activePage,['dashboard','my-profile','page-management'],true)) { $activePage='dashboard'; }
+if (!in_array($activePage,['dashboard','my-profile','page-management','my-seller-page'],true)) { $activePage='dashboard'; }
+if ($activePage==='my-seller-page' && (!$creatorSellerAccount || $creatorSellerStatus!=='Active')) { header('Location: workspace.php?page=dashboard'); exit; }
 $pageSection=(string)($_GET['section']??'articles');
 if (!in_array($pageSection,['articles','forums','photo-gallery','videos'],true)) { $pageSection='articles'; }
 $search=trim((string)($_GET['q']??''));
@@ -253,6 +273,14 @@ $sql.=" ORDER BY c.updated_at DESC";$stmt=$pdo->prepare($sql);$stmt->execute($pa
 <a class="creator-main-menu-link<?= $activePage==="dashboard" ? " active" : "" ?>" href="workspace.php?page=dashboard"<?= $activePage==="dashboard" ? " aria-current=\"page\"" : "" ?>><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.4" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4" stroke="currentColor" stroke-width="1.7"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4" stroke="currentColor" stroke-width="1.7"/></svg>Dashboard</a>
 <a class="creator-main-menu-link<?= $activePage==="my-profile" ? " active" : "" ?>" href="workspace.php?page=my-profile"<?= $activePage==="my-profile" ? " aria-current=\"page\"" : "" ?>><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M4.8 20c.7-3.4 3.2-5.2 7.2-5.2s6.5 1.8 7.2 5.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>My Profile</a>
 <a class="creator-main-menu-link<?= $activePage==="page-management" ? " active" : "" ?>" href="workspace.php?page=page-management"<?= $activePage==="page-management" ? " aria-current=\"page\"" : "" ?>><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21V5.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4 6h16M8 10h8M8 13h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Page Management</a>
+<?php if($creatorSellerAccount): ?>
+<?php if($creatorSellerStatus==='Active'): ?>
+<a class="creator-main-menu-link<?= $activePage==="my-seller-page" ? " active" : "" ?>" href="workspace.php?page=my-seller-page"<?= $activePage==="my-seller-page" ? " aria-current=\"page\"" : "" ?>><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 9.5 12 4l8.5 5.5V20h-17V9.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 20v-6h6v6M7.5 10.5h.01M12 10.5h.01M16.5 10.5h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>My Seller Page</a>
+<?php else: ?>
+<span class="creator-main-menu-link creator-main-menu-link-disabled" aria-disabled="true" title="<?=e($creatorSellerStatus==='Inactive'?'Seller account inactive':($creatorSellerStatus==='Pending Approval'?'Seller account pending approval':'Seller account unavailable'))?>"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 9.5 12 4l8.5 5.5V20h-17V9.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 20v-6h6v6M7.5 10.5h.01M12 10.5h.01M16.5 10.5h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>My Seller Page</span>
+<?php if($creatorSellerStatus==='Inactive'): ?><form method="post" class="creator-seller-reactivate-form"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="request_seller_reactivation"><button type="submit" class="btn creator-seller-reactivate-button">Reactivate Seller Account</button></form><?php endif; ?>
+<?php endif; ?>
+<?php endif; ?>
 </div></nav>
 <main class="wrap dashboard creator-dashboard-layout"><section>
 <?php if($activePage==="dashboard"): ?>
@@ -446,6 +474,10 @@ document.querySelectorAll('.creator-profile-modal-close').forEach(button=>button
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){document.querySelectorAll('.creator-profile-modal.is-open').forEach(closeCreatorProfileModal);}});
 </script>
 <?php endif; ?>
+<?php if($activePage==="my-seller-page" && $creatorSellerAccount && $creatorSellerStatus==='Active'): ?>
+<section class="panel creator-seller-page-panel" id="my-seller-page"><div class="eyebrow">Seller workspace</div><h2>My Seller Page</h2><p class="muted">Manage your seller presence on Z.C. commonplace.</p><div class="creator-seller-page-summary"><span>Business Name</span><strong><?=e((string)$creatorSellerAccount['business_name'])?></strong><span>Seller Account Status</span><strong class="creator-seller-active-status">Active</strong></div><p class="muted">Your seller account is active. Your seller page workspace is available.</p></section>
+<?php endif; ?>
+<?php if(!empty($_GET['seller_reactivation_requested'])): ?><div class="creator-seller-reactivation-notice" role="status"><strong>Seller account reactivation requested.</strong> Your account is now pending approval. The My Seller Page menu will become available again once your seller account is approved.</div><?php endif; ?>
 <?php if($activePage==="page-management"): ?>
 <section id="page-management" class="creator-page-management">
 <div class="section-head"><div><div class="eyebrow">Page Management</div><h2>Manage your content</h2><p class="muted">Create and organize your articles and media.</p></div></div>
@@ -505,6 +537,16 @@ document.querySelectorAll('[data-pm-group] .creator-pm-group-toggle').forEach(to
 .creator-main-menu-link:hover{color:#fff;background:rgba(174,48,71,.1)}
 .creator-main-menu-link.active{color:#fff;background:rgba(174,48,71,.13)}
 .creator-main-menu-link.active:after{content:"";position:absolute;left:17px;right:17px;bottom:0;height:2px;background:#c43b53;border-radius:2px 2px 0 0}
+.creator-main-menu-link-disabled{opacity:.42;cursor:not-allowed;pointer-events:none;user-select:none}
+.creator-seller-reactivate-form{display:flex;align-items:center;margin:0 0 0 5px}
+.creator-seller-reactivate-button{white-space:nowrap;font-size:11px;padding:8px 12px}
+.creator-seller-page-panel{padding:24px}
+.creator-seller-page-summary{display:grid;grid-template-columns:minmax(130px,190px) 1fr;gap:12px;padding:18px;margin:18px 0;border:1px solid rgba(224,82,96,.2);border-radius:12px;background:rgba(255,255,255,.025)}
+.creator-seller-page-summary span{color:#bdaeb4;font-size:12px}
+.creator-seller-page-summary strong{color:#fff;font-size:13px}
+.creator-seller-page-summary .creator-seller-active-status{color:#65dfa0}
+.creator-seller-reactivation-notice{margin:14px 0;padding:13px 16px;border:1px solid rgba(241,190,65,.35);border-radius:10px;background:rgba(241,190,65,.09);color:#f4e6bd;font-size:12px;line-height:1.6}
+@media(max-width:620px){.creator-main-menu-inner{align-items:center}.creator-seller-reactivate-form{padding:8px 0}.creator-seller-reactivate-button{font-size:10px;padding:7px 9px}.creator-seller-page-summary{grid-template-columns:1fr;gap:6px}}
 .creator-dashboard-layout{display:block;padding-top:32px}
 .creator-profile-panel{margin:26px 0;padding:24px}
 .creator-profile-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:20px;border-bottom:1px solid rgba(255,255,255,.08)}

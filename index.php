@@ -8,6 +8,75 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: 0');
 
+// Keep each signed-in Creator's cart in the database as the durable source of truth.
+$pdo->exec("CREATE TABLE IF NOT EXISTS marketplace_user_cart (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT UNSIGNED NOT NULL,
+    product_id VARCHAR(100) NOT NULL,
+    variation_id VARCHAR(100) NOT NULL DEFAULT '',
+    item_json LONGTEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_marketplace_user_cart_item (user_id, product_id, variation_id),
+    KEY idx_marketplace_user_cart_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+// Persist Marketplace cart data in the Creator PHP session so the cart survives
+// navigation even when browser storage is blocked, stale, or unavailable.
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && in_array((string)($_GET['zc_cart_action'] ?? ''), ['save','transfer'], true)) {
+    $cartAction = (string)($_GET['zc_cart_action'] ?? '');
+    if ($cartAction === 'save') {
+        header('Content-Type: application/json; charset=utf-8');
+        $payload = json_decode((string)file_get_contents('php://input'), true);
+    } else {
+        $payload = ['items'=>json_decode((string)($_POST['cart_payload'] ?? '[]'), true)];
+    }
+    $items = is_array($payload['items'] ?? null) ? array_slice($payload['items'], 0, 100) : [];
+    $safeItems = [];
+    foreach ($items as $item) {
+        if (!is_array($item) || !isset($item['id'])) continue;
+        $safeItems[] = [
+            'id'=>(string)$item['id'],
+            'variationId'=>(string)($item['variationId'] ?? ''),
+            'variationLabel'=>substr((string)($item['variationLabel'] ?? ''), 0, 250),
+            'name'=>substr((string)($item['name'] ?? 'Marketplace product'), 0, 250),
+            'brand'=>substr((string)($item['brand'] ?? ''), 0, 150),
+            'model'=>substr((string)($item['model'] ?? ''), 0, 150),
+            'sellerAccountId'=>(string)($item['sellerAccountId'] ?? '0'),
+            'sellerName'=>substr((string)($item['sellerName'] ?? 'Seller not assigned'), 0, 250),
+            'photo'=>substr((string)($item['photo'] ?? ''), 0, 1500),
+            'unitPrice'=>max(0, (float)($item['unitPrice'] ?? 0)),
+            'retailPrice'=>max(0, (float)($item['retailPrice'] ?? $item['unitPrice'] ?? 0)),
+            'stockRemaining'=>isset($item['stockRemaining']) ? max(0, (int)$item['stockRemaining']) : null,
+            'quantity'=>max(1, min(9999, (int)($item['quantity'] ?? 1))),
+        ];
+    }
+    $_SESSION['zc_marketplace_cart'] = $safeItems;
+    $cartUserId = (int)(($_SESSION['user']['id'] ?? 0));
+    if ($cartUserId > 0) {
+        $pdo->beginTransaction();
+        try {
+            $deleteCart = $pdo->prepare('DELETE FROM marketplace_user_cart WHERE user_id=?');
+            $deleteCart->execute([$cartUserId]);
+            $insertCart = $pdo->prepare('INSERT INTO marketplace_user_cart (user_id,product_id,variation_id,item_json) VALUES (?,?,?,?)');
+            foreach ($safeItems as $cartItem) {
+                $insertCart->execute([$cartUserId,$cartItem['id'],$cartItem['variationId'],json_encode($cartItem,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)]);
+            }
+            $pdo->commit();
+        } catch (Throwable $cartSaveError) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            // The PHP session remains a working fallback if database writes are unavailable.
+        }
+    }
+    if ($cartAction === 'transfer') {
+        header('Location: index.php?session_context=creator&module=shopping-cart', true, 303);
+        exit;
+    }
+    echo json_encode(['success'=>true, 'count'=>count($safeItems)]);
+    exit;
+}
+
+
 // Load the header settings configured by the System Administrator.
 $pdo->exec("CREATE TABLE IF NOT EXISTS site_header_settings (
   id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
@@ -260,11 +329,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['form_action'] ?? '
         $_SESSION['user'] = $loginUser;
         $_SESSION['login_progress'] = true;
         $marketplaceReturn = (string)($_GET['module'] ?? '') === 'marketplace';
-        $marketplaceProductReturnId = $marketplaceReturn ? max(0, (int)($_GET['product_id'] ?? 0)) : 0;
+        $marketplaceProductReturnHash = $marketplaceReturn ? strtolower(trim((string)($_GET['product_id'] ?? ''))) : '';
         $_SESSION['login_redirect'] = ($targetContext === 'admin')
             ? 'public/admin.php'
             : ($marketplaceReturn
-                ? 'index.php?session_context=creator&module=marketplace' . ($marketplaceProductReturnId > 0 ? '&product_id=' . $marketplaceProductReturnId : '')
+                ? 'index.php?session_context=creator&module=marketplace' . (preg_match('/^[a-f0-9]{32}$/', $marketplaceProductReturnHash) ? '&product_id=' . $marketplaceProductReturnHash : '')
                 : 'index.php?session_context=creator');
         header('Location: index.php?session_context=' . $targetContext);
         exit;
@@ -300,6 +369,131 @@ if ($activeForumPanel && $moduleSlug === '') {
     $moduleSlug = trim((string)preg_replace('/[^a-z0-9]+/i', '-', strtolower((string)($activeForumPanel['title'] ?? 'forum'))), '-');
 }
 $moduleView = $moduleSlug !== '' || $activeForumPanel !== null;
+$shoppingCartView = $moduleSlug === 'shopping-cart';
+$shoppingCartDatabaseItems = [];
+$marketplaceCanonicalCartItems = [];
+if (in_array($moduleSlug, ['marketplace', 'shopping-cart'], true) && (int)($_SESSION['user']['id'] ?? 0) > 0) {
+    try {
+        $cartLoad = $pdo->prepare('SELECT item_json FROM marketplace_user_cart WHERE user_id=? ORDER BY id ASC');
+        $cartLoad->execute([(int)$_SESSION['user']['id']]);
+        foreach ($cartLoad->fetchAll(PDO::FETCH_COLUMN) as $cartJson) {
+            $cartItem = json_decode((string)$cartJson, true);
+            if (is_array($cartItem) && isset($cartItem['id'])) $shoppingCartDatabaseItems[] = $cartItem;
+        }
+    } catch (Throwable $cartLoadError) { $shoppingCartDatabaseItems = []; }
+}
+$cartByKey = [];
+foreach ([$shoppingCartDatabaseItems, array_values(array_filter((array)($_SESSION['zc_marketplace_cart'] ?? []), 'is_array'))] as $sourceItems) {
+    foreach ($sourceItems as $cartItem) {
+        if (!is_array($cartItem) || !isset($cartItem['id'])) continue;
+        $key = (string)$cartItem['id'] . '|' . (string)($cartItem['variationId'] ?? '');
+        $cartByKey[$key] = array_replace($cartByKey[$key] ?? [], $cartItem);
+    }
+}
+$marketplaceCanonicalCartItems = array_values($cartByKey);
+
+// Always re-read product, variation, price, photo, seller, and stock values
+// from the live records so saved cart snapshots cannot become stale.
+if (in_array($moduleSlug, ['marketplace', 'shopping-cart'], true) && $marketplaceCanonicalCartItems) {
+    $freshProduct = $pdo->prepare("SELECT p.id,p.product_name,p.brand,p.model,p.photo_path,p.retail_price,p.selling_price,p.product_status,p.seller_account_id,sa.business_name
+        FROM marketplace_products p LEFT JOIN marketplace_seller_accounts sa ON sa.id=p.seller_account_id WHERE p.id=? LIMIT 1");
+    $freshVariation = $pdo->prepare('SELECT id,variation_label,photo_path FROM marketplace_product_variations WHERE id=? AND product_id=? LIMIT 1');
+    $freshStock = $pdo->prepare('SELECT COALESCE(SUM(stock_on_hand),0) AS stock_on_hand,COALESCE(SUM(sold),0) AS sold FROM marketplace_inventory WHERE product_id=? AND (variation_id <=> ?)');
+    foreach ($marketplaceCanonicalCartItems as &$cartItem) {
+        $productId = (int)($cartItem['id'] ?? 0);
+        if ($productId < 1) continue;
+        $freshProduct->execute([$productId]);
+        $product = $freshProduct->fetch(PDO::FETCH_ASSOC);
+        if (!$product) {
+            $cartItem['productUnavailable'] = true;
+            $cartItem['stockRemaining'] = 0;
+            $cartItem['availabilityMessage'] = 'This product is no longer available.';
+            continue;
+        }
+        $variationId = max(0, (int)($cartItem['variationId'] ?? 0));
+        $variation = null;
+        if ($variationId > 0) {
+            $freshVariation->execute([$variationId, $productId]);
+            $variation = $freshVariation->fetch(PDO::FETCH_ASSOC) ?: null;
+        }
+        $cartItem['productUnavailable'] = (string)($product['product_status'] ?? 'Active') !== 'Active';
+        $cartItem['name'] = (string)$product['product_name'];
+        $cartItem['brand'] = (string)($product['brand'] ?? '');
+        $cartItem['model'] = (string)($product['model'] ?? '');
+        $cartItem['unitPrice'] = max(0, (float)$product['selling_price']);
+        $cartItem['retailPrice'] = max((float)$product['retail_price'], (float)$product['selling_price']);
+        $cartItem['sellerAccountId'] = (string)($product['seller_account_id'] ?? '0');
+        $cartItem['sellerName'] = trim((string)($product['business_name'] ?? '')) ?: 'Seller not assigned';
+        if ($cartItem['productUnavailable']) {
+            $cartItem['stockRemaining'] = 0;
+            $cartItem['availabilityMessage'] = 'This product is not currently available.';
+            continue;
+        }
+        if ($variationId > 0 && !$variation) {
+            $cartItem['variationLabel'] = 'Selected variation is no longer available';
+            $cartItem['photo'] = '';
+            $cartItem['stockRemaining'] = 0;
+            $cartItem['productUnavailable'] = true;
+            $cartItem['availabilityMessage'] = 'This selected variation is no longer available.';
+            continue;
+        }
+        $cartItem['variationLabel'] = $variation ? (string)$variation['variation_label'] : (string)($cartItem['variationLabel'] ?? '');
+        $photoPath = trim((string)($variation['photo_path'] ?? $product['photo_path'] ?? ''));
+        $cartItem['photo'] = $photoPath !== '' ? (str_starts_with($photoPath, 'public/') ? $photoPath : 'public/' . ltrim($photoPath, '/')) : '';
+        $freshStock->execute([$productId, $variationId > 0 ? $variationId : null]);
+        $stockRow = $freshStock->fetch(PDO::FETCH_ASSOC) ?: [];
+        $cartItem['stockRemaining'] = max(0, (int)floor((float)($stockRow['stock_on_hand'] ?? 0) - (float)($stockRow['sold'] ?? 0)));
+        if ($cartItem['stockRemaining'] > 0) {
+            $cartItem['quantity'] = min(max(1, (int)($cartItem['quantity'] ?? 1)), $cartItem['stockRemaining']);
+        }
+        $cartItem['availabilityMessage'] = $cartItem['stockRemaining'] > 0 ? '' : 'Currently out of stock.';
+    }
+    unset($cartItem);
+    $_SESSION['zc_marketplace_cart'] = $marketplaceCanonicalCartItems;
+    $cartUserId = (int)($_SESSION['user']['id'] ?? 0);
+    if ($cartUserId > 0) {
+        try {
+            $pdo->beginTransaction();
+            $pdo->prepare('DELETE FROM marketplace_user_cart WHERE user_id=?')->execute([$cartUserId]);
+            $cartInsert = $pdo->prepare('INSERT INTO marketplace_user_cart(user_id,product_id,variation_id,item_json) VALUES(?,?,?,?)');
+            foreach ($marketplaceCanonicalCartItems as $cartItem) {
+                $cartInsert->execute([$cartUserId,(string)$cartItem['id'],(string)($cartItem['variationId'] ?? ''),json_encode($cartItem,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)]);
+            }
+            $pdo->commit();
+        } catch (Throwable $cartRefreshError) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+        }
+    }
+}
+$shoppingCartView = $moduleSlug === 'shopping-cart';
+$shoppingCartRenderItems = $shoppingCartView ? $marketplaceCanonicalCartItems : [];
+$shoppingCartInitialTotal = 0.0;
+$shoppingCartInitialRetail = 0.0;
+$shoppingCartInitialDiscount = 0.0;
+if ($shoppingCartView) {
+    foreach ($shoppingCartRenderItems as $cartTotalItem) {
+        $cartUnitPrice = max(0, (float)($cartTotalItem['unitPrice'] ?? 0));
+        $cartQuantity = max(1, min(9999, (int)($cartTotalItem['quantity'] ?? 1)));
+        $cartRetailPrice = max($cartUnitPrice, (float)($cartTotalItem['retailPrice'] ?? $cartUnitPrice));
+        $shoppingCartInitialRetail += $cartRetailPrice * $cartQuantity;
+        $shoppingCartInitialDiscount += max(0, $cartRetailPrice - $cartUnitPrice) * $cartQuantity;
+        $shoppingCartInitialTotal += $cartUnitPrice * $cartQuantity;
+    }
+}
+$shoppingCartSellerMap = [];
+if ($shoppingCartView) {
+    try {
+        $sellerMapRows = $pdo->query("SELECT p.id,p.seller_account_id,sa.business_name FROM marketplace_products p LEFT JOIN marketplace_seller_accounts sa ON sa.id=p.seller_account_id")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($sellerMapRows as $sellerMapRow) {
+            $shoppingCartSellerMap[(string)(int)$sellerMapRow['id']] = [
+                'sellerAccountId'=>(string)(int)($sellerMapRow['seller_account_id'] ?? 0),
+                'sellerName'=>(string)($sellerMapRow['business_name'] ?? 'Seller not assigned')
+            ];
+        }
+    } catch (Throwable $shoppingCartSellerMapError) {
+        $shoppingCartSellerMap = [];
+    }
+}
 $category = trim((string)($_GET['category'] ?? ''));
 // Defensive, idempotent upgrade for databases created before optional subcategories
 // were introduced. Keep this immediately before the public query as well as the
@@ -311,6 +505,7 @@ if (!(int)$subcategoryColumnCheck->fetchColumn()) {
     $pdo->exec('ALTER TABLE content ADD INDEX idx_content_subcategory (subcategory_id)');
 }
 $isPublicUserSignedIn = is_array($currentPublicUser) && (int)($currentPublicUser['id'] ?? 0) > 0;
+if ($moduleSlug === 'marketplace') require __DIR__ . '/app/seller-registration.php';
 $marketplaceProducts = [];
 $marketplaceCategoryGroups = [];
 $selectedMarketplaceProduct = null;
@@ -319,13 +514,53 @@ if ($moduleSlug === 'marketplace') {
     if (!$marketplaceCategoryIconColumn->fetch(PDO::FETCH_ASSOC)) {
         $pdo->exec("ALTER TABLE marketplace_categories ADD COLUMN icon VARCHAR(120) NOT NULL DEFAULT 'tabler:category' AFTER parent_id");
     }
-    $marketplaceProducts = $pdo->query("SELECT p.id,p.category_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.created_at,c.name AS category_name,sc.name AS subcategory_name,i.stock_on_hand,i.sold,i.status AS inventory_status,GREATEST(COALESCE(i.stock_on_hand,0)-COALESCE(i.sold,0),0) AS remaining_stock FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id LEFT JOIN marketplace_inventory i ON i.product_id=p.id ORDER BY p.created_at DESC,p.id DESC")->fetchAll(PDO::FETCH_ASSOC);
-    $marketplaceCategoryGroups = $pdo->query("SELECT c.id,c.name,c.icon,COUNT(DISTINCT p.id) AS product_count FROM marketplace_categories c LEFT JOIN marketplace_products p ON (p.category_id=c.id OR p.subcategory_id=c.id) WHERE c.parent_id IS NULL GROUP BY c.id,c.name,c.icon HAVING COUNT(DISTINCT p.id)>0 ORDER BY c.name")->fetchAll(PDO::FETCH_ASSOC);
-    $requestedMarketplaceProductId = max(0, (int)($_GET['product_id'] ?? 0));
+    $marketplaceProducts = $pdo->query("SELECT p.id,p.category_id,p.seller_account_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.retail_price,p.discount_type,p.discount_value,p.selling_price,p.product_status,p.created_at,c.name AS category_name,sc.name AS subcategory_name,sa.business_name AS seller_business_name FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id LEFT JOIN marketplace_seller_accounts sa ON sa.id=p.seller_account_id WHERE p.product_status='Active' ORDER BY p.created_at DESC,p.id DESC")->fetchAll(PDO::FETCH_ASSOC);
+    $marketplaceCategoryGroups = $pdo->query("SELECT c.id,c.name,c.icon,COUNT(DISTINCT p.id) AS product_count FROM marketplace_categories c LEFT JOIN marketplace_products p ON (p.category_id=c.id OR p.subcategory_id=c.id) AND p.product_status='Active' WHERE c.parent_id IS NULL GROUP BY c.id,c.name,c.icon HAVING COUNT(DISTINCT p.id)>0 ORDER BY c.name")->fetchAll(PDO::FETCH_ASSOC);
+    $requestedMarketplaceProductHash = strtolower(trim((string)($_GET['product_id'] ?? '')));
+    $requestedMarketplaceProductId = 0;
+    if (preg_match('/^[a-f0-9]{32}$/', $requestedMarketplaceProductHash)) {
+        $marketplaceProductIdLookup = $pdo->prepare('SELECT id FROM marketplace_products WHERE MD5(CAST(id AS CHAR)) = ? LIMIT 1');
+        $marketplaceProductIdLookup->execute([$requestedMarketplaceProductHash]);
+        $requestedMarketplaceProductId = (int)($marketplaceProductIdLookup->fetchColumn() ?: 0);
+    }
     if ($requestedMarketplaceProductId > 0 && $isPublicUserSignedIn) {
-        $marketplaceProductStmt = $pdo->prepare("SELECT p.id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.created_at,c.name AS category_name,sc.name AS subcategory_name,i.stock_on_hand,i.sold,i.status AS inventory_status,GREATEST(COALESCE(i.stock_on_hand,0)-COALESCE(i.sold,0),0) AS remaining_stock FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id LEFT JOIN marketplace_inventory i ON i.product_id=p.id WHERE p.id=? LIMIT 1");
+        $marketplaceProductStmt = $pdo->prepare("SELECT p.id,p.seller_account_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.retail_price,p.discount_type,p.discount_value,p.selling_price,p.product_status,p.created_at,c.name AS category_name,sc.name AS subcategory_name,sa.business_name AS seller_business_name FROM marketplace_products p LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id LEFT JOIN marketplace_seller_accounts sa ON sa.id=p.seller_account_id WHERE p.id=? AND p.product_status='Active' LIMIT 1");
         $marketplaceProductStmt->execute([$requestedMarketplaceProductId]);
         $selectedMarketplaceProduct = $marketplaceProductStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        if ($selectedMarketplaceProduct) {
+            $selectedMarketplaceMainPhotos=[];
+            try {
+                $mainPhotoStmt=$pdo->prepare('SELECT photo_path FROM marketplace_product_photos WHERE product_id=? ORDER BY sort_order,id');
+                $mainPhotoStmt->execute([(int)$selectedMarketplaceProduct['id']]);
+                foreach($mainPhotoStmt->fetchAll(PDO::FETCH_COLUMN) as $storedMainPhoto){
+                    $storedMainPhoto=trim((string)$storedMainPhoto);
+                    if($storedMainPhoto!=='')$selectedMarketplaceMainPhotos[]=$storedMainPhoto;
+                }
+            } catch(Throwable $mainPhotoLoadError) {
+                $selectedMarketplaceMainPhotos=[];
+            }
+            $legacyMainPhoto=trim((string)($selectedMarketplaceProduct['photo_path']??''));
+            if($legacyMainPhoto!==''&&!in_array($legacyMainPhoto,$selectedMarketplaceMainPhotos,true))array_unshift($selectedMarketplaceMainPhotos,$legacyMainPhoto);
+            $variationStockStmt=$pdo->prepare("SELECT v.id,v.variation_label,v.photo_path,COALESCE(i.stock_on_hand,0) AS stock_on_hand,COALESCE(i.sold,0) AS sold,COALESCE(i.on_order_stock,0) AS on_order_stock,COALESCE(i.latest_stock_status,'') AS latest_stock_status FROM marketplace_product_variations v LEFT JOIN (SELECT variation_id,SUM(COALESCE(stock_on_hand,0)) AS stock_on_hand,SUM(COALESCE(sold,0)) AS sold,SUM(COALESCE(on_order_stock,0)) AS on_order_stock,SUBSTRING_INDEX(GROUP_CONCAT(stock_status ORDER BY updated_at DESC,id DESC SEPARATOR ','),',',1) AS latest_stock_status FROM marketplace_inventory WHERE variation_id IS NOT NULL GROUP BY variation_id) i ON i.variation_id=v.id WHERE v.product_id=? ORDER BY v.sort_order,v.id");
+            $variationStockStmt->execute([(int)$selectedMarketplaceProduct['id']]);
+            $selectedMarketplaceVariations=$variationStockStmt->fetchAll(PDO::FETCH_ASSOC);
+            if (!$selectedMarketplaceVariations) {
+                $standardStockStmt=$pdo->prepare("SELECT COALESCE(SUM(stock_on_hand),0) AS stock_on_hand,COALESCE(SUM(sold),0) AS sold,COALESCE(SUM(on_order_stock),0) AS on_order_stock,SUBSTRING_INDEX(GROUP_CONCAT(stock_status ORDER BY updated_at DESC,id DESC SEPARATOR ','),',',1) AS latest_stock_status FROM marketplace_inventory WHERE product_id=? AND variation_id IS NULL");
+                $standardStockStmt->execute([(int)$selectedMarketplaceProduct['id']]);
+                $standardStock=$standardStockStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+                $selectedMarketplaceVariations=[['id'=>0,'variation_label'=>'Standard','photo_path'=>'','stock_on_hand'=>$standardStock['stock_on_hand']??0,'sold'=>$standardStock['sold']??0,'on_order_stock'=>$standardStock['on_order_stock']??0,'latest_stock_status'=>$standardStock['latest_stock_status']??'']];
+            }
+            foreach($selectedMarketplaceVariations as &$variationStock){
+                $stock=max(0,(float)($variationStock['stock_on_hand']??0));$sold=max(0,(float)($variationStock['sold']??0));$onOrder=max(0,(float)($variationStock['on_order_stock']??0));$remaining=max(0,$stock-$sold);$manualStatus=trim((string)($variationStock['latest_stock_status']??''));
+                if(in_array($manualStatus,['Reserved','Expired','Damaged','Quarantined'],true))$variationStock['stock_status']=$manualStatus;
+                elseif($stock<=0&&$onOrder>0)$variationStock['stock_status']='In Transit';
+                elseif($stock<=0)$variationStock['stock_status']='Out of Stock';
+                elseif($remaining>0)$variationStock['stock_status']='Available';
+                else $variationStock['stock_status']='On Hand';
+                $variationStock['remaining_stock']=$remaining;
+            }
+            unset($variationStock);
+        }
     }
 }
 $sql = "SELECT c.*, cat.name AS category_name, cat.slug AS category_slug, sub.name AS subcategory_name, u.full_name FROM content c JOIN categories cat ON cat.id=c.category_id LEFT JOIN categories sub ON sub.id=c.subcategory_id JOIN users u ON u.id=c.owner_id WHERE c.status='published' AND cat.is_active=1";
@@ -830,15 +1065,168 @@ if ($isCreatorSignedIn) {
 <?php endif; ?>
 
 <?php if ($moduleView && !$activeForumPanel): ?>
-<section class="section module-page-head<?= $moduleSlug === 'marketplace' ? ' marketplace-module-page-head' : '' ?>"><div class="wrap">
-  <p class="eyebrow"><?= $moduleSlug === 'marketplace' ? 'DISCOVER · SUPPORT · SHOP LOCAL' : 'EXPLORE THE MODULE' ?></p>
-  <h1><?= $moduleSlug === 'marketplace' ? 'ZC Marketplace' : e((string)($activeModule['name'] ?? 'Module not found')) ?></h1>
-  <?php if ($activeModule && trim((string)$activeModule['description']) !== ''): ?><p class="muted"><?=e($moduleSlug === 'marketplace' ? ($isCreatorSignedIn ? 'Discover products, local makers, services and listings. Select a product to view its details.' : 'Explore products and offerings from the Zamboanga community. Find something you love and support local creativity and enterprise. Sign in is required to open a product.') : (string)$activeModule['description'])?></p><?php endif; ?>
-  <?php if ($moduleSlug !== 'marketplace'): ?><p><a class="btn light" href="index.php#modules">← Back to Explore modules</a></p><?php endif; ?>
+<section class="section module-page-head<?= $moduleSlug === 'marketplace' ? ' marketplace-module-page-head' : '' ?><?= $shoppingCartView ? ' shopping-cart-module-page-head' : '' ?>"><div class="wrap">
+  <?php if ($shoppingCartView): ?>
+  <p class="eyebrow">ZC Marketplace · Shopping Cart</p>
+  <h1>My Shopping Cart</h1>
+  <?php elseif ($moduleSlug === 'marketplace'): ?>
+  <p class="eyebrow">DISCOVER · SUPPORT · SHOP LOCAL</p>
+  <h1>ZC Marketplace</h1>
+  <?php if ($activeModule && trim((string)$activeModule['description']) !== ''): ?><p class="muted"><?=e($isCreatorSignedIn ? 'Discover products, local makers, services and listings. Select a product to view its details.' : 'Explore products and offerings from the Zamboanga community. Find something you love and support local creativity and enterprise. Sign in is required to open a product.')?></p><?php endif; ?>
+  <?php else: ?>
+  <p class="eyebrow">EXPLORE THE MODULE</p>
+  <h1><?=e((string)($activeModule['name'] ?? 'Module not found'))?></h1>
+  <?php if ($activeModule && trim((string)$activeModule['description']) !== ''): ?><p class="muted"><?=e((string)$activeModule['description'])?></p><?php endif; ?>
+  <?php endif; ?>
+  <?php if ($moduleSlug !== 'marketplace' && !$shoppingCartView): ?><p><a class="btn light" href="index.php#modules">← Back to Explore modules</a></p><?php endif; ?>
 </div></section>
 <?php endif; ?>
 
-<?php if ($moduleView && $moduleSlug === 'marketplace' && !$activeForumPanel): ?>
+<?php if ($shoppingCartView): ?>
+<style>
+.shopping-cart-module-page-head{padding-bottom:8px}
+.zc-shopping-cart-section{padding-top:12px}
+.zc-shopping-cart-table-wrap{overflow-x:auto;border:1px solid rgba(235,205,177,.2);border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025));box-shadow:0 16px 36px rgba(0,0,0,.2)}
+.zc-shopping-cart-table{width:100%;border-collapse:collapse;min-width:680px;color:#f8edf0}
+.zc-shopping-cart-table th,.zc-shopping-cart-table td{padding:15px 16px;border-bottom:1px solid rgba(235,205,177,.13);text-align:left;vertical-align:middle}
+.zc-shopping-cart-table th{background:rgba(94,27,46,.48);color:#e9c9a0;font-size:11px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}
+.zc-shopping-cart-table tbody tr:last-child td{border-bottom:0}
+.zc-shopping-cart-product{display:flex;align-items:center;gap:14px;min-width:250px}
+.zc-shopping-cart-product img,.zc-shopping-cart-product-placeholder{width:68px;height:68px;flex:0 0 68px;border-radius:9px;object-fit:cover;background:rgba(255,255,255,.07);border:1px solid rgba(235,205,177,.15)}
+.zc-shopping-cart-product-placeholder{display:grid;place-items:center;color:#d6b88e;font-size:24px}
+.zc-shopping-cart-product-name{font-size:13px;font-weight:800;color:#fff4e8}
+.zc-shopping-cart-product-meta{display:block;margin-top:5px;color:#cbb9bf;font-size:11px}
+.zc-shopping-cart-quantity{width:70px;min-width:70px;max-width:70px;height:36px;padding:0 8px;border:1px solid rgba(226,174,111,.35);border-radius:7px;background:#171116;color:#fff4e8;font:600 12px Arial,sans-serif}
+.zc-shopping-cart-unit-price{font-size:13px;font-weight:800;color:#f4d7a6;white-space:nowrap}
+.zc-shopping-cart-remove{border:1px solid rgba(184,50,63,.42);border-radius:7px;background:rgba(184,50,63,.13);color:#f1a8b2;padding:8px 12px;font:700 11px Arial,sans-serif;cursor:pointer}
+.zc-shopping-cart-remove:hover{background:rgba(184,50,63,.28)}
+.zc-shopping-cart-empty{padding:42px 18px;text-align:center;color:#d9c6cb}
+.zc-shopping-cart-empty strong{display:block;margin-bottom:8px;color:#fff4e8;font-size:17px}
+.zc-shopping-cart-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap}
+ .zc-shopping-cart-summary{display:flex;flex-direction:column;align-items:stretch;gap:9px;margin-top:18px;padding:17px 20px;border:1px solid rgba(226,174,111,.32);border-radius:12px;background:linear-gradient(135deg,rgba(94,27,46,.42),rgba(255,255,255,.035));color:#f8edf0}.zc-shopping-cart-summary-line{display:flex;align-items:center;justify-content:flex-end;gap:14px}.zc-shopping-cart-retail-amount{font-size:14px;font-weight:700;color:#c8b9b9;text-decoration:line-through;text-decoration-thickness:1.5px}.zc-shopping-cart-discount-amount{font-size:14px;font-weight:800;color:#f2bd83}.zc-shopping-cart-summary-grand{border-top:1px solid rgba(226,174,111,.24);padding-top:10px;margin-top:3px}
+.zc-shopping-cart-summary-label{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#e9c9a0}
+.zc-shopping-cart-total-amount{font-size:22px;font-weight:900;color:#fff4e8;white-space:nowrap}
+.zc-shopping-cart-seller-row td{padding:12px 16px!important;background:rgba(111,43,62,.35);color:#f0d3b2;font-size:12px;font-weight:800;letter-spacing:.03em;border-top:1px solid rgba(235,205,177,.18)}
+@media(max-width:600px){.zc-shopping-cart-summary{justify-content:space-between;padding:14px}.zc-shopping-cart-summary-line{justify-content:space-between}.zc-shopping-cart-total-amount{font-size:18px}}
+.zc-shopping-cart-continue{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border:1px solid rgba(226,174,111,.4);border-radius:8px;color:#f5dfc3;text-decoration:none;font-size:11px;font-weight:700}
+@media(max-width:600px){.zc-shopping-cart-table th,.zc-shopping-cart-table td{padding:11px 10px}.zc-shopping-cart-product{gap:9px}.zc-shopping-cart-product img,.zc-shopping-cart-product-placeholder{width:54px;height:54px;flex-basis:54px}}
+</style>
+<section class="section zc-shopping-cart-section"><div class="wrap">
+<div class="zc-shopping-cart-table-wrap">
+<table class="zc-shopping-cart-table">
+<thead><tr><th><input type="checkbox" id="zc-shopping-cart-select-all" aria-label="Select all products"></th><th>Products</th><th>Quantity</th><th>Unit Price</th><th>Actions</th></tr></thead>
+<tbody id="zc-shopping-cart-page-items">
+<?php if (!$shoppingCartRenderItems): ?><tr><td colspan="5"><div class="zc-shopping-cart-empty"><strong>Your shopping cart is empty.</strong>Browse ZC Marketplace and add products to your cart.</div></td></tr>
+<?php else: foreach ($shoppingCartRenderItems as $cartItem): ?>
+<tr>
+<td><input type="checkbox" class="zc-shopping-cart-row-select" aria-label="Select <?=e((string)($cartItem['name'] ?? 'product'))?>"></td>
+<td><div class="zc-shopping-cart-product"><?php if (!empty($cartItem['photo'])): ?><img src="<?=e((string)$cartItem['photo'])?>" alt="<?=e((string)($cartItem['name'] ?? 'Product photo'))?>"><?php else: ?><span class="zc-shopping-cart-product-placeholder">◇</span><?php endif; ?><div><div class="zc-shopping-cart-product-name"><?=e((string)($cartItem['name'] ?? 'Marketplace product'))?></div><?php $cartMeta = array_filter([(string)($cartItem['brand'] ?? ''),(string)($cartItem['model'] ?? '')]); if ($cartMeta): ?><span class="zc-shopping-cart-product-meta"><?=e(implode(' · ', $cartMeta))?></span><?php endif; ?><?php if (!empty($cartItem['variationLabel'])): ?><span class="zc-shopping-cart-product-meta"><?=e((string)$cartItem['variationLabel'])?></span><?php endif; ?><?php if (!empty($cartItem['availabilityMessage'])): ?><span class="zc-shopping-cart-product-meta" style="color:#f2bd83;font-weight:800"><?=e((string)$cartItem['availabilityMessage'])?></span><?php endif; ?></div></div></td>
+<td><input class="zc-shopping-cart-quantity" type="number" min="1" max="<?=max(0,(int)($cartItem['stockRemaining'] ?? 9999))?>" value="<?=max(1,(int)($cartItem['quantity'] ?? 1))?>" aria-label="Quantity" <?=((int)($cartItem['stockRemaining'] ?? 1) < 1 || !empty($cartItem['productUnavailable']))?'disabled':''?>></td>
+<td class="zc-shopping-cart-unit-price">₱<?=number_format((float)($cartItem['unitPrice'] ?? 0),2)?></td>
+<td><button type="button" class="zc-shopping-cart-remove" disabled title="Cart controls will load shortly">Remove</button></td>
+</tr>
+<?php endforeach; endif; ?>
+</tbody>
+</table>
+</div>
+<div class="zc-shopping-cart-summary"><div class="zc-shopping-cart-summary-line"><span class="zc-shopping-cart-summary-label">Retail Price</span><strong class="zc-shopping-cart-retail-amount" id="zc-shopping-cart-retail-amount">₱<?=number_format($shoppingCartInitialRetail, 2)?></strong></div><div class="zc-shopping-cart-summary-line"><span class="zc-shopping-cart-summary-label">Discounts</span><strong class="zc-shopping-cart-discount-amount" id="zc-shopping-cart-discount-amount">−₱<?=number_format($shoppingCartInitialDiscount, 2)?></strong></div><div class="zc-shopping-cart-summary-line zc-shopping-cart-summary-grand"><span class="zc-shopping-cart-summary-label">Total Amount</span><strong class="zc-shopping-cart-total-amount" id="zc-shopping-cart-total-amount">₱<?=number_format($shoppingCartInitialTotal, 2)?></strong></div></div>
+<div class="zc-shopping-cart-footer"><a class="zc-shopping-cart-continue" href="index.php?session_context=creator&amp;module=marketplace">Continue Shopping</a></div>
+</div></section>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+ const body=document.getElementById('zc-shopping-cart-page-items');
+ const selectAll=document.getElementById('zc-shopping-cart-select-all');
+ if(!body||!selectAll)return;
+ const cartStorageKey='zcMarketplaceCart';
+ const readStoredCart=()=>{
+  const read=storage=>{try{const raw=storage.getItem(cartStorageKey);if(raw===null)return null;const value=JSON.parse(raw);return Array.isArray(value)?value:null;}catch(error){return null;}};
+  const localCart=read(window.localStorage);
+  const sessionStorageCart=read(window.sessionStorage);
+  if(localCart&&localCart.length)return localCart;
+  if(sessionStorageCart&&sessionStorageCart.length)return sessionStorageCart;
+  return localCart||sessionStorageCart||[];
+ };
+ const writeStoredCart=items=>{
+  const value=JSON.stringify(items);
+  try{window.localStorage.setItem(cartStorageKey,value);}catch(error){}
+  try{window.sessionStorage.setItem(cartStorageKey,value);}catch(error){}
+ };
+ const databaseCart=<?=json_encode($marketplaceCanonicalCartItems,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
+ const sessionCart=<?=json_encode($marketplaceCanonicalCartItems,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
+ const hasSessionCart=<?=array_key_exists('zc_marketplace_cart', $_SESSION) ? 'true' : 'false'?>;
+ const mergeCartItems=(serverItems,browserItems)=>{
+  const merged=new Map();
+  (Array.isArray(browserItems)?browserItems:[]).forEach(item=>{
+   if(!item||item.id===undefined||item.id===null)return;
+   merged.set(String(item.id)+'|'+String(item.variationId??''),item);
+  });
+  (Array.isArray(serverItems)?serverItems:[]).forEach(item=>{
+   if(!item||item.id===undefined||item.id===null)return;
+   const key=String(item.id)+'|'+String(item.variationId??'');
+   const previous=merged.get(key);
+   merged.set(key,previous?{...item,quantity:Math.max(1,Number(previous.quantity)||Number(item.quantity)||1)}:item);
+  });
+  return Array.from(merged.values());
+ };
+ let cart=mergeCartItems(databaseCart,mergeCartItems(sessionCart,readStoredCart()));
+ const numericAmount=value=>{const parsed=Number(String(value??0).replace(/[^0-9.\\-]/g,''));return Number.isFinite(parsed)?Math.max(0,parsed):0;};
+ const money=value=>'₱'+numericAmount(value).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const persist=()=>{
+  writeStoredCart(cart);
+  try{const xhr=new XMLHttpRequest();xhr.open('POST','index.php?session_context=creator&zc_cart_action=save',false);xhr.setRequestHeader('Content-Type','application/json');xhr.send(JSON.stringify({items:cart}));}catch(error){}
+ };
+ const serverSellerMap=<?=json_encode($shoppingCartSellerMap,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
+ const retailAmountNode=document.getElementById('zc-shopping-cart-retail-amount');
+ const discountAmountNode=document.getElementById('zc-shopping-cart-discount-amount');
+ const totalAmountNode=document.getElementById('zc-shopping-cart-total-amount');
+ const render=()=>{
+  body.replaceChildren();
+  let grandTotal=0,retailTotal=0,discountTotal=0;
+  cart.forEach(item=>{const quantity=Math.max(1,Math.min(9999,Math.floor(Number(item.quantity)||1)));const selling=numericAmount(item.unitPrice);const retail=Math.max(selling,numericAmount(item.retailPrice??selling));retailTotal+=retail*quantity;discountTotal+=(retail-selling)*quantity;grandTotal+=selling*quantity;});
+  if(retailAmountNode)retailAmountNode.textContent=money(retailTotal);
+  if(discountAmountNode)discountAmountNode.textContent='−'+money(discountTotal);
+  if(totalAmountNode)totalAmountNode.textContent=money(grandTotal);
+  if(!cart.length){const row=document.createElement('tr'),cell=document.createElement('td'),empty=document.createElement('div');cell.colSpan=5;empty.className='zc-shopping-cart-empty';const title=document.createElement('strong');title.textContent='Your shopping cart is empty.';empty.append(title,document.createTextNode('Browse ZC Marketplace and add products to your cart.'));cell.append(empty);row.append(cell);body.append(row);selectAll.checked=false;selectAll.indeterminate=false;return;}
+  const groups=new Map();
+  cart.forEach((item,index)=>{
+   const resolved=serverSellerMap[String(item.id)]||{};
+   const sellerId=String(resolved.sellerAccountId||item.sellerAccountId||'0');
+   const sellerName=String(resolved.sellerName||item.sellerName||'Seller not assigned');
+   const key=sellerId+'|'+sellerName;
+   if(!groups.has(key))groups.set(key,{name:sellerName,items:[]});
+   groups.get(key).items.push({item,index});
+  });
+  groups.forEach(group=>{
+   const heading=document.createElement('tr');heading.className='zc-shopping-cart-seller-row';const headingCell=document.createElement('td');headingCell.colSpan=5;headingCell.textContent='Seller: '+group.name;heading.append(headingCell);body.append(heading);
+   group.items.forEach(({item,index})=>{
+    const row=document.createElement('tr'),selectCell=document.createElement('td'),productCell=document.createElement('td'),quantityCell=document.createElement('td'),priceCell=document.createElement('td'),actionCell=document.createElement('td');
+    const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.className='zc-shopping-cart-row-select';checkbox.setAttribute('aria-label','Select '+(item.name||'product'));selectCell.append(checkbox);
+    const product=document.createElement('div');product.className='zc-shopping-cart-product';
+    if(item.photo){const img=document.createElement('img');img.src=item.photo;img.alt=item.name||'Product photo';product.append(img);}else{const placeholder=document.createElement('span');placeholder.className='zc-shopping-cart-product-placeholder';placeholder.textContent='◇';product.append(placeholder);}
+    const details=document.createElement('div'),name=document.createElement('div');name.className='zc-shopping-cart-product-name';name.textContent=item.name||'Marketplace product';details.append(name);
+    const meta=[item.brand,item.model].filter(Boolean).join(' · ');if(meta){const small=document.createElement('span');small.className='zc-shopping-cart-product-meta';small.textContent=meta;details.append(small);}
+    if(item.variationLabel){const variation=document.createElement('span');variation.className='zc-shopping-cart-product-meta';variation.textContent='Variation: '+item.variationLabel;details.append(variation);}
+    if(item.availabilityMessage){const availability=document.createElement('span');availability.className='zc-shopping-cart-product-meta';availability.style.color='#f2bd83';availability.style.fontWeight='800';availability.textContent=item.availabilityMessage;details.append(availability);}
+    product.append(details);productCell.append(product);
+    const quantity=document.createElement('input');quantity.type='number';quantity.min='1';quantity.step='1';quantity.className='zc-shopping-cart-quantity';quantity.value=String(Math.max(1,Math.floor(Number(item.quantity)||1)));quantity.setAttribute('aria-label','Quantity for '+(item.name||'product'));
+    if(Number.isFinite(Number(item.stockRemaining))){quantity.max=String(Math.max(0,Math.floor(Number(item.stockRemaining))));if(Number(item.stockRemaining)<1)quantity.disabled=true;}
+    quantity.addEventListener('change',function(){let value=Math.max(1,Math.floor(Number(quantity.value)||1));if(Number.isFinite(Number(item.stockRemaining)))value=Math.min(value,Math.max(1,Math.floor(Number(item.stockRemaining))));cart[index].quantity=value;persist();render();});quantityCell.append(quantity);
+    const price=document.createElement('span');price.className='zc-shopping-cart-unit-price';price.textContent=money(item.unitPrice);priceCell.append(price);
+    const remove=document.createElement('button');remove.type='button';remove.className='zc-shopping-cart-remove';remove.textContent='Remove';remove.addEventListener('click',function(){cart.splice(index,1);persist();render();});actionCell.append(remove);
+    row.append(selectCell,productCell,quantityCell,priceCell,actionCell);body.append(row);
+   });
+  });
+  const updateSelection=()=>{const checks=Array.from(body.querySelectorAll('.zc-shopping-cart-row-select'));const selected=checks.filter(check=>check.checked).length;selectAll.checked=checks.length>0&&selected===checks.length;selectAll.indeterminate=selected>0&&selected<checks.length;};
+  body.querySelectorAll('.zc-shopping-cart-row-select').forEach(check=>check.addEventListener('change',updateSelection));updateSelection();
+ }
+ };
+ selectAll.addEventListener('change',function(){body.querySelectorAll('.zc-shopping-cart-row-select').forEach(check=>check.checked=selectAll.checked);selectAll.indeterminate=false;});
+ render();
+});
+</script>
+<?php endif; ?>
+
+<?php if ($moduleView && $moduleSlug === 'marketplace' && !$activeForumPanel && !$shoppingCartView): ?>
 <style id="zc-marketplace-product-page-styles">
 .module-page-head.marketplace-module-page-head{padding-bottom:0}
 .zc-marketplace-product-section{padding-top:12px}
@@ -890,7 +1278,7 @@ if ($isCreatorSignedIn) {
 .zc-marketplace-cart-item{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.09)}
 .zc-marketplace-cart-item img,.zc-marketplace-cart-thumb{width:48px;height:48px;object-fit:cover;border-radius:8px;background:#3a2029}
 .zc-marketplace-cart-item-name{overflow:hidden;color:#fff4e8;font-size:12px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
-.zc-marketplace-cart-item-qty{margin-top:4px;color:#c7b7bd;font-size:10px}
+.zc-marketplace-cart-item-qty{margin-top:4px;color:#c7b7bd;font-size:10px}.zc-marketplace-cart-item-side{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:5px;min-width:76px;text-align:right}.zc-marketplace-cart-item-price{color:#f2d7aa;font-size:11px;font-weight:700;white-space:nowrap}.zc-marketplace-cart-item-qty{margin:0;color:#c7b7bd;font-size:10px;white-space:nowrap}.zc-marketplace-cart-view{display:flex;align-items:center;justify-content:center;width:100%;min-height:38px;margin-top:12px;padding:9px 12px;box-sizing:border-box;border:1px solid #d6a36b;border-radius:8px;background:linear-gradient(135deg,#9f263d,#68182d);color:#fff;font:700 11px Arial,sans-serif;text-decoration:none;cursor:pointer}.zc-marketplace-cart-view:hover{background:linear-gradient(135deg,#b8324b,#7b1e36)}
 .zc-marketplace-cart-remove{border:0;background:none;color:#e49aa5;font-size:11px;cursor:pointer}
 .zc-marketplace-product-card{position:relative}
 .zc-marketplace-product-card-link{display:flex;flex-direction:column;min-width:0;flex:1;color:inherit;text-decoration:none}
@@ -920,6 +1308,7 @@ if ($isCreatorSignedIn) {
 .zc-marketplace-product-description{color:#d2c3c8;line-height:1.8;white-space:pre-wrap}
 .zc-marketplace-product-detail dl{display:grid;grid-template-columns:130px 1fr;gap:9px 14px;font-size:12px}
 .zc-marketplace-product-detail dt{color:#d8b477;font-weight:700}.zc-marketplace-product-detail dd{margin:0;color:#f4e9ed}
+.zc-marketplace-detail-main-photo{position:relative;width:100%;height:440px;min-height:440px;display:flex;align-items:center;justify-content:center;background:#0c0a0d;border-radius:10px;overflow:hidden}.zc-marketplace-detail-main-photo img{width:100%;height:100%;max-height:none;object-fit:contain;border-radius:10px;background:#0c0a0d}.zc-marketplace-carousel-nav{position:absolute!important;top:50%!important;z-index:5;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;padding:0!important;margin:0!important;display:flex;align-items:center;justify-content:center;transform:translateY(-50%)!important;translate:none!important;scale:none!important;rotate:none!important;border:1px solid rgba(255,255,255,.3);border-radius:50%;background:rgba(15,10,14,.78);color:#fff;font:700 24px Ubuntu,Arial,sans-serif;line-height:1;cursor:pointer;transition:background .18s,border-color .18s,color .18s!important;animation:none!important;box-shadow:none!important}.zc-marketplace-carousel-nav:hover,.zc-marketplace-carousel-nav:focus,.zc-marketplace-carousel-nav:active{position:absolute!important;top:50%!important;transform:translateY(-50%)!important;translate:none!important;scale:none!important;rotate:none!important;animation:none!important;box-shadow:none!important}.zc-marketplace-carousel-nav:hover{background:rgba(120,199,237,.9);border-color:#b8e9ff;color:#101820}.zc-marketplace-carousel-nav:focus-visible{outline:2px solid #8ccce9;outline-offset:3px}.zc-marketplace-carousel-prev{left:12px}.zc-marketplace-carousel-next{right:12px}.zc-marketplace-detail-gallery{display:flex;flex-direction:column;gap:10px;min-width:0}.zc-marketplace-detail-thumbnails{display:flex;gap:8px;overflow-x:auto;padding:2px 1px 8px;scrollbar-width:thin}.zc-marketplace-detail-thumbnail{position:relative;display:flex;flex:0 0 66px;flex-direction:column;gap:4px;align-items:center;justify-content:flex-start;width:66px;min-height:66px;padding:4px;border:1px solid rgba(216,180,119,.28);border-radius:8px;background:rgba(255,255,255,.045);color:#e8dce0;font:10px Ubuntu,Arial,sans-serif;cursor:pointer}.zc-marketplace-detail-thumbnail img{display:block;width:54px;height:50px;max-height:50px;object-fit:cover;border-radius:5px;background:#0c0a0d}.zc-marketplace-detail-thumbnail span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.zc-marketplace-detail-thumbnail.is-active{border-color:#78c7ed;background:rgba(91,184,224,.2);box-shadow:0 0 0 1px rgba(120,199,237,.2)}.zc-marketplace-detail-thumbnail:focus-visible{outline:2px solid #8ccce9;outline-offset:2px}.zc-marketplace-variation-picker{margin:18px 0}.zc-marketplace-variation-picker>strong{display:block;color:#fff4e8;font-size:13px;margin-bottom:10px}.zc-marketplace-variation-options{display:flex;flex-wrap:wrap;gap:9px}.zc-marketplace-variation-option{display:flex;align-items:center;gap:8px;min-height:42px;padding:7px 11px;border:1px solid rgba(216,180,119,.28);border-radius:8px;background:rgba(255,255,255,.045);color:#f4e9ed;font:600 12px Ubuntu,Arial,sans-serif;cursor:pointer;transition:border-color .18s,background .18s,transform .18s}.zc-marketplace-variation-option:hover{border-color:#8ccce9;background:rgba(91,184,224,.12)}.zc-marketplace-variation-option.is-active{border-color:#78c7ed;background:rgba(91,184,224,.2);color:#d9f5ff;box-shadow:0 0 0 1px rgba(120,199,237,.2)}.zc-marketplace-variation-option img{width:30px;height:30px;object-fit:cover;border-radius:5px;background:#0c0a0d}.zc-marketplace-variation-option:focus-visible{outline:2px solid #8ccce9;outline-offset:2px}.zc-marketplace-add-cart:disabled{opacity:.48;cursor:not-allowed;filter:grayscale(.25)}
 .zc-marketplace-detail-stock{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:18px 0;padding:13px 15px;border:1px solid rgba(216,180,119,.25);border-radius:10px;background:rgba(255,255,255,.045)}
 .zc-marketplace-detail-stock>div{display:flex;flex-direction:column;gap:4px}.zc-marketplace-stock-label{color:#cbb9bf;font-size:11px}.zc-marketplace-detail-stock strong{color:#fff4e8;font-size:20px;font-weight:800}
 .zc-marketplace-detail-status{display:inline-flex;align-items:center;justify-content:center;padding:6px 10px;border-radius:6px;font-size:11px;font-weight:800;white-space:nowrap;background:#9ca3af;color:#202124}
@@ -930,7 +1319,7 @@ if ($isCreatorSignedIn) {
 @media(max-width:760px){.zc-marketplace-products{grid-template-columns:repeat(3,minmax(0,1fr))}.zc-marketplace-product-detail{grid-template-columns:1fr}}
 @media(max-width:520px){.zc-marketplace-products{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.zc-marketplace-product-photo{height:125px}.zc-marketplace-product-info{padding:10px}.zc-marketplace-product-info h2{font-size:16px}.zc-marketplace-product-detail{padding:16px}}
 </style>
-<script>window.zcMarketplaceSearchRecords=<?=json_encode(array_map(static function(array $product): array { $signed=isset($_SESSION['user'])&&is_array($_SESSION['user'])&&(string)($_SESSION['user']['role']??'')==='creator';$id=(int)$product['id'];return ['id'=>$id,'name'=>(string)$product['product_name'],'brand'=>(string)($product['brand']??''),'model'=>(string)($product['model']??''),'category'=>(string)($product['category_name']??''),'photo'=>!empty($product['photo_path'])?'public/'.ltrim((string)$product['photo_path'],'/'):'','search'=>mb_strtolower(trim((string)$product['product_name'].' '.(string)($product['brand']??'').' '.(string)($product['model']??'').' '.(string)($product['category_name']??'').' '.(string)($product['description']??''))),'href'=>$signed?'index.php?session_context=creator&module=marketplace&product_id='.$id:'index.php?module=marketplace&product_id='.$id.'#sign-in-modal'];},$marketplaceProducts),JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT)?>;</script>
+<script>window.zcMarketplaceSearchRecords=<?=json_encode(array_map(static function(array $product): array { $signed=isset($_SESSION['user'])&&is_array($_SESSION['user'])&&(string)($_SESSION['user']['role']??'')==='creator';$id=(int)$product['id'];return ['id'=>$id,'name'=>(string)$product['product_name'],'brand'=>(string)($product['brand']??''),'model'=>(string)($product['model']??''),'category'=>(string)($product['category_name']??''),'photo'=>!empty($product['photo_path'])?'public/'.ltrim((string)$product['photo_path'],'/'):'','search'=>mb_strtolower(trim((string)$product['product_name'].' '.(string)($product['brand']??'').' '.(string)($product['model']??'').' '.(string)($product['category_name']??'').' '.(string)($product['description']??''))),'href'=>$signed?'index.php?session_context=creator&module=marketplace&product_id='.md5((string)$id):'index.php?module=marketplace&product_id='.md5((string)$id).'#sign-in-modal'];},$marketplaceProducts),JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT)?>;</script>
 <script>
 document.addEventListener('DOMContentLoaded',function(){
  const panel=document.querySelector('.zc-marketplace-category-panel');
@@ -942,8 +1331,37 @@ document.addEventListener('DOMContentLoaded',function(){
  const cartItems=document.getElementById('zc-marketplace-cart-items');
  const cartClear=document.getElementById('zc-marketplace-cart-clear');
  let activeCategory='all';
- let cart=[];
- try{cart=JSON.parse(localStorage.getItem('zcMarketplaceCart')||'[]');if(!Array.isArray(cart))cart=[];}catch(error){cart=[];}
+ const cartStorageKey='zcMarketplaceCart';
+ const readStoredCart=()=>{
+  const read=storage=>{try{const raw=storage.getItem(cartStorageKey);if(raw===null)return null;const value=JSON.parse(raw);return Array.isArray(value)?value:null;}catch(error){return null;}};
+  const localCart=read(window.localStorage);
+  const sessionStorageCart=read(window.sessionStorage);
+  if(localCart&&localCart.length)return localCart;
+  if(sessionStorageCart&&sessionStorageCart.length)return sessionStorageCart;
+  return localCart||sessionStorageCart||[];
+ };
+ const writeStoredCart=items=>{
+  const value=JSON.stringify(items);
+  try{window.localStorage.setItem(cartStorageKey,value);}catch(error){}
+  try{window.sessionStorage.setItem(cartStorageKey,value);}catch(error){}
+ };
+ const sessionCart=<?=json_encode(array_values(array_filter((array)($_SESSION['zc_marketplace_cart'] ?? []), 'is_array')),JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
+ const hasSessionCart=<?=array_key_exists('zc_marketplace_cart', $_SESSION) ? 'true' : 'false'?>;
+ const mergeCartItems=(serverItems,browserItems)=>{
+  const merged=new Map();
+  (Array.isArray(browserItems)?browserItems:[]).forEach(item=>{
+   if(!item||item.id===undefined||item.id===null)return;
+   merged.set(String(item.id)+'|'+String(item.variationId??''),item);
+  });
+  (Array.isArray(serverItems)?serverItems:[]).forEach(item=>{
+   if(!item||item.id===undefined||item.id===null)return;
+   const key=String(item.id)+'|'+String(item.variationId??'');
+   const previous=merged.get(key);
+   merged.set(key,previous?{...previous,...item,quantity:Math.max(1,Number(item.quantity)||Number(previous.quantity)||1)}:item);
+  });
+  return Array.from(merged.values());
+ };
+ let cart=mergeCartItems(sessionCart,readStoredCart());
  const noResults=document.createElement('div');
  noResults.className='zc-marketplace-no-results';
  noResults.textContent='No products match your search.';
@@ -978,15 +1396,43 @@ document.addEventListener('DOMContentLoaded',function(){
  if(searchButton)searchButton.addEventListener('click',submitProductSearch);
  document.addEventListener('click',function(event){if(suggestions&&!event.target.closest('.zc-marketplace-search'))suggestions.hidden=true;});
  if(new URLSearchParams(window.location.search).has('search'))applyProductFilters(new URLSearchParams(window.location.search).get('search'));
- function saveCart(){try{localStorage.setItem('zcMarketplaceCart',JSON.stringify(cart));}catch(error){}}
+ function saveCart(){
+  writeStoredCart(cart);
+  try{const xhr=new XMLHttpRequest();xhr.open('POST','index.php?session_context=creator&zc_cart_action=save',false);xhr.setRequestHeader('Content-Type','application/json');xhr.send(JSON.stringify({items:cart}));}catch(error){}
+ }
+ const variationOptions=document.querySelectorAll('[data-marketplace-variation]');
+ if(variationOptions.length){
+  const stockBox=document.getElementById('zc-marketplace-detail-stock');const remainingNode=document.getElementById('zc-marketplace-detail-remaining');const statusNode=document.getElementById('zc-marketplace-detail-status');const quantityInput=document.getElementById('zc-marketplace-detail-quantity');const detailCartButton=document.querySelector('[data-detail-cart] .zc-marketplace-add-cart');const photoContainer=document.getElementById('zc-marketplace-detail-main-photo');
+  let carouselImage=document.getElementById('zc-marketplace-detail-carousel-image');const galleryThumbnails=Array.from(document.querySelectorAll('[data-gallery-photo]'));let galleryIndex=Math.max(0,galleryThumbnails.findIndex(function(thumb){return thumb.dataset.galleryPhoto===carouselImage?.getAttribute('src');}));
+  const showGalleryIndex=function(index){if(!galleryThumbnails.length)return;galleryIndex=(index+galleryThumbnails.length)%galleryThumbnails.length;const thumb=galleryThumbnails[galleryIndex];const photo=thumb.dataset.galleryPhoto||'';if(photo){let image=document.getElementById('zc-marketplace-detail-carousel-image');if(!image){image=document.createElement('img');image.id='zc-marketplace-detail-carousel-image';image.alt=document.querySelector('.zc-marketplace-product-detail h2')?.textContent||'Product photo';photoContainer?.querySelector('#zc-marketplace-carousel-placeholder')?.remove();photoContainer?.prepend(image);}image.src=photo;}galleryThumbnails.forEach(function(item,i){item.classList.toggle('is-active',i===galleryIndex);});if(thumb.dataset.galleryKind==='variation'){const matchingVariation=Array.from(variationOptions).find(function(item){return item.dataset.variationId===thumb.dataset.variationId;});if(matchingVariation&&!matchingVariation.classList.contains('is-active'))matchingVariation.click();}};
+  const showGalleryPhoto=function(photo){const index=galleryThumbnails.findIndex(function(thumb){return thumb.dataset.galleryPhoto===photo;});if(index>=0)showGalleryIndex(index);};
+  galleryThumbnails.forEach(function(thumb,index){thumb.addEventListener('click',function(){showGalleryIndex(index);});});
+  document.querySelector('[data-gallery-prev]')?.addEventListener('click',function(){showGalleryIndex(galleryIndex-1);});
+  document.querySelector('[data-gallery-next]')?.addEventListener('click',function(){showGalleryIndex(galleryIndex+1);});
+  document.addEventListener('keydown',function(event){if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;const target=event.target;const tag=target?.tagName?.toLowerCase();if(tag==='input'||tag==='textarea'||tag==='select'||target?.isContentEditable)return;if(event.key==='ArrowLeft'){event.preventDefault();showGalleryIndex(galleryIndex-1);}else if(event.key==='ArrowRight'){event.preventDefault();showGalleryIndex(galleryIndex+1);}});
+  const statusColors={'Available':['#22c55e','#082b15'],'Reserved':['#fef08a','#574500'],'In Transit':['#bfdbfe','#12345b'],'On Hand':['#60a5fa','#102a43'],'Expired':['#111827','#ffffff'],'Damaged':['#6b7280','#ffffff'],'Quarantined':['#a855f7','#ffffff'],'Out of Stock':['#dc2626','#ffffff']};
+  variationOptions.forEach(function(option){option.addEventListener('click',function(){
+   variationOptions.forEach(function(item){const active=item===option;item.classList.toggle('is-active',active);item.setAttribute('aria-pressed',active?'true':'false');});
+   const remaining=Math.max(0,Number(option.dataset.stockRemaining)||0);const status=option.dataset.stockStatus||'Out of Stock';const available=remaining>0&&status==='Available';const colors=statusColors[status]||['#9ca3af','#202124'];
+   if(remainingNode)remainingNode.textContent=remaining.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0});
+   if(statusNode){statusNode.textContent=status;statusNode.className='zc-marketplace-detail-status status-'+status.toLowerCase().replace(/[^a-z0-9]+/g,'-');statusNode.style.backgroundColor=colors[0];statusNode.style.color=colors[1];}
+   if(quantityInput){quantityInput.max=String(remaining);quantityInput.value='1';quantityInput.disabled=!available;quantityInput.setCustomValidity('');}
+   if(detailCartButton){detailCartButton.dataset.variationId=option.dataset.variationId||'0';detailCartButton.dataset.variationLabel=option.dataset.variationLabel||'';detailCartButton.dataset.stockRemaining=String(remaining);detailCartButton.disabled=!available;detailCartButton.dataset.productPhoto=option.dataset.variationPhoto||'';}
+   const photo=option.dataset.variationPhoto||'';if(photo){const matchingThumb=galleryThumbnails.find(function(thumb){return thumb.dataset.galleryKind==='variation'&&thumb.dataset.variationId===option.dataset.variationId;});if(matchingThumb)showGalleryPhoto(matchingThumb.dataset.galleryPhoto);else{const image=document.getElementById('zc-marketplace-detail-carousel-image');if(image)image.src=photo;}}if(detailCartButton)detailCartButton.dataset.productPhoto=photo;
+   if(detailCartButton)updateAddCartButtons();
+  });});
+  const initiallySelectedVariation=Array.from(variationOptions).find(function(option){return option.classList.contains('is-active');})||variationOptions[0];
+  if(initiallySelectedVariation)initiallySelectedVariation.click();
+ }
  function updateAddCartButtons(){
   document.querySelectorAll('.zc-marketplace-add-cart').forEach(function(button){
-   const inCart=cart.some(function(item){return String(item.id)===String(button.getAttribute('data-product-id'));});
+   const inCart=cart.some(function(item){return String(item.id)===String(button.getAttribute('data-product-id'))&&String(item.variationId??'')===String(button.getAttribute('data-variation-id')??'');});
    button.classList.toggle('is-added',inCart);
    button.setAttribute('aria-pressed',inCart?'true':'false');
    button.innerHTML=inCart?'<svg class="zc-marketplace-added-check" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5"></path></svg><span>Remove from Cart</span>':'<svg class="zc-marketplace-add-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg><span>Add to Cart</span>';
   });
  }
+ function formatCartMoney(value){return '₱'+(Number(value)||0).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});}
  function renderCart(){
   const total=cart.reduce(function(sum,item){return sum+(Number(item.quantity)||0);},0);
   if(cartCount)cartCount.textContent=String(total);
@@ -997,9 +1443,15 @@ document.addEventListener('DOMContentLoaded',function(){
    const row=document.createElement('div');row.className='zc-marketplace-cart-item';
    if(item.photo){const img=document.createElement('img');img.src=item.photo;img.alt='';row.appendChild(img);}
    else{const thumb=document.createElement('span');thumb.className='zc-marketplace-cart-thumb';row.appendChild(thumb);}
-   const info=document.createElement('div');const name=document.createElement('div');name.className='zc-marketplace-cart-item-name';name.textContent=item.name;const qty=document.createElement('div');qty.className='zc-marketplace-cart-item-qty';qty.textContent='Quantity: '+item.quantity;info.append(name,qty);row.appendChild(info);
-   const remove=document.createElement('button');remove.type='button';remove.className='zc-marketplace-cart-remove';remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+item.name+' from cart');remove.addEventListener('click',function(){cart=cart.filter(function(entry){return String(entry.id)!==String(item.id);});saveCart();renderCart();});row.appendChild(remove);cartItems.appendChild(row);
+   const info=document.createElement('div');const name=document.createElement('div');name.className='zc-marketplace-cart-item-name';name.textContent=item.variationLabel?item.name+' — '+item.variationLabel:item.name;info.appendChild(name);
+   const side=document.createElement('div');side.className='zc-marketplace-cart-item-side';
+   const quantity=document.createElement('div');quantity.className='zc-marketplace-cart-item-qty';quantity.textContent='Quantity: '+String(Math.max(0,Number(item.quantity)||0));
+   const price=document.createElement('div');price.className='zc-marketplace-cart-item-price';price.textContent='Unit Price: '+formatCartMoney(item.unitPrice);
+   side.append(quantity,price);
+   const remove=document.createElement('button');remove.type='button';remove.className='zc-marketplace-cart-remove';remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+item.name+' from cart');remove.addEventListener('click',function(){cart=cart.filter(function(entry){return !(String(entry.id)===String(item.id)&&String(entry.variationId??'')===String(item.variationId??''));});saveCart();renderCart();});
+   const detail=document.createElement('div');detail.style.cssText='display:flex;flex-direction:column;align-items:flex-end;gap:5px';detail.append(side,remove);row.append(info,detail);cartItems.appendChild(row);
   });
+  const view=document.createElement('a');view.className='zc-marketplace-cart-view';view.href='index.php?session_context=creator&module=shopping-cart';view.textContent='View Shopping Cart';cartItems.appendChild(view);
   updateAddCartButtons();
  }
  renderCart();
@@ -1009,22 +1461,37 @@ document.addEventListener('DOMContentLoaded',function(){
   document.addEventListener('keydown',function(event){if(event.key==='Escape'){cartDropdown.hidden=true;cartToggle.setAttribute('aria-expanded','false');}});
  }
  if(cartClear)cartClear.addEventListener('click',function(){cart=[];saveCart();renderCart();});
+ document.addEventListener('click',function(event){
+  const cartLink=event.target.closest&&event.target.closest('a[href*="module=shopping-cart"]');
+  if(!cartLink)return;
+  event.preventDefault();
+  writeStoredCart(cart);
+  const transferForm=document.createElement('form');
+  transferForm.method='post';
+  transferForm.action='index.php?session_context=creator&module=shopping-cart&zc_cart_action=transfer';
+  transferForm.hidden=true;
+  const payload=document.createElement('input');
+  payload.type='hidden';payload.name='cart_payload';payload.value=JSON.stringify(cart);
+  transferForm.appendChild(payload);document.body.appendChild(transferForm);transferForm.submit();
+ },true);
  document.querySelectorAll('.zc-marketplace-add-cart').forEach(function(button){
   button.addEventListener('click',function(){
    const id=button.getAttribute('data-product-id');
-   const existing=cart.find(function(item){return String(item.id)===String(id);});
+   if(!button.hasAttribute('data-variation-id')){const detailUrl=button.getAttribute('data-product-detail-url');if(detailUrl){window.location.href=detailUrl;return;}}
+
+   const variationId=button.getAttribute('data-variation-id')||'';const existing=cart.find(function(item){return String(item.id)===String(id)&&String(item.variationId??'')===String(variationId);});
    if(existing){
-    cart=cart.filter(function(item){return String(item.id)!==String(id);});
+    cart=cart.filter(function(item){return !(String(item.id)===String(id)&&String(item.variationId??'')===String(variationId));});
    }else{
     const name=button.getAttribute('data-product-name')||'Marketplace product';const photo=button.getAttribute('data-product-photo')||'';
     const detailQuantity=document.getElementById('zc-marketplace-detail-quantity');
     const requestedQuantity=detailQuantity?Math.max(1,Math.floor(Number(detailQuantity.value)||1)):1;
-    const stockLimit=Number(button.getAttribute('data-stock-remaining'));
+    const stockRaw=button.getAttribute('data-stock-remaining');const stockLimit=stockRaw===null||stockRaw===''?NaN:Number(stockRaw);
     const quantity=Number.isFinite(stockLimit)?Math.min(requestedQuantity,Math.max(0,Math.floor(stockLimit))):requestedQuantity;
     if(quantity<1){if(detailQuantity){detailQuantity.setCustomValidity('No remaining stock is available.');detailQuantity.reportValidity();}return;}
     if(detailQuantity&&requestedQuantity>stockLimit){detailQuantity.setCustomValidity('Quantity cannot exceed remaining stocks.');detailQuantity.reportValidity();return;}
     if(detailQuantity)detailQuantity.setCustomValidity('');
-    cart.push({id:id,name:name,photo:photo,quantity:quantity});
+    cart.push({id:id,variationId:variationId,variationLabel:button.getAttribute('data-variation-label')||'',name:name,brand:button.getAttribute('data-product-brand')||'',model:button.getAttribute('data-product-model')||'',sellerAccountId:button.getAttribute('data-seller-account-id')||'0',sellerName:button.getAttribute('data-seller-business-name')||'Seller not assigned',photo:photo,unitPrice:Math.max(0,Number(button.getAttribute('data-unit-price'))||0),retailPrice:Math.max(0,Number(button.getAttribute('data-retail-price'))||Number(button.getAttribute('data-unit-price'))||0),stockRemaining:Number.isFinite(stockLimit)?Math.max(0,Math.floor(stockLimit)):null,quantity:quantity});
    }
    saveCart();renderCart();
   });
@@ -1052,6 +1519,7 @@ document.addEventListener('DOMContentLoaded',function(){
 });
 </script>
 <section class="section zc-marketplace-product-section"><div class="wrap">
+<?php if ($moduleSlug === 'marketplace') require __DIR__ . '/app/seller-registration-view.php'; ?>
 <div class="zc-marketplace-tools" aria-label="Search products and shopping cart">
  <div class="zc-marketplace-search" role="search">
   <div class="zc-marketplace-search-field">
@@ -1091,15 +1559,16 @@ document.addEventListener('DOMContentLoaded',function(){
 <?php if ($selectedMarketplaceProduct): ?>
 <div class="section-head"><div></div><a class="btn light" href="index.php?session_context=creator&amp;module=marketplace">← Back to ZC Marketplace</a></div>
 <div class="zc-marketplace-product-detail">
-<div><?php if (!empty($selectedMarketplaceProduct['photo_path'])): ?><img src="public/<?=e(ltrim((string)$selectedMarketplaceProduct['photo_path'],'/'))?>" alt="<?=e((string)$selectedMarketplaceProduct['product_name'])?>"><?php else: ?><div class="zc-marketplace-product-photo">◇</div><?php endif; ?></div>
+<div><?php $firstMarketplaceVariation=$selectedMarketplaceVariations[0]??['id'=>0,'variation_label'=>'Standard','photo_path'=>'','stock_on_hand'=>0,'sold'=>0,'on_order_stock'=>0,'latest_stock_status'=>'','remaining_stock'=>0,'stock_status'=>'Out of Stock'];$mainProductPhoto=isset($selectedMarketplaceMainPhotos[0])?'public/'.ltrim((string)$selectedMarketplaceMainPhotos[0],'/'):''; ?><div class="zc-marketplace-detail-gallery"><div class="zc-marketplace-detail-main-photo" id="zc-marketplace-detail-main-photo"><?php if($mainProductPhoto!==''): ?><img id="zc-marketplace-detail-carousel-image" src="<?=e($mainProductPhoto)?>" alt="<?=e((string)$selectedMarketplaceProduct['product_name'])?>"><?php else: ?><div class="zc-marketplace-product-photo" id="zc-marketplace-carousel-placeholder">◇</div><?php endif; ?><button type="button" class="zc-marketplace-carousel-nav zc-marketplace-carousel-prev" data-gallery-prev aria-label="Previous product photo" title="Previous photo (Left Arrow)">‹</button><button type="button" class="zc-marketplace-carousel-nav zc-marketplace-carousel-next" data-gallery-next aria-label="Next product photo" title="Next photo (Right Arrow)">›</button></div><div class="zc-marketplace-detail-thumbnails" id="zc-marketplace-detail-thumbnails"><?php foreach($selectedMarketplaceMainPhotos as $mainPhotoIndex=>$mainPhotoPath): ?><button type="button" class="zc-marketplace-detail-thumbnail<?=$mainPhotoIndex===0?' is-active':''?>" data-gallery-photo="<?=e('public/'.ltrim((string)$mainPhotoPath,'/'))?>" data-gallery-kind="main" aria-label="Show main product photo <?=($mainPhotoIndex+1)?>"><img src="<?=e('public/'.ltrim((string)$mainPhotoPath,'/'))?>" alt=""></button><?php endforeach; ?><?php foreach($selectedMarketplaceVariations as $variationIndex=>$galleryVariation): $galleryVariationPhoto=trim((string)($galleryVariation['photo_path']??'')); if($galleryVariationPhoto==='')continue; ?><button type="button" class="zc-marketplace-detail-thumbnail" data-gallery-photo="<?=e('public/'.ltrim($galleryVariationPhoto,'/'))?>" data-gallery-kind="variation" data-variation-id="<?= (int)$galleryVariation['id'] ?>" aria-label="Show variation <?=e((string)$galleryVariation['variation_label'])?>"><img src="<?=e('public/'.ltrim($galleryVariationPhoto,'/'))?>" alt=""><span><?=e((string)$galleryVariation['variation_label'])?></span></button><?php endforeach; ?></div></div></div>
 <div><span class="zc-marketplace-product-category"><?=e((string)($selectedMarketplaceProduct['category_name'] ?? 'Marketplace Product'))?><?=!empty($selectedMarketplaceProduct['subcategory_name'])?' · '.e((string)$selectedMarketplaceProduct['subcategory_name']):''?></span><h2><?=e((string)$selectedMarketplaceProduct['product_name'])?></h2>
 <dl><dt>Product ID</dt><dd><?=e((string)$selectedMarketplaceProduct['product_code'])?></dd><?php if(!empty($selectedMarketplaceProduct['brand'])): ?><dt>Brand</dt><dd><?=e((string)$selectedMarketplaceProduct['brand'])?></dd><?php endif; ?><?php if(!empty($selectedMarketplaceProduct['model'])): ?><dt>Model</dt><dd><?=e((string)$selectedMarketplaceProduct['model'])?></dd><?php endif; ?></dl>
 <?php if(trim((string)($selectedMarketplaceProduct['description']??''))!==''): ?><p class="zc-marketplace-product-description"><?=nl2br(e((string)$selectedMarketplaceProduct['description']))?></p><?php endif; ?>
-<?php $detailRemaining=max(0,(float)($selectedMarketplaceProduct['remaining_stock']??0));$detailStatus=trim((string)($selectedMarketplaceProduct['inventory_status']??''))?:'Out of Stock';$detailAvailable=$detailRemaining>0&&$detailStatus==='Available';$detailStatusClass='status-'.strtolower(preg_replace('/[^a-z0-9]+/','-', $detailStatus));$detailStatusColors=['Available'=>['#22c55e','#082b15'],'Reserved'=>['#fef08a','#574500'],'On Order'=>['#bfdbfe','#12345b'],'Low Stock'=>['#f97316','#321600'],'On Hold'=>['#9ca3af','#202124'],'Quarantined'=>['#a855f7','#ffffff'],'Damaged/Rejected'=>['#111827','#ffffff'],'Out of Stock'=>['#dc2626','#ffffff'],'Dead Stock'=>['#783f04','#ffffff']];$detailStatusColor=$detailStatusColors[$detailStatus]??['#9ca3af','#202124'];$detailStatusInlineStyle='background-color:'.$detailStatusColor[0].' !important;color:'.$detailStatusColor[1].' !important;'; ?>
-<div class="zc-marketplace-detail-stock"><div><span class="zc-marketplace-stock-label">Total remaining stocks available</span><strong><?=e(number_format($detailRemaining,2,'.',','))?></strong></div><span class="zc-marketplace-detail-status <?=e($detailStatusClass)?>" style="<?=e($detailStatusInlineStyle)?>"><?=e($detailStatus)?></span></div>
+<?php if(count($selectedMarketplaceVariations)>0): ?><div class="zc-marketplace-variation-picker"><strong>Available Variations</strong><div class="zc-marketplace-variation-options"><?php foreach($selectedMarketplaceVariations as $variationIndex=>$marketplaceVariation): $variationPhoto=trim((string)($marketplaceVariation['photo_path']??''));$variationRemaining=max(0,(float)($marketplaceVariation['remaining_stock']??0));$variationStatus=(string)($marketplaceVariation['stock_status']??'Out of Stock'); ?><button type="button" class="zc-marketplace-variation-option<?=$variationIndex===0?' is-active':''?>" data-marketplace-variation data-variation-id="<?= (int)$marketplaceVariation['id'] ?>" data-variation-label="<?=e((string)$marketplaceVariation['variation_label'])?>" data-variation-photo="<?=$variationPhoto!==''?e('public/'.ltrim($variationPhoto,'/')):''?>" data-fallback-photo="<?=!empty($selectedMarketplaceProduct['photo_path'])?e('public/'.ltrim((string)$selectedMarketplaceProduct['photo_path'],'/')):''?>" data-stock-remaining="<?=e((string)$variationRemaining)?>" data-stock-status="<?=e($variationStatus)?>" aria-pressed="<?=$variationIndex===0?'true':'false'?>"><?php if($variationPhoto!==''): ?><img src="<?=e('public/'.ltrim($variationPhoto,'/'))?>" alt=""><?php endif; ?><span><?=e((string)$marketplaceVariation['variation_label'])?></span></button><?php endforeach; ?></div></div><?php endif; ?>
+<?php $detailRemaining=max(0,(float)($firstMarketplaceVariation['remaining_stock']??0));$detailStatus=trim((string)($firstMarketplaceVariation['stock_status']??''))?:'Out of Stock';$detailAvailable=$detailRemaining>0&&$detailStatus==='Available';$detailStatusClass='status-'.strtolower(preg_replace('/[^a-z0-9]+/','-', $detailStatus));$detailStatusColors=['Available'=>['#22c55e','#082b15'],'Reserved'=>['#fef08a','#574500'],'In Transit'=>['#bfdbfe','#12345b'],'On Hand'=>['#60a5fa','#102a43'],'Expired'=>['#111827','#ffffff'],'Damaged'=>['#6b7280','#ffffff'],'Quarantined'=>['#a855f7','#ffffff'],'Out of Stock'=>['#dc2626','#ffffff']];$detailStatusColor=$detailStatusColors[$detailStatus]??['#9ca3af','#202124'];$detailStatusInlineStyle='background-color:'.$detailStatusColor[0].' !important;color:'.$detailStatusColor[1].' !important;'; ?>
+<div class="zc-marketplace-detail-stock" id="zc-marketplace-detail-stock"><div><span class="zc-marketplace-stock-label">Remaining stocks for selected variation</span><strong id="zc-marketplace-detail-remaining"><?=e(number_format($detailRemaining,0,'.',','))?></strong></div><span id="zc-marketplace-detail-status" class="zc-marketplace-detail-status <?=e($detailStatusClass)?>" style="<?=e($detailStatusInlineStyle)?>"><?=e($detailStatus)?></span></div>
 <div class="zc-marketplace-detail-cart" data-detail-cart>
 <label for="zc-marketplace-detail-quantity">Quantity to add</label><input id="zc-marketplace-detail-quantity" type="number" min="1" max="<?=e((string)$detailRemaining)?>" step="1" value="1" <?=!$detailAvailable?'disabled':''?>>
-<button type="button" class="zc-marketplace-add-cart" data-product-id="<?= (int)$selectedMarketplaceProduct['id'] ?>" data-product-name="<?=e((string)$selectedMarketplaceProduct['product_name'])?>" data-product-photo="<?=!empty($selectedMarketplaceProduct['photo_path'])?'public/'.e(ltrim((string)$selectedMarketplaceProduct['photo_path'],'/')):''?>" data-stock-remaining="<?=e((string)$detailRemaining)?>" <?=!$detailAvailable?'disabled':''?>>Add to Cart</button>
+<button type="button" class="zc-marketplace-add-cart" data-product-id="<?= (int)$selectedMarketplaceProduct['id'] ?>" data-variation-id="<?= (int)$firstMarketplaceVariation['id'] ?>" data-variation-label="<?=e((string)$firstMarketplaceVariation['variation_label'])?>" data-product-name="<?=e((string)$selectedMarketplaceProduct['product_name'])?>" data-product-brand="<?=e((string)($selectedMarketplaceProduct['brand']??''))?>" data-product-model="<?=e((string)($selectedMarketplaceProduct['model']??''))?>" data-seller-account-id="<?=(int)($selectedMarketplaceProduct['seller_account_id']??0)?>" data-seller-business-name="<?=e((string)($selectedMarketplaceProduct['seller_business_name']??'Seller not assigned'))?>" data-unit-price="<?=e((string)($selectedMarketplaceProduct['selling_price']??0))?>" data-retail-price="<?=e((string)($selectedMarketplaceProduct['retail_price']??$selectedMarketplaceProduct['selling_price']??0))?>" data-product-photo="<?=e(trim((string)($firstMarketplaceVariation['photo_path']??''))!==''?'public/'.ltrim((string)$firstMarketplaceVariation['photo_path'],'/'):'')?>" data-stock-remaining="<?=e((string)$detailRemaining)?>" <?=!$detailAvailable?'disabled':''?>>Add to Cart</button>
 </div>
 </div></div>
 <?php else: ?>
@@ -1109,16 +1578,15 @@ document.addEventListener('DOMContentLoaded',function(){
 
 <?php if (!$marketplaceProducts): ?><div class="panel empty-state"><span class="empty-mark">◇</span><h3>No products available yet.</h3><p class="muted">Products added through the Products tab will appear here automatically.</p></div>
 <?php else: ?><div class="zc-marketplace-products">
-<?php foreach($marketplaceProducts as $marketplaceProduct): $marketplaceProductHref=$isPublicUserSignedIn?'index.php?session_context=creator&amp;module=marketplace&amp;product_id='.(int)$marketplaceProduct['id']:'index.php?module=marketplace&amp;product_id='.(int)$marketplaceProduct['id'].'#sign-in-modal'; ?>
+<?php foreach($marketplaceProducts as $marketplaceProduct): $marketplaceProductHash=md5((string)(int)$marketplaceProduct['id']); $marketplaceProductHref=$isPublicUserSignedIn?'index.php?session_context=creator&amp;module=marketplace&amp;product_id='.$marketplaceProductHash:'index.php?module=marketplace&amp;product_id='.$marketplaceProductHash.'#sign-in-modal'; ?>
 <article class="zc-marketplace-product-card" data-marketplace-category="<?=e((string)($marketplaceProduct['category_name']??''))?>" data-marketplace-category-id="<?=e((string)($marketplaceProduct['category_id']??''))?>" data-search-text="<?=e(mb_strtolower(trim((string)$marketplaceProduct['product_name'].' '.(string)($marketplaceProduct['brand']??'').' '.(string)($marketplaceProduct['model']??'').' '.(string)($marketplaceProduct['category_name']??'').' '.(string)($marketplaceProduct['description']??''))))?>">
 <a class="zc-marketplace-product-card-link" href="<?=$marketplaceProductHref?>" aria-label="<?= $isPublicUserSignedIn ? 'View ' : 'Sign in to view ' ?><?=e((string)$marketplaceProduct['product_name'])?>">
 <div class="zc-marketplace-product-photo"><?php if(!empty($marketplaceProduct['photo_path'])): ?><img src="public/<?=e(ltrim((string)$marketplaceProduct['photo_path'],'/'))?>" alt="<?=e((string)$marketplaceProduct['product_name'])?>"><?php else: ?>◇<?php endif; ?></div>
 <div class="zc-marketplace-product-info"><span class="zc-marketplace-product-category"><?=e((string)($marketplaceProduct['category_name']??'Marketplace Product'))?></span><h2><?=e((string)$marketplaceProduct['product_name'])?></h2>
-<?php $cardStatus=trim((string)($marketplaceProduct['inventory_status']??''))?:'Out of Stock';$cardStatusClass='status-'.strtolower(preg_replace('/[^a-z0-9]+/','-', $cardStatus)); ?><span class="zc-marketplace-detail-status zc-marketplace-card-status <?=e($cardStatusClass)?>"><?=e($cardStatus)?></span>
 <?php if(!empty($marketplaceProduct['brand'])||!empty($marketplaceProduct['model'])): ?><span class="zc-marketplace-product-meta"><?=e(trim((string)($marketplaceProduct['brand']??'').' '.(string)($marketplaceProduct['model']??'')))?></span><?php endif; ?>
 <?php if(!empty($marketplaceProduct['description'])): ?><span class="zc-marketplace-product-meta"><?=e(mb_strimwidth((string)$marketplaceProduct['description'],0,125,'…'))?></span><?php endif; ?>
 <span class="zc-marketplace-product-open"><?=$isPublicUserSignedIn?'View Product ↗':'Sign in to view product ↗'?></span></div></a>
-<button type="button" class="zc-marketplace-add-cart" data-product-id="<?= (int)$marketplaceProduct['id'] ?>" data-product-name="<?=e((string)$marketplaceProduct['product_name'])?>" data-product-photo="<?=!empty($marketplaceProduct['photo_path'])?'public/'.e(ltrim((string)$marketplaceProduct['photo_path'],'/')):''?>">Add to Cart</button>
+
 </article>
 <?php endforeach; ?></div><?php endif; ?>
 <?php endif; ?>
@@ -1306,7 +1774,7 @@ document.addEventListener('DOMContentLoaded',function(){
 </div></section>
 <?php endif; ?>
 <?php endif; ?>
-<section class="section" id="latest"><div class="wrap">
+<?php if (!$shoppingCartView): ?><section class="section" id="latest"><div class="wrap">
 <?php if($category || $search): ?><p><a class="btn light" href="index.php#latest">Clear filters</a></p><?php endif; ?>
 <?php if (!$showAllStories): ?>
 <div class="stories-slider" id="stories-slider">
@@ -1328,6 +1796,7 @@ document.addEventListener('DOMContentLoaded',function(){
 </div>
 
 <?php endif; ?></div></section>
+<?php endif; ?>
 
 <?php endif; ?>
 </main>
@@ -1340,7 +1809,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <div class="eyebrow">Welcome back</div><h2 id="signin-title">Sign in</h2>
 <?php if ((string)($_GET['email_verified'] ?? '') === '1'): ?><p class="signin-success" role="status">Your new email address has been verified. Please sign in again.</p><?php elseif ((string)($_GET['registered'] ?? '') === '1'): ?><p class="signin-success" role="status">Your email is verified and your password is set. You can now sign in.</p><?php endif; ?>
 <?php if ($loginError !== ''): ?><p class="signin-error" role="alert"><?=e($loginError)?></p><?php endif; ?>
-<form method="post" action="<?= (string)($_GET['module'] ?? '') === 'marketplace' ? 'index.php?module=marketplace' . ((int)($_GET['product_id'] ?? 0) > 0 ? '&amp;product_id=' . (int)$_GET['product_id'] : '') : 'index.php' ?>"><input type="hidden" name="csrf" value="<?=e(signin_csrf_token())?>"><input type="hidden" name="form_action" value="sign_in">
+<form method="post" action="<?= (string)($_GET['module'] ?? '') === 'marketplace' ? 'index.php?module=marketplace' . (preg_match('/^[a-f0-9]{32}$/', strtolower((string)($_GET['product_id'] ?? ''))) ? '&amp;product_id=' . strtolower((string)($_GET['product_id'] ?? '')) : '') : 'index.php' ?>"><input type="hidden" name="csrf" value="<?=e(signin_csrf_token())?>"><input type="hidden" name="form_action" value="sign_in">
 <fieldset style="border:0;padding:0;margin:0"><legend style="font-size:13px;font-weight:600">Sign in using</legend><div class="signin-methods">
 <label><input type="radio" name="login_method" value="email" <?= $loginMethod !== 'mobile' ? 'checked' : '' ?>> Email</label>
 <label><input type="radio" name="login_method" value="mobile" <?= $loginMethod === 'mobile' ? 'checked' : '' ?>> Contact/Mobile No.</label>
