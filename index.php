@@ -423,7 +423,7 @@ if (in_array($moduleSlug, ['marketplace', 'shopping-cart'], true) && $marketplac
         $cartItem['unitPrice'] = max(0, (float)$product['selling_price']);
         $cartItem['retailPrice'] = max((float)$product['retail_price'], (float)$product['selling_price']);
         $cartItem['sellerAccountId'] = (string)($product['seller_account_id'] ?? '0');
-        $cartItem['sellerName'] = trim((string)($product['business_name'] ?? '')) ?: 'Seller not assigned';
+        $cartItem['sellerName'] = trim((string)($product['business_name'] ?? '')) ?: ((int)($product['seller_account_id'] ?? 0) > 0 ? 'Seller not assigned' : 'Admin');
         if ($cartItem['productUnavailable']) {
             $cartItem['stockRemaining'] = 0;
             $cartItem['availabilityMessage'] = 'This product is not currently available.';
@@ -487,7 +487,7 @@ if ($shoppingCartView) {
         foreach ($sellerMapRows as $sellerMapRow) {
             $shoppingCartSellerMap[(string)(int)$sellerMapRow['id']] = [
                 'sellerAccountId'=>(string)(int)($sellerMapRow['seller_account_id'] ?? 0),
-                'sellerName'=>(string)($sellerMapRow['business_name'] ?? 'Seller not assigned')
+                'sellerName'=>trim((string)($sellerMapRow['business_name'] ?? '')) ?: ((int)($sellerMapRow['seller_account_id'] ?? 0) > 0 ? 'Seller not assigned' : 'Admin')
             ];
         }
     } catch (Throwable $shoppingCartSellerMapError) {
@@ -1106,7 +1106,7 @@ if ($isCreatorSignedIn) {
  .zc-shopping-cart-summary{display:flex;flex-direction:column;align-items:stretch;gap:9px;margin-top:18px;padding:17px 20px;border:1px solid rgba(226,174,111,.32);border-radius:12px;background:linear-gradient(135deg,rgba(94,27,46,.42),rgba(255,255,255,.035));color:#f8edf0}.zc-shopping-cart-summary-line{display:flex;align-items:center;justify-content:flex-end;gap:14px}.zc-shopping-cart-retail-amount{font-size:14px;font-weight:700;color:#c8b9b9;text-decoration:line-through;text-decoration-thickness:1.5px}.zc-shopping-cart-discount-amount{font-size:14px;font-weight:800;color:#f2bd83}.zc-shopping-cart-summary-grand{border-top:1px solid rgba(226,174,111,.24);padding-top:10px;margin-top:3px}
 .zc-shopping-cart-summary-label{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#e9c9a0}
 .zc-shopping-cart-total-amount{font-size:22px;font-weight:900;color:#fff4e8;white-space:nowrap}
-.zc-shopping-cart-seller-row td{padding:12px 16px!important;background:rgba(111,43,62,.35);color:#f0d3b2;font-size:12px;font-weight:800;letter-spacing:.03em;border-top:1px solid rgba(235,205,177,.18)}
+.zc-shopping-cart-seller-row td{padding:0!important;background:transparent;border:0!important}.zc-shopping-cart-seller-panel{display:flex;align-items:center;gap:12px;margin:18px 12px 10px;padding:15px 18px;border:1px solid rgba(226,174,111,.42);border-left:4px solid #d6a35f;border-radius:12px;background:linear-gradient(110deg,rgba(111,43,62,.72),rgba(48,25,36,.78));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 20px rgba(0,0,0,.16);color:#fff0d8}.zc-shopping-cart-seller-panel-label{display:block;margin-bottom:4px;color:#e8c79b;font-size:9px;font-weight:900;letter-spacing:1.1px;text-transform:uppercase}.zc-shopping-cart-seller-panel-name{display:block;color:#fff4e8;font-size:14px;font-weight:900;letter-spacing:.02em}.zc-shopping-cart-seller-panel-count{margin-left:auto;padding:6px 10px;border:1px solid rgba(235,205,177,.22);border-radius:999px;background:rgba(0,0,0,.16);color:#f1d8b5;font-size:10px;font-weight:800;white-space:nowrap}
 @media(max-width:600px){.zc-shopping-cart-summary{justify-content:space-between;padding:14px}.zc-shopping-cart-summary-line{justify-content:space-between}.zc-shopping-cart-total-amount{font-size:18px}}
 .zc-shopping-cart-continue{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border:1px solid rgba(226,174,111,.4);border-radius:8px;color:#f5dfc3;text-decoration:none;font-size:11px;font-weight:700}
 @media(max-width:600px){.zc-shopping-cart-table th,.zc-shopping-cart-table td{padding:11px 10px}.zc-shopping-cart-product{gap:9px}.zc-shopping-cart-product img,.zc-shopping-cart-product-placeholder{width:54px;height:54px;flex-basis:54px}}
@@ -1191,13 +1191,13 @@ document.addEventListener('DOMContentLoaded',function(){
   cart.forEach((item,index)=>{
    const resolved=serverSellerMap[String(item.id)]||{};
    const sellerId=String(resolved.sellerAccountId||item.sellerAccountId||'0');
-   const sellerName=String(resolved.sellerName||item.sellerName||'Seller not assigned');
+   const sellerName=String(resolved.sellerName||item.sellerName||'Admin');
    const key=sellerId+'|'+sellerName;
    if(!groups.has(key))groups.set(key,{name:sellerName,items:[]});
    groups.get(key).items.push({item,index});
   });
   groups.forEach(group=>{
-   const heading=document.createElement('tr');heading.className='zc-shopping-cart-seller-row';const headingCell=document.createElement('td');headingCell.colSpan=5;headingCell.textContent='Seller: '+group.name;heading.append(headingCell);body.append(heading);
+   const heading=document.createElement('tr');heading.className='zc-shopping-cart-seller-row';const headingCell=document.createElement('td');headingCell.colSpan=5;const sellerPanel=document.createElement('div');sellerPanel.className='zc-shopping-cart-seller-panel';const sellerTitle=document.createElement('div'),sellerLabel=document.createElement('span'),sellerNameNode=document.createElement('strong'),sellerCount=document.createElement('span');sellerLabel.className='zc-shopping-cart-seller-panel-label';sellerLabel.textContent='Seller';sellerNameNode.className='zc-shopping-cart-seller-panel-name';sellerNameNode.textContent=group.name;sellerCount.className='zc-shopping-cart-seller-panel-count';sellerCount.textContent=group.items.length+' '+(group.items.length===1?'product':'products');sellerTitle.append(sellerLabel,sellerNameNode);sellerPanel.append(sellerTitle,sellerCount);headingCell.append(sellerPanel);heading.append(headingCell);body.append(heading);
    group.items.forEach(({item,index})=>{
     const row=document.createElement('tr'),selectCell=document.createElement('td'),productCell=document.createElement('td'),quantityCell=document.createElement('td'),priceCell=document.createElement('td'),actionCell=document.createElement('td');
     const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.className='zc-shopping-cart-row-select';checkbox.setAttribute('aria-label','Select '+(item.name||'product'));selectCell.append(checkbox);
