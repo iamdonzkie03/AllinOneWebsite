@@ -1009,8 +1009,9 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
  document.getElementById('creator-seller-add-product-open')?.addEventListener('click',openAdd);
  document.getElementById('creator-seller-add-product-close')?.addEventListener('click',closeAdd);
  document.getElementById('creator-seller-add-product-cancel')?.addEventListener('click',closeAdd);
- if(document.getElementById('creator-seller-product-success-modal'))document.getElementById('creator-seller-product-success-modal').hidden=false;
- if(<?=json_encode($creatorSellerProductModalReopen)?>&&addModal)addModal.hidden=false;
+ const productSuccessModal=document.getElementById('creator-seller-product-success-modal');
+ if(productSuccessModal)productSuccessModal.hidden=<?= $creatorSellerProductAddedSuccess === null ? 'true' : 'false' ?>;
+ if(addModal)addModal.hidden=<?= $creatorSellerProductModalReopen ? 'false' : 'true' ?>;
  document.getElementById('creator-seller-products-delete-selected')?.addEventListener('click',()=>{if(deleteModal)deleteModal.hidden=false;});
  document.getElementById('creator-seller-delete-cancel')?.addEventListener('click',()=>{if(deleteModal)deleteModal.hidden=true;});
  document.getElementById('creator-seller-delete-confirm')?.addEventListener('click',()=>{if(bulkForm&&bulkForm.querySelectorAll('.creator-seller-product-select:checked').length)bulkForm.requestSubmit();});
