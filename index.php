@@ -1549,7 +1549,14 @@ document.addEventListener('DOMContentLoaded',function(){
   };
   if(quantityInput){
    quantityInput.addEventListener('input',updateDisplayedRemaining);
-   quantityInput.addEventListener('change',updateDisplayedRemaining);
+   quantityInput.addEventListener('change',function(){
+    if(!quantityInput.disabled&&(!String(quantityInput.value).trim()||Number(quantityInput.value)<1))quantityInput.value='1';
+    updateDisplayedRemaining();
+   });
+   quantityInput.addEventListener('blur',function(){
+    if(!quantityInput.disabled&&(!String(quantityInput.value).trim()||Number(quantityInput.value)<1))quantityInput.value='1';
+    updateDisplayedRemaining();
+   });
   }
   document.addEventListener('zcMarketplaceCartUpdated',function(){
    const activeOption=Array.from(variationOptions).find(function(option){return option.classList.contains('is-active');});
@@ -1557,7 +1564,13 @@ document.addEventListener('DOMContentLoaded',function(){
    selectedVariationCartQuantity=getCartQuantityForVariation(activeOption.dataset.variationId||'0');
    const available=selectedVariationStock>selectedVariationCartQuantity&&(activeOption.dataset.stockStatus||'')==='Available';
    if(detailCartButton){detailCartButton.dataset.stockRemaining=String(Math.max(0,selectedVariationStock-selectedVariationCartQuantity));detailCartButton.disabled=!available;}
-   if(quantityInput){quantityInput.disabled=!available;quantityInput.max=String(Math.max(0,selectedVariationStock-selectedVariationCartQuantity));if(!available)quantityInput.value='0';}
+   if(quantityInput){
+    const remainingForSelection=Math.max(0,selectedVariationStock-selectedVariationCartQuantity);
+    quantityInput.disabled=!available;
+    quantityInput.max=String(remainingForSelection);
+    if(!available)quantityInput.value='0';
+    else if(!String(quantityInput.value).trim()||Number(quantityInput.value)<1)quantityInput.value='1';
+   }
    updateDisplayedRemaining();
   });
   variationOptions.forEach(function(option){option.addEventListener('click',function(){
