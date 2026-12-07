@@ -751,7 +751,9 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 .creator-seller-product-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:7px}
 /* Add Product modal actions use the same rectangular treatment as Shop Information > Edit My Info. */
 #creator-seller-add-product-cancel,#creator-seller-add-product-submit{border:1px solid rgba(226,174,111,.45);border-radius:8px!important;background:linear-gradient(135deg,#9f263d,#68182d);color:#fff;padding:10px 16px;font:800 11px Ubuntu,sans-serif;box-shadow:none;}
-#creator-seller-add-product-cancel:hover,#creator-seller-add-product-submit:not(:disabled):hover{background:linear-gradient(135deg,#b32d49,#7b1d35);}
+#creator-seller-add-product-cancel{background:transparent!important;color:#f2dce2;border-color:rgba(226,174,111,.55);}
+#creator-seller-add-product-cancel:hover{background:rgba(255,255,255,.06)!important;border-color:rgba(226,174,111,.8);}
+#creator-seller-add-product-submit:not(:disabled):hover{background:linear-gradient(135deg,#b32d49,#7b1d35);}
 #creator-seller-add-product-submit:disabled{opacity:.55;cursor:not-allowed;}
 .creator-seller-delete-modal{width:min(440px,94vw)}
 .creator-product-error-modal{border:1px solid rgba(255,75,91,.7);background:linear-gradient(145deg,#32151d,#1b1015);box-shadow:0 0 0 1px rgba(255,75,91,.12),0 25px 80px rgba(0,0,0,.65)}.creator-product-error-modal h3{margin:8px 0;color:#ff6675;text-align:center;font-size:18px;font-weight:800}.creator-product-error-modal p{color:#f0d7dc;text-align:center;line-height:1.65}.creator-product-error-icon{display:grid;place-items:center;width:48px;height:48px;margin:0 auto 8px;border:2px solid #ff5365;border-radius:50%;background:rgba(255,65,85,.12);color:#ff6675;font-size:30px;font-weight:900;line-height:1}.creator-product-error-modal .creator-seller-product-modal-actions{justify-content:center}.creator-product-error-modal .creator-seller-product-modal-actions .btn{min-width:90px;background:linear-gradient(135deg,#a91f38,#d93450);border:1px solid #f05a70;color:#fff}
