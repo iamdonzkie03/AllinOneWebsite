@@ -31,6 +31,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && in_array((string)($_GET[
     } else {
         $payload = ['items'=>json_decode((string)($_POST['cart_payload'] ?? '[]'), true)];
     }
+    $cartUserId = (int)($_SESSION['user']['id'] ?? 0);
+    if ($cartUserId < 1) {
+        unset($_SESSION['zc_marketplace_cart']);
+        if ($cartAction === 'transfer') { header('Location: index.php?module=marketplace#sign-in-modal', true, 303); exit; }
+        http_response_code(401);
+        echo json_encode(['success'=>false, 'requires_sign_in'=>true, 'count'=>0]);
+        exit;
+    }
     $items = is_array($payload['items'] ?? null) ? array_slice($payload['items'], 0, 100) : [];
     $safeItems = [];
     foreach ($items as $item) {
@@ -340,6 +348,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['form_action'] ?? '
     }
 }
 $currentPublicUser = (isset($_SESSION['user']) && is_array($_SESSION['user'])) ? $_SESSION['user'] : null;
+$isPublicUserSignedIn = is_array($currentPublicUser) && (int)($currentPublicUser['id'] ?? 0) > 0;
 $isCreatorSignedIn = $currentPublicUser && (string)($currentPublicUser['role'] ?? '') === 'creator';
 if ($isCreatorSignedIn && $creatorPhotoColumn !== '') {
     // Always read the latest avatar path so changes made in the Creator workspace
@@ -372,7 +381,8 @@ $moduleView = $moduleSlug !== '' || $activeForumPanel !== null;
 $shoppingCartView = $moduleSlug === 'shopping-cart';
 $shoppingCartDatabaseItems = [];
 $marketplaceCanonicalCartItems = [];
-if (in_array($moduleSlug, ['marketplace', 'shopping-cart'], true) && (int)($_SESSION['user']['id'] ?? 0) > 0) {
+if (!$isPublicUserSignedIn) unset($_SESSION['zc_marketplace_cart']);
+if (in_array($moduleSlug, ['marketplace', 'shopping-cart'], true) && $isPublicUserSignedIn) {
     try {
         $cartLoad = $pdo->prepare('SELECT item_json FROM marketplace_user_cart WHERE user_id=? ORDER BY id ASC');
         $cartLoad->execute([(int)$_SESSION['user']['id']]);
@@ -383,7 +393,7 @@ if (in_array($moduleSlug, ['marketplace', 'shopping-cart'], true) && (int)($_SES
     } catch (Throwable $cartLoadError) { $shoppingCartDatabaseItems = []; }
 }
 $cartByKey = [];
-foreach ([$shoppingCartDatabaseItems, array_values(array_filter((array)($_SESSION['zc_marketplace_cart'] ?? []), 'is_array'))] as $sourceItems) {
+foreach ([$shoppingCartDatabaseItems, $isPublicUserSignedIn ? array_values(array_filter((array)($_SESSION['zc_marketplace_cart'] ?? []), 'is_array')) : []] as $sourceItems) {
     foreach ($sourceItems as $cartItem) {
         if (!is_array($cartItem) || !isset($cartItem['id'])) continue;
         $key = (string)$cartItem['id'] . '|' . (string)($cartItem['variationId'] ?? '');
@@ -1150,6 +1160,8 @@ document.addEventListener('DOMContentLoaded',function(){
  const selectAll=document.getElementById('zc-shopping-cart-select-all');
  if(!body||!selectAll)return;
  const cartStorageKey='zcMarketplaceCart';
+  const isSignedIn=<?= $isPublicUserSignedIn ? 'true' : 'false' ?>;
+  if(!isSignedIn){try{localStorage.removeItem(cartStorageKey);sessionStorage.removeItem(cartStorageKey);}catch(error){}}
  const readStoredCart=()=>{
   const read=storage=>{try{const raw=storage.getItem(cartStorageKey);if(raw===null)return null;const value=JSON.parse(raw);return Array.isArray(value)?value:null;}catch(error){return null;}};
   const localCart=read(window.localStorage);
@@ -1180,7 +1192,7 @@ document.addEventListener('DOMContentLoaded',function(){
   });
   return Array.from(merged.values());
  };
- let cart=mergeCartItems(databaseCart,mergeCartItems(sessionCart,readStoredCart()));
+ let cart=isSignedIn?mergeCartItems(databaseCart,mergeCartItems(sessionCart,readStoredCart())):[];
  const numericAmount=value=>{const parsed=Number(String(value??0).replace(/[^0-9.\\-]/g,''));return Number.isFinite(parsed)?Math.max(0,parsed):0;};
  const money=value=>'₱'+numericAmount(value).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
  const persist=()=>{
@@ -1344,6 +1356,8 @@ document.addEventListener('DOMContentLoaded',function(){
  const cartClear=document.getElementById('zc-marketplace-cart-clear');
  let activeCategory='all';
  const cartStorageKey='zcMarketplaceCart';
+  const isSignedIn=<?= $isPublicUserSignedIn ? 'true' : 'false' ?>;
+  if(!isSignedIn){try{localStorage.removeItem(cartStorageKey);sessionStorage.removeItem(cartStorageKey);}catch(error){}}
  const readStoredCart=()=>{
   const read=storage=>{try{const raw=storage.getItem(cartStorageKey);if(raw===null)return null;const value=JSON.parse(raw);return Array.isArray(value)?value:null;}catch(error){return null;}};
   const localCart=read(window.localStorage);
@@ -1373,7 +1387,9 @@ document.addEventListener('DOMContentLoaded',function(){
   });
   return Array.from(merged.values());
  };
- let cart=mergeCartItems(sessionCart,readStoredCart());
+ const signInModal=document.getElementById('sign-in-modal');
+  const showSignInModal=()=>{if(!signInModal)return;signInModal.classList.add('is-open');signInModal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';};
+  let cart=isSignedIn?mergeCartItems(sessionCart,readStoredCart()):[];
  const noResults=document.createElement('div');
  noResults.className='zc-marketplace-no-results';
  noResults.textContent='No products match your search.';
@@ -1409,7 +1425,8 @@ document.addEventListener('DOMContentLoaded',function(){
  document.addEventListener('click',function(event){if(suggestions&&!event.target.closest('.zc-marketplace-search'))suggestions.hidden=true;});
  if(new URLSearchParams(window.location.search).has('search'))applyProductFilters(new URLSearchParams(window.location.search).get('search'));
  function saveCart(){
-  writeStoredCart(cart);
+   if(!isSignedIn){cart=[];showSignInModal();return;}
+   writeStoredCart(cart);
   try{const xhr=new XMLHttpRequest();xhr.open('POST','index.php?session_context=creator&zc_cart_action=save',false);xhr.setRequestHeader('Content-Type','application/json');xhr.send(JSON.stringify({items:cart}));}catch(error){}
  }
  const variationOptions=document.querySelectorAll('[data-marketplace-variation]');
@@ -1468,12 +1485,16 @@ document.addEventListener('DOMContentLoaded',function(){
  }
  renderCart();
  if(cartToggle&&cartDropdown){
-  cartToggle.addEventListener('click',function(){const opening=cartDropdown.hidden;cartDropdown.hidden=!opening;cartToggle.setAttribute('aria-expanded',opening?'true':'false');});
+  cartToggle.addEventListener('click',function(){if(!isSignedIn){showSignInModal();return;}const opening=cartDropdown.hidden;cartDropdown.hidden=!opening;cartToggle.setAttribute('aria-expanded',opening?'true':'false');});
   document.addEventListener('click',function(event){if(!event.target.closest('.zc-marketplace-cart')){cartDropdown.hidden=true;cartToggle.setAttribute('aria-expanded','false');}});
   document.addEventListener('keydown',function(event){if(event.key==='Escape'){cartDropdown.hidden=true;cartToggle.setAttribute('aria-expanded','false');}});
  }
- if(cartClear)cartClear.addEventListener('click',function(){cart=[];saveCart();renderCart();});
+ if(cartClear)cartClear.addEventListener('click',function(){if(!isSignedIn){showSignInModal();return;}cart=[];saveCart();renderCart();});
  document.addEventListener('click',function(event){
+  if(!isSignedIn && event.target.closest && event.target.closest('.zc-marketplace-search, .zc-marketplace-cart, .zc-marketplace-product-detail, .zc-marketplace-category-panel, .zc-marketplace-products')){
+   const control=event.target.closest('button, a, [role="button"]');
+   if(control){event.preventDefault();event.stopImmediatePropagation();showSignInModal();return;}
+  }
   const cartLink=event.target.closest&&event.target.closest('a[href*="module=shopping-cart"]');
   if(!cartLink)return;
   event.preventDefault();
@@ -1815,7 +1836,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 <div class="register-modal" id="create-account-modal" aria-hidden="true"><div class="register-dialog" role="dialog" aria-modal="true" aria-label="Create an Account"><button type="button" class="register-close" id="close-create-account" aria-label="Close create account">×</button><iframe src="public/register.php" title="Create an Account" loading="lazy"></iframe></div></div>
 
-<div class="signin-modal<?= $loginError !== '' ? ' is-open' : '' ?>" id="sign-in-modal" aria-hidden="<?= $loginError !== '' ? 'false' : 'true' ?>">
+<div class="signin-modal<?= ($loginError !== '' || ($shoppingCartView && !$isPublicUserSignedIn)) ? ' is-open' : '' ?>" id="sign-in-modal" aria-hidden="<?= ($loginError !== '' || ($shoppingCartView && !$isPublicUserSignedIn)) ? 'false' : 'true' ?>">
 <div class="signin-dialog" role="dialog" aria-modal="true" aria-labelledby="signin-title">
 <button type="button" class="signin-close" id="close-sign-in" aria-label="Close sign in">×</button>
 <div class="eyebrow">Welcome back</div><h2 id="signin-title">Sign in</h2>
