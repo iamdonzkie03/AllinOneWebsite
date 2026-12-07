@@ -1276,7 +1276,6 @@ document.addEventListener('DOMContentLoaded',function(){
    });
   });
   syncSelectionAndTotals();
- }
  };
  body.addEventListener('change',function(event){
   const checkbox=event.target.closest('.zc-shopping-cart-row-select');
