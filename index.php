@@ -1164,8 +1164,9 @@ document.addEventListener('DOMContentLoaded',function(){
  const selectAll=document.getElementById('zc-shopping-cart-select-all');
  const deleteAll=document.getElementById('zc-shopping-cart-delete-all');
  if(!body||!selectAll)return;
- let selectAllActivated=false;
- const syncDeleteAll=()=>{if(deleteAll)deleteAll.disabled=!(selectAllActivated&&selectAll.checked&&body.querySelectorAll('.zc-shopping-cart-row-select').length>0);};
+ const rowCheckboxes=()=>Array.from(body.querySelectorAll('.zc-shopping-cart-row-select'));
+ const allRowsSelected=()=>{const checks=rowCheckboxes();return checks.length>0&&checks.every(check=>check.checked);};
+ const syncDeleteAll=()=>{if(deleteAll)deleteAll.disabled=!(selectAll.checked&&allRowsSelected());};
  const cartStorageKey='zcMarketplaceCart';
   const isSignedIn=<?= $isPublicUserSignedIn ? 'true' : 'false' ?>;
   if(!isSignedIn){try{localStorage.removeItem(cartStorageKey);sessionStorage.removeItem(cartStorageKey);}catch(error){}}
@@ -1204,14 +1205,22 @@ document.addEventListener('DOMContentLoaded',function(){
  const money=value=>'₱'+numericAmount(value).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
  const persist=()=>{
   writeStoredCart(cart);
-  try{const xhr=new XMLHttpRequest();xhr.open('POST','index.php?session_context=creator&zc_cart_action=save',false);xhr.setRequestHeader('Content-Type','application/json');xhr.send(JSON.stringify({items:cart}));}catch(error){}
+  try{
+   const xhr=new XMLHttpRequest();
+   xhr.open('POST','index.php?session_context=creator&zc_cart_action=save',false);
+   xhr.setRequestHeader('Content-Type','application/json');
+   xhr.send(JSON.stringify({items:cart}));
+   if(xhr.status<200||xhr.status>=300)return false;
+   const response=JSON.parse(xhr.responseText||'{}');
+   return response.success===true&&Number(response.count)===cart.length;
+  }catch(error){return false;}
  };
  const serverSellerMap=<?=json_encode($shoppingCartSellerMap,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT)?>;
  const retailAmountNode=document.getElementById('zc-shopping-cart-retail-amount');
  const discountAmountNode=document.getElementById('zc-shopping-cart-discount-amount');
  const totalAmountNode=document.getElementById('zc-shopping-cart-total-amount');
  const render=()=>{
-  selectAllActivated=false;selectAll.checked=false;selectAll.indeterminate=false;syncDeleteAll();
+  selectAll.checked=false;selectAll.indeterminate=false;syncDeleteAll();
   body.replaceChildren();
   let grandTotal=0,retailTotal=0,discountTotal=0;
   cart.forEach(item=>{const quantity=Math.max(1,Math.min(9999,Math.floor(Number(item.quantity)||1)));const selling=numericAmount(item.unitPrice);const retail=Math.max(selling,numericAmount(item.retailPrice??selling));retailTotal+=retail*quantity;discountTotal+=(retail-selling)*quantity;grandTotal+=selling*quantity;});
@@ -1248,12 +1257,37 @@ document.addEventListener('DOMContentLoaded',function(){
     row.append(selectCell,productCell,quantityCell,priceCell,actionCell);body.append(row);
    });
   });
-  const updateSelection=()=>{const checks=Array.from(body.querySelectorAll('.zc-shopping-cart-row-select'));const selected=checks.filter(check=>check.checked).length;selectAll.checked=checks.length>0&&selected===checks.length;selectAll.indeterminate=selected>0&&selected<checks.length;syncDeleteAll();};
-  body.querySelectorAll('.zc-shopping-cart-row-select').forEach(check=>check.addEventListener('change',updateSelection));updateSelection();
+  const updateSelection=()=>{
+   const checks=rowCheckboxes();
+   const selected=checks.filter(check=>check.checked).length;
+   selectAll.checked=checks.length>0&&selected===checks.length;
+   selectAll.indeterminate=selected>0&&selected<checks.length;
+   syncDeleteAll();
+  };
+  body.querySelectorAll('.zc-shopping-cart-row-select').forEach(check=>check.addEventListener('change',updateSelection));
+  updateSelection();
  }
  };
- selectAll.addEventListener('change',function(){selectAllActivated=selectAll.checked;body.querySelectorAll('.zc-shopping-cart-row-select').forEach(check=>check.checked=selectAll.checked);selectAll.indeterminate=false;syncDeleteAll();});
- if(deleteAll)deleteAll.addEventListener('click',function(){if(deleteAll.disabled||!selectAllActivated||!selectAll.checked)return;cart=[];persist();render();});
+ selectAll.addEventListener('change',function(){
+  const shouldSelect=selectAll.checked;
+  rowCheckboxes().forEach(check=>{check.checked=shouldSelect;});
+  selectAll.indeterminate=false;
+  syncDeleteAll();
+ });
+ if(deleteAll)deleteAll.addEventListener('click',function(event){
+  event.preventDefault();
+  if(deleteAll.disabled||!selectAll.checked||!allRowsSelected())return;
+  cart=[];
+  writeStoredCart(cart);
+  const saved=persist();
+  render();
+  if(!saved){
+   deleteAll.disabled=true;
+   deleteAll.title='Cart cleared on this page, but the saved cart could not be confirmed. Please refresh and try again.';
+  }else{
+   deleteAll.title='All cart items deleted.';
+  }
+ });
  render();
 });
 </script>
