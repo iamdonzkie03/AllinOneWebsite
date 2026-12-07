@@ -1549,8 +1549,27 @@ document.addEventListener('DOMContentLoaded',function(){
    }
   };
   if(quantityInput){
-   quantityInput.addEventListener('input',updateDisplayedRemaining);
-   quantityInput.addEventListener('change',updateDisplayedRemaining);
+   quantityInput.addEventListener('input',function(){
+    updateDisplayedRemaining();
+    const entered=String(quantityInput.value).trim();
+    const maximum=Math.max(0,selectedVariationStock-selectedVariationCartQuantity);
+    if(entered!==''&&Number.isFinite(Number(entered))&&Number(entered)>maximum){
+     quantityInput.value='';
+     updateDisplayedRemaining();
+     showMaximumQuantityModal();
+    }
+   });
+   quantityInput.addEventListener('change',function(){
+    const entered=String(quantityInput.value).trim();
+    const maximum=Math.max(0,selectedVariationStock-selectedVariationCartQuantity);
+    if(entered!==''&&Number.isFinite(Number(entered))&&Number(entered)>maximum){
+     quantityInput.value='';
+     updateDisplayedRemaining();
+     showMaximumQuantityModal();
+     return;
+    }
+    updateDisplayedRemaining();
+   });
    quantityInput.addEventListener('blur',updateDisplayedRemaining);
   }
   document.addEventListener('zcMarketplaceCartUpdated',function(){
@@ -1596,7 +1615,7 @@ document.addEventListener('DOMContentLoaded',function(){
    overlay=document.createElement('div');overlay.id='zc-marketplace-max-quantity-modal';overlay.style.cssText='position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(12,8,10,.72);backdrop-filter:blur(5px);';
    const dialog=document.createElement('div');dialog.setAttribute('role','alertdialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-labelledby','zc-marketplace-max-quantity-message');dialog.style.cssText='width:min(440px,100%);padding:28px 26px 22px;border:1px solid rgba(128,24,48,.35);border-radius:18px;background:#fff;color:#29252a;box-shadow:0 24px 70px rgba(0,0,0,.35);text-align:center;';
    const message=document.createElement('p');message.id='zc-marketplace-max-quantity-message';message.textContent='You have reached the maximum quantity available for this item.';message.style.cssText='margin:0 0 22px;font-size:15px;line-height:1.6;font-weight:600;';
-   const ok=document.createElement('button');ok.type='button';ok.textContent='OK';ok.style.cssText='min-width:104px;padding:10px 24px;border:0;border-radius:9px;background:#781d35;color:#fff;font-weight:700;cursor:pointer;';ok.addEventListener('click',function(){overlay.remove();document.getElementById('zc-marketplace-detail-quantity')?.focus();});
+   const ok=document.createElement('button');ok.type='button';ok.textContent='OK';ok.style.cssText='min-width:104px;padding:10px 24px;border:0;border-radius:9px;background:#781d35;color:#fff;font-weight:700;cursor:pointer;';ok.addEventListener('click',function(){overlay.remove();const input=document.getElementById('zc-marketplace-detail-quantity');if(input){input.value='';input.focus();input.dispatchEvent(new Event('input',{bubbles:true}));}});
    dialog.append(message,ok);overlay.appendChild(dialog);document.body.appendChild(overlay);
   }
   overlay.querySelector('button')?.focus();
