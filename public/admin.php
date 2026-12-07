@@ -6764,4 +6764,21 @@ document.addEventListener('click',event=>{
   });
 })();
 </script>
+
+<style id="admin-rectangular-page-management-buttons">
+/* Administrator action buttons use a consistent rectangular shape. */
+.admin-main .btn,.content-manager .btn{border-radius:8px!important}
+#pm-panel-header .header-settings-actions button[type="submit"],
+#pm-panel-footer .header-settings-actions button[type="submit"]{background:#1769d2!important;border:1px solid #4388e8!important;color:#fff!important;border-radius:8px!important}
+#header-settings-success-modal button#header-settings-success-close,
+#footer-settings-success-modal button#footer-settings-success-close,
+#header-settings-success-modal .btn,#footer-settings-success-modal .btn,
+#header-settings-success-modal button,#footer-settings-success-modal button{background:#1769d2!important;border:1px solid #4388e8!important;color:#fff!important;border-radius:8px!important}
+#pm-panel-footer .add-footer-link{background:#198754!important;border:1px solid #2eaa70!important;color:#fff!important;border-radius:8px!important}
+#pm-panel-footer .create-footer-page{background:#1769d2!important;border:1px solid #4388e8!important;color:#fff!important;border-radius:8px!important}
+#pm-panel-footer .remove-footer-link{background:#c62838!important;border:1px solid #e34b59!important;color:#fff!important;border-radius:8px!important}
+#cl-add-category{background:#198754!important;border:1px solid #2eaa70!important;color:#fff!important;border-radius:8px!important}
+#cl-add-subcategory{background:#1769d2!important;border:1px solid #4388e8!important;color:#fff!important;border-radius:8px!important}
+#cl-category-form button[type="submit"],#cl-subcategory-form button[type="submit"]{background:#198754!important;border:1px solid #2eaa70!important;color:#fff!important;border-radius:8px!important}
+</style>
 </body></html>
