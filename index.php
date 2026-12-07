@@ -1288,6 +1288,7 @@ document.addEventListener('DOMContentLoaded',function(){
     const meta=[item.brand,item.model].filter(Boolean).join(' · ');if(meta){const small=document.createElement('span');small.className='zc-shopping-cart-product-meta';small.textContent=meta;details.append(small);}
     if(item.variationLabel){const variation=document.createElement('span');variation.className='zc-shopping-cart-product-meta';variation.textContent='Variation: '+item.variationLabel;details.append(variation);}
     if(item.availabilityMessage){const availability=document.createElement('span');availability.className='zc-shopping-cart-product-meta';availability.style.color='#f2bd83';availability.style.fontWeight='800';availability.textContent=item.availabilityMessage;details.append(availability);}
+    const cartRemaining=document.createElement('span');cartRemaining.className='zc-shopping-cart-product-meta zc-shopping-cart-remaining-stock';const stockTotal=Number.isFinite(Number(item.stockTotal))?Math.max(0,Math.floor(Number(item.stockTotal))):(Number.isFinite(Number(item.stockRemaining))?Math.max(0,Math.floor(Number(item.stockRemaining)))+Math.max(0,Math.floor(Number(item.quantity)||0)):null);if(stockTotal!==null){cartRemaining.textContent='Remaining stocks: '+Math.max(0,stockTotal-Math.max(0,Math.floor(Number(item.quantity)||0))).toLocaleString();details.append(cartRemaining);}
     product.append(details);productCell.append(product);
     const quantity=document.createElement('input');quantity.type='number';quantity.min='1';quantity.step='1';quantity.className='zc-shopping-cart-quantity';quantity.value=String(Math.max(1,Math.floor(Number(item.quantity)||1)));quantity.setAttribute('aria-label','Quantity for '+(item.name||'product'));
     if(Number.isFinite(Number(item.stockRemaining))){quantity.max=String(Math.max(0,Math.floor(Number(item.stockRemaining))));if(Number(item.stockRemaining)<1)quantity.disabled=true;}
@@ -1529,12 +1530,22 @@ document.addEventListener('DOMContentLoaded',function(){
   document.addEventListener('keydown',function(event){if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;const target=event.target;const tag=target?.tagName?.toLowerCase();if(tag==='input'||tag==='textarea'||tag==='select'||target?.isContentEditable)return;if(event.key==='ArrowLeft'){event.preventDefault();showGalleryIndex(galleryIndex-1);}else if(event.key==='ArrowRight'){event.preventDefault();showGalleryIndex(galleryIndex+1);}});
   const statusColors={'Available':['#22c55e','#082b15'],'Reserved':['#fef08a','#574500'],'In Transit':['#bfdbfe','#12345b'],'On Hand':['#60a5fa','#102a43'],'Expired':['#111827','#ffffff'],'Damaged':['#6b7280','#ffffff'],'Quarantined':['#a855f7','#ffffff'],'Out of Stock':['#dc2626','#ffffff']};
   let selectedVariationStock=0;
+  let selectedVariationCartQuantity=0;
+  const getCartQuantityForVariation=function(variationId){
+   return cart.reduce(function(total,item){
+    return String(item.id)===String(detailCartButton?.dataset.productId||'')&&String(item.variationId??'')===String(variationId??'')?total+Math.max(0,Math.floor(Number(item.quantity)||0)):total;
+   },0);
+  };
   const updateDisplayedRemaining=function(){
    if(!remainingNode)return;
    const requested=Math.max(0,Math.floor(Number(quantityInput?.value)||0));
-   const remainingAfterSelection=Math.max(0,selectedVariationStock-requested);
+   const remainingAfterCart=Math.max(0,selectedVariationStock-selectedVariationCartQuantity);
+   const remainingAfterSelection=Math.max(0,remainingAfterCart-requested);
    remainingNode.textContent=remainingAfterSelection.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0});
-   if(quantityInput)quantityInput.setAttribute('aria-valuetext',String(remainingAfterSelection)+' stocks remaining after selected quantity');
+   if(quantityInput){
+    quantityInput.max=String(remainingAfterCart);
+    quantityInput.setAttribute('aria-valuetext',String(remainingAfterSelection)+' stocks remaining after cart quantity and current selection');
+   }
   };
   if(quantityInput){
    quantityInput.addEventListener('input',updateDisplayedRemaining);
@@ -1542,11 +1553,14 @@ document.addEventListener('DOMContentLoaded',function(){
   }
   variationOptions.forEach(function(option){option.addEventListener('click',function(){
    variationOptions.forEach(function(item){const active=item===option;item.classList.toggle('is-active',active);item.setAttribute('aria-pressed',active?'true':'false');});
-   const remaining=Math.max(0,Number(option.dataset.stockRemaining)||0);selectedVariationStock=remaining;const status=option.dataset.stockStatus||'Out of Stock';const available=remaining>0&&status==='Available';const colors=statusColors[status]||['#9ca3af','#202124'];
-   if(statusNode){statusNode.textContent=status;statusNode.className='zc-marketplace-detail-status status-'+status.toLowerCase().replace(/[^a-z0-9]+/g,'-');statusNode.style.backgroundColor=colors[0];statusNode.style.color=colors[1];}
-   if(quantityInput){quantityInput.max=String(remaining);quantityInput.value=available?'1':'0';quantityInput.disabled=!available;quantityInput.setCustomValidity('');}
+   const remaining=Math.max(0,Number(option.dataset.stockRemaining)||0);selectedVariationStock=remaining;const status=option.dataset.stockStatus||'Out of Stock';const colors=statusColors[status]||['#9ca3af','#202124'];
+   if(detailCartButton){detailCartButton.dataset.variationId=option.dataset.variationId||'0';detailCartButton.dataset.variationLabel=option.dataset.variationLabel||'';detailCartButton.dataset.stockTotal=String(remaining);detailCartButton.dataset.productPhoto=option.dataset.variationPhoto||'';}
+   selectedVariationCartQuantity=getCartQuantityForVariation(option.dataset.variationId||'0');
+   const available=remaining>selectedVariationCartQuantity&&status==='Available';
+   if(statusNode){statusNode.textContent=available?status:(remaining>0&&selectedVariationCartQuantity>=remaining?'In Cart':'Out of Stock');statusNode.className='zc-marketplace-detail-status status-'+statusNode.textContent.toLowerCase().replace(/[^a-z0-9]+/g,'-');statusNode.style.backgroundColor=available?colors[0]:(remaining>0&&selectedVariationCartQuantity>=remaining?'#fef08a':'#dc2626');statusNode.style.color=available?colors[1]:'#202124';}
+   if(quantityInput){quantityInput.value=available?'1':'0';quantityInput.disabled=!available;quantityInput.setCustomValidity('');}
+   if(detailCartButton){detailCartButton.dataset.stockRemaining=String(Math.max(0,remaining-selectedVariationCartQuantity));detailCartButton.disabled=!available;}
    updateDisplayedRemaining();
-   if(detailCartButton){detailCartButton.dataset.variationId=option.dataset.variationId||'0';detailCartButton.dataset.variationLabel=option.dataset.variationLabel||'';detailCartButton.dataset.stockRemaining=String(remaining);detailCartButton.disabled=!available;detailCartButton.dataset.productPhoto=option.dataset.variationPhoto||'';}
    const photo=option.dataset.variationPhoto||'';if(photo){const matchingThumb=galleryThumbnails.find(function(thumb){return thumb.dataset.galleryKind==='variation'&&thumb.dataset.variationId===option.dataset.variationId;});if(matchingThumb)showGalleryPhoto(matchingThumb.dataset.galleryPhoto);else{const image=document.getElementById('zc-marketplace-detail-carousel-image');if(image)image.src=photo;}}if(detailCartButton)detailCartButton.dataset.productPhoto=photo;
    if(detailCartButton)updateAddCartButtons();
   });});
@@ -1624,7 +1638,7 @@ document.addEventListener('DOMContentLoaded',function(){
     if(quantity<1){if(detailQuantity){detailQuantity.setCustomValidity('No remaining stock is available.');detailQuantity.reportValidity();}return;}
     if(detailQuantity&&requestedQuantity>stockLimit){detailQuantity.setCustomValidity('Quantity cannot exceed remaining stocks.');detailQuantity.reportValidity();return;}
     if(detailQuantity)detailQuantity.setCustomValidity('');
-    cart.push({id:id,variationId:variationId,variationLabel:button.getAttribute('data-variation-label')||'',name:name,brand:button.getAttribute('data-product-brand')||'',model:button.getAttribute('data-product-model')||'',sellerAccountId:button.getAttribute('data-seller-account-id')||'0',sellerName:button.getAttribute('data-seller-business-name')||'Seller not assigned',photo:photo,unitPrice:Math.max(0,Number(button.getAttribute('data-unit-price'))||0),retailPrice:Math.max(0,Number(button.getAttribute('data-retail-price'))||Number(button.getAttribute('data-unit-price'))||0),stockRemaining:Number.isFinite(stockLimit)?Math.max(0,Math.floor(stockLimit)):null,quantity:quantity});
+    cart.push({id:id,variationId:variationId,variationLabel:button.getAttribute('data-variation-label')||'',name:name,brand:button.getAttribute('data-product-brand')||'',model:button.getAttribute('data-product-model')||'',sellerAccountId:button.getAttribute('data-seller-account-id')||'0',sellerName:button.getAttribute('data-seller-business-name')||'Seller not assigned',photo:photo,unitPrice:Math.max(0,Number(button.getAttribute('data-unit-price'))||0),retailPrice:Math.max(0,Number(button.getAttribute('data-retail-price'))||Number(button.getAttribute('data-unit-price'))||0),stockRemaining:Number.isFinite(stockLimit)?Math.max(0,Math.floor(stockLimit)):null,stockTotal:Number.isFinite(Number(button.getAttribute('data-stock-total')))?Math.max(0,Math.floor(Number(button.getAttribute('data-stock-total')))):null,quantity:quantity});
    }
    saveCart();renderCart();
   });
