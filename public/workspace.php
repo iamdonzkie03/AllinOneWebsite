@@ -704,6 +704,10 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 ?>
 <style>
 .creator-seller-products-heading-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+/* Match Add Product and Delete Selected to the rectangular Shop Information Edit My Info button. */
+#creator-seller-add-product-open,#creator-seller-products-delete-selected{border:1px solid rgba(226,174,111,.45);border-radius:8px!important;background:linear-gradient(135deg,#9f263d,#68182d);color:#fff;padding:10px 16px;font:800 11px Ubuntu,sans-serif;box-shadow:none;}
+#creator-seller-add-product-open:hover,#creator-seller-products-delete-selected:not(:disabled):hover{background:linear-gradient(135deg,#b32d49,#7b1d35);}
+#creator-seller-products-delete-selected:disabled{opacity:.48;cursor:not-allowed;}
 .creator-seller-product-alert{margin:10px 0;padding:10px 13px;border:1px solid rgba(214,77,102,.35);border-radius:9px;background:rgba(126,29,51,.16);color:#f2b7c5;font:12px Ubuntu,sans-serif}
 .creator-seller-product-alert.success{border-color:rgba(70,170,112,.35);background:rgba(35,134,79,.13);color:#a8e6c0}
 .creator-seller-products-bulkbar{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin:0 0 12px}
@@ -886,7 +890,7 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
    <?php elseif($sellerSection==='my-products'): ?>
    <div class="creator-seller-content-heading creator-seller-products-heading">
     <div><div class="eyebrow">Products</div><h3>My Products</h3><p class="muted">Master Catalog of products assigned to your Seller Account.</p></div>
-    <div class="creator-seller-products-heading-actions"><span class="creator-seller-products-count"><?=count($creatorMarketplaceProducts)?> products</span><button type="button" class="btn" id="creator-seller-add-product-open">+ Add Product</button></div>
+    <div class="creator-seller-products-heading-actions"><span class="creator-seller-products-count"><?=count($creatorMarketplaceProducts)?> products</span><button type="button" class="creator-seller-edit-button" id="creator-seller-add-product-open">+ Add Product</button></div>
    </div>
    <?php if($creatorSellerProductActionError!==''): ?><div class="creator-seller-product-alert" role="alert"><?=e($creatorSellerProductActionError)?></div><?php endif; ?>
    <?php if(isset($_GET['product_added'])): ?><div class="creator-seller-product-alert success" role="status">Product successfully added to your catalog.</div><?php endif; ?>
@@ -899,7 +903,7 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
       <label>Show<select id="creator-seller-products-page-size" aria-label="Products per page"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select> entries</label>
      </div>
      <div class="creator-seller-products-pagination"><span id="creator-seller-products-page-info-top" aria-live="polite"></span><div><button type="button" id="creator-seller-products-first-top">First</button><button type="button" id="creator-seller-products-prev-top">Previous</button><span id="creator-seller-products-page-numbers-top"></span><button type="button" id="creator-seller-products-next-top">Next</button><button type="button" id="creator-seller-products-last-top">Last</button></div></div>
-     <div class="creator-seller-products-bulkbar"><label class="creator-seller-select-all"><input type="checkbox" id="creator-seller-products-select-all"> Select All</label><button type="button" id="creator-seller-products-delete-selected" class="btn bulk-delete" disabled aria-disabled="true">Delete Selected</button></div>
+     <div class="creator-seller-products-bulkbar"><label class="creator-seller-select-all"><input type="checkbox" id="creator-seller-products-select-all"> Select All</label><button type="button" id="creator-seller-products-delete-selected" class="creator-seller-edit-button bulk-delete" disabled aria-disabled="true">Delete Selected</button></div>
      <div class="creator-seller-products-table-wrap">
       <table class="creator-seller-products-table">
        <thead><tr><th class="creator-seller-product-select-cell"><input type="checkbox" id="creator-seller-products-select-all-header" aria-label="Select all products"></th><th>Product Code / Barcode</th><th>Category</th><th>Product Name</th><th>UOM</th><th>Retail Price</th><th>All Taxes / Discounts</th><th>Selling Price</th><th>Status</th><th>Actions</th></tr></thead>
