@@ -238,10 +238,237 @@ $formatProfileDate=static function(?string $value, string $format='F j, Y'): str
 $postsStmt=$pdo->prepare("SELECT c.title,c.slug,c.published_at,cat.name AS category_name FROM content c JOIN categories cat ON cat.id=c.category_id WHERE c.owner_id=? AND c.status='published' ORDER BY c.published_at DESC,c.updated_at DESC");
 $postsStmt->execute([(int)$user['id']]);
 $publishedPosts=$postsStmt->fetchAll();
+$creatorSellerAccount=null;
+$sellerTableExists=$pdo->query("SHOW TABLES LIKE 'marketplace_seller_accounts'")->fetchColumn();
+if ($sellerTableExists) {
+    $creatorSellerStmt=$pdo->prepare("SELECT * FROM marketplace_seller_accounts WHERE user_id=? ORDER BY id DESC LIMIT 1");
+    $creatorSellerStmt->execute([(int)$user['id']]);
+    $creatorSellerAccount=$creatorSellerStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+$creatorSellerStatus=(string)($creatorSellerAccount['application_status']??'');
+$creatorSellerProductActionError='';
+$creatorSellerProductAddedSuccess=null;
+$creatorSellerProductModalReopen=false;
+if ($_SERVER['REQUEST_METHOD']==='POST' && in_array((string)($_POST['action']??''),['creator_add_marketplace_product','creator_delete_marketplace_products'],true)) {
+    verify_csrf();
+    try {
+        if (!$creatorSellerAccount || $creatorSellerStatus!=='Active' || (int)$creatorSellerAccount['user_id']!==(int)$user['id']) throw new RuntimeException('Your active Seller Account could not be verified.');
+        if (($_POST['action']??'')==='creator_add_marketplace_product') {
+            $creatorSellerProductModalReopen=true;
+            $productName=trim((string)($_POST['product_name']??''));
+            $brand=trim((string)($_POST['brand']??''));$model=trim((string)($_POST['model']??''));
+            $uom=trim((string)($_POST['uom']??''));$description=trim((string)($_POST['description']??''));
+            if($productName===''||$brand===''||$model===''||$uom===''||$description==='')throw new RuntimeException('Product Name, Category, Brand, Model, UOM, and Description are required.');
+            if(mb_strlen($productName)>220||mb_strlen($brand)>140||mb_strlen($model)>140)throw new RuntimeException('One or more product information fields exceed their allowed length.');
+            $categoryId=(int)($_POST['category_id']??0);$subcategoryId=(int)($_POST['subcategory_id']??0);
+            $categoryCheck=$pdo->prepare("SELECT id FROM marketplace_categories WHERE id=? AND (parent_id IS NULL OR parent_id=0) LIMIT 1");$categoryCheck->execute([$categoryId]);
+            if(!$categoryCheck->fetchColumn())throw new RuntimeException('Please select a valid product category.');
+            $subcategoryCheck=$pdo->prepare("SELECT id FROM marketplace_categories WHERE id=? AND parent_id=? LIMIT 1");$subcategoryCheck->execute([$subcategoryId,$categoryId]);
+            if(!$subcategoryCheck->fetchColumn())throw new RuntimeException('Please select a valid subcategory under the selected category.');
+            $retail=max(0,(float)str_replace(',','',(string)($_POST['retail_price']??'0')));
+            $discountType=(string)($_POST['discount_type']??'none');$discountValue=max(0,(float)str_replace([',','%'],'',(string)($_POST['discount_value']??'0')));
+            if(!in_array($discountType,['none','fixed','percentage'],true))throw new RuntimeException('Select a valid discount type.');
+            if($discountType==='percentage'&&$discountValue>100)throw new RuntimeException('Percentage discount cannot exceed 100%.');
+            if($discountType==='fixed'&&$discountValue>$retail)throw new RuntimeException('Fixed discount cannot exceed the Retail Price.');
+            $discountAmount=$discountType==='percentage'?$retail*$discountValue/100:($discountType==='fixed'?$discountValue:0);
+            $selling=round(max(0,$retail-$discountAmount),2);
+            $status=in_array((string)($_POST['product_status']??'Active'),['Active','Discontinued','Draft'],true)?(string)$_POST['product_status']:'Active';
+            $batch=trim((string)($_POST['batch_number']??''));$weight=max(0,(float)($_POST['weight']??0));$weightUnit=trim((string)($_POST['weight_unit']??''));
+            $length=max(0,(float)($_POST['physical_length']??0));$width=max(0,(float)($_POST['physical_width']??0));$dimensionUnit=trim((string)($_POST['physical_dimension_unit']??''));
+            $creatorFirst=trim((string)($profile['first_name']??''));$creatorMiddle=trim((string)($profile['middle_name']??''));$creatorLast=trim((string)($profile['last_name']??''));$creatorSuffix=trim((string)($profile['name_suffix']??''));
+            $folderToken=static function(string $v):string{$v=function_exists('iconv')?(iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$v)?:$v):$v;return trim(preg_replace('/[^A-Za-z0-9]+/','_',strtolower($v)),'_');};
+            $creatorFolder=implode('_',array_filter([$creatorFirst,$creatorMiddle,$creatorLast,$creatorSuffix],static fn($v)=>$v!==''));$creatorFolder=$folderToken($creatorFolder)?:'creator_'.$user['id'];
+            $mainFiles=$_FILES['main_photos']??null;
+            if(!$mainFiles||!isset($mainFiles['name'])||!is_array($mainFiles['name']))throw new RuntimeException('Upload 1 to 5 main product photos.');
+            $mainCount=count(array_filter($mainFiles['name'],static fn($v)=>trim((string)$v)!==''));if($mainCount<1||$mainCount>5)throw new RuntimeException('Upload at least 1 and no more than 5 main product photos.');
+            $allowedMime=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','image/avif'=>'avif'];
+            $validateUpload=static function(array $file)use($allowedMime):string{if(($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK)throw new RuntimeException('A selected photo could not be uploaded.');if((int)$file['size']>=5*1024*1024)throw new RuntimeException('Each main product photo must be under 5 MB.');$mime=(new finfo(FILEINFO_MIME_TYPE))->file((string)$file['tmp_name']);if(!isset($allowedMime[$mime]))throw new RuntimeException('Photos must be JPG, JPEG, PNG, WEBP, or AVIF.');return $allowedMime[$mime];};
+            $mainUploadList=[];foreach($mainFiles['name'] as $idx=>$original){if(trim((string)$original)==='')continue;$file=['name'=>$original,'tmp_name'=>$mainFiles['tmp_name'][$idx]??'','size'=>$mainFiles['size'][$idx]??0,'error'=>$mainFiles['error'][$idx]??UPLOAD_ERR_NO_FILE];$ext=$validateUpload($file);$mainUploadList[]=['file'=>$file,'ext'=>$ext];}
+            $variationRows=$_POST['variations']??[];if(!is_array($variationRows))$variationRows=[];
+            $variationUploads=$_FILES['variation_photos']??null;$preparedVariations=[];
+            foreach($variationRows as $idx=>$row){if(!is_array($row))continue;$attrs=[];foreach(['color','size','storage','type','length','length_unit','width','width_unit','height','height_unit','diameter','diameter_unit','others'] as $key)$attrs[$key]=trim((string)($row[$key]??''));$hasValue=(bool)array_filter($attrs,static fn($v)=>$v!=='');$photo=null;if($variationUploads&&isset($variationUploads['error'][$idx])&&$variationUploads['error'][$idx]!==UPLOAD_ERR_NO_FILE){$file=['name'=>$variationUploads['name'][$idx]??'','tmp_name'=>$variationUploads['tmp_name'][$idx]??'','size'=>$variationUploads['size'][$idx]??0,'error'=>$variationUploads['error'][$idx]??UPLOAD_ERR_NO_FILE];$photo=['file'=>$file,'ext'=>$validateUpload($file)];}$hasValue=$hasValue||$photo!==null;if(!$hasValue)continue;if($photo===null)throw new RuntimeException('Upload a separate photo for every product variation row.');$label=implode(' / ',array_filter([$attrs['color'],$attrs['size'],$attrs['storage'],$attrs['type'],$attrs['others']]));$preparedVariations[]=['attrs'=>$attrs,'label'=>$label!==''?$label:'Custom variation','photo'=>$photo];}
+            $productCode='';$barcode='';$codeAlphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+            for($attempt=0;$attempt<20;$attempt++){$suffix='';for($j=0;$j<8;$j++)$suffix.=$codeAlphabet[random_int(0,strlen($codeAlphabet)-1)];$candidate='PROD_'.date('Y').$suffix;$check=$pdo->prepare('SELECT id FROM marketplace_products WHERE product_code=? LIMIT 1');$check->execute([$candidate]);if(!$check->fetchColumn()){$productCode=$candidate;break;}}
+            if($productCode==='')throw new RuntimeException('Unable to generate a unique Product Code. Please try again.');
+            for($attempt=0;$attempt<20;$attempt++){$candidate='BC';for($j=0;$j<12;$j++)$candidate.=(string)random_int(0,9);$check=$pdo->prepare('SELECT id FROM marketplace_products WHERE barcode_value=? LIMIT 1');$check->execute([$candidate]);if(!$check->fetchColumn()){$barcode=$candidate;break;}}
+            if($barcode==='')throw new RuntimeException('Unable to generate a unique Barcode. Please try again.');
+            $baseDirectory=__DIR__.'/products/products/users';$mainDirectory=$baseDirectory.'/Main Photos/'.$productCode.'_'.$creatorFolder;$variationDirectory=$baseDirectory.'/Variation Photos/'.$productCode.'_'.$creatorFolder;
+            $savedAbsolute=[];$savedRelative=[];
+            $pdo->beginTransaction();
+            try{
+                $insert=$pdo->prepare("INSERT INTO marketplace_products (category_id,subcategory_id,seller_account_id,product_name,product_code,barcode_value,brand,model,description,uom,retail_price,discount_type,discount_value,selling_price,product_status,batch_number,weight,weight_unit,length,width,dimension_unit) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+                $insert->execute([$categoryId,$subcategoryId,(int)$creatorSellerAccount['id'],$productName,$productCode,$barcode,$brand,$model,$description,$uom,$retail,$discountType,$discountValue,$selling,$status,$batch!==''?$batch:null,$weight,$weightUnit!==''?$weightUnit:null,$length,$width,$dimensionUnit!==''?$dimensionUnit:null]);
+                $productId=(int)$pdo->lastInsertId();
+                foreach($mainUploadList as $idx=>$upload){if(!is_dir($mainDirectory)&&!mkdir($mainDirectory,0755,true)&&!is_dir($mainDirectory))throw new RuntimeException('Unable to create the Main Photos upload folder.');$filename='main_'.str_pad((string)($idx+1),2,'0',STR_PAD_LEFT).'.'.$upload['ext'];$absolute=$mainDirectory.'/'.$filename;if(!move_uploaded_file($upload['file']['tmp_name'],$absolute))throw new RuntimeException('Unable to save a main product photo.');$savedAbsolute[]=$absolute;$relative='products/products/users/Main Photos/'.$productCode.'_'.$creatorFolder.'/'.$filename;$savedRelative[]=$relative;$pdo->prepare('INSERT INTO marketplace_product_photos(product_id,photo_path,sort_order) VALUES(?,?,?)')->execute([$productId,$relative,$idx]);if($idx===0)$pdo->prepare('UPDATE marketplace_products SET photo_path=? WHERE id=?')->execute([$relative,$productId]);}
+                foreach($preparedVariations as $idx=>$variation){$photoPath=null;if($variation['photo']){if(!is_dir($variationDirectory)&&!mkdir($variationDirectory,0755,true)&&!is_dir($variationDirectory))throw new RuntimeException('Unable to create the Variation Photos upload folder.');$filename='variation_'.str_pad((string)($idx+1),2,'0',STR_PAD_LEFT).'.'.$variation['photo']['ext'];$absolute=$variationDirectory.'/'.$filename;if(!move_uploaded_file($variation['photo']['file']['tmp_name'],$absolute))throw new RuntimeException('Unable to save a variation photo.');$savedAbsolute[]=$absolute;$photoPath='products/products/users/Variation Photos/'.$productCode.'_'.$creatorFolder.'/'.$filename;}$pdo->prepare('INSERT INTO marketplace_product_variations(product_id,variation_label,attributes_json,photo_path,sort_order) VALUES(?,?,?,?,?)')->execute([$productId,$variation['label'],json_encode($variation['attrs'],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),$photoPath,$idx]);}
+                $pdo->commit();
+            }catch(Throwable $saveError){if($pdo->inTransaction())$pdo->rollBack();foreach($savedAbsolute as $filePath)if(is_file($filePath))@unlink($filePath);throw $saveError;}
+            $creatorSellerProductModalReopen=false;$creatorSellerProductAddedSuccess=['product_id'=>$productCode,'barcode'=>$barcode,'product_name'=>$productName,'brand'=>$brand,'model'=>$model];
+        } else {
+            $ids=array_values(array_unique(array_filter(array_map('intval',(array)($_POST['selected_products']??[])),static fn(int $id):bool=>$id>0)));
+            if(!$ids)throw new RuntimeException('Select at least one product to delete.');
+            $marks=implode(',',array_fill(0,count($ids),'?'));
+            $ownedLookup=$pdo->prepare("SELECT id FROM marketplace_products WHERE seller_account_id=? AND id IN ($marks)");
+            $ownedLookup->execute(array_merge([(int)$creatorSellerAccount['id']],$ids));
+            $ownedIds=array_map('intval',$ownedLookup->fetchAll(PDO::FETCH_COLUMN));
+            if(!$ownedIds)throw new RuntimeException('No selected products belong to your Seller Account.');
+            $ownedMarks=implode(',',array_fill(0,count($ownedIds),'?'));
+            $pdo->beginTransaction();
+            try {$purchaseIds=$pdo->prepare("SELECT DISTINCT purchase_id FROM marketplace_purchase_items WHERE product_id IN ($ownedMarks)");$purchaseIds->execute($ownedIds);$related=array_map('intval',$purchaseIds->fetchAll(PDO::FETCH_COLUMN));$pdo->prepare("DELETE FROM marketplace_purchase_items WHERE product_id IN ($ownedMarks)")->execute($ownedIds);if($related){$pm=implode(',',array_fill(0,count($related),'?'));$pdo->prepare("UPDATE marketplace_purchases pu SET net_income=(SELECT COALESCE(SUM(pi.total_price),0) FROM marketplace_purchase_items pi WHERE pi.purchase_id=pu.id) WHERE pu.id IN ($pm)")->execute($related);}$pdo->prepare("DELETE FROM marketplace_products WHERE seller_account_id=? AND id IN ($ownedMarks)")->execute(array_merge([(int)$creatorSellerAccount['id']],$ownedIds));$pdo->commit();}catch(Throwable $deleteError){if($pdo->inTransaction())$pdo->rollBack();throw $deleteError;}
+            header('Location: workspace.php?page=my-seller-page&seller_section=my-products&products_deleted='.count($ownedIds));exit;
+        }
+    } catch(Throwable $error) {$creatorSellerProductActionError=$error->getMessage();}
+}
+$creatorMarketplaceCategories=$pdo->query("SELECT id,name,parent_id FROM marketplace_categories ORDER BY name")->fetchAll(PDO::FETCH_ASSOC);
+
+$creatorMarketplaceProducts=[];
+if ($creatorSellerAccount && $creatorSellerStatus==='Active') {
+    $sellerProductsStmt=$pdo->prepare("SELECT p.*,c.name AS category_name,sc.name AS subcategory_name,
+        (SELECT pp.photo_path FROM marketplace_product_photos pp WHERE pp.product_id=p.id ORDER BY pp.sort_order ASC,pp.id ASC LIMIT 1) AS primary_photo,
+        (SELECT COALESCE(SUM(i.stock_on_hand-i.sold),0) FROM marketplace_inventory i WHERE i.product_id=p.id) AS available_stock,
+        EXISTS(SELECT 1 FROM marketplace_inventory i WHERE i.product_id=p.id) AS has_inventory
+        FROM marketplace_products p
+        LEFT JOIN marketplace_categories c ON c.id=p.category_id
+        LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id
+        WHERE p.seller_account_id=? ORDER BY p.id DESC");
+    $sellerProductsStmt->execute([(int)$creatorSellerAccount['id']]);
+    $creatorMarketplaceProducts=$sellerProductsStmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+$sellerInfoEditError=(string)($_SESSION['seller_info_edit_error']??'');unset($_SESSION['seller_info_edit_error']);
+if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='update_seller_account_information') {
+    verify_csrf();
+    try {
+        if (!$creatorSellerAccount || (int)$creatorSellerAccount['user_id']!==(int)$user['id']) throw new RuntimeException('Seller account could not be verified.');
+        $value=static fn(string $key):string=>trim((string)($_POST[$key]??''));
+        $last=$value('registered_last_name');$first=$value('registered_first_name');$middle=$value('registered_middle_name');$suffix=$value('registered_suffix');
+        $businessType=$value('business_type');$businessName=$value('business_name');$businessAddress=$value('business_address');$zip=$value('zip_code');
+        $authority=$value('registration_authority');$email=strtolower($value('business_email'));$contact=$value('business_contact');$vat=$value('vat_status');
+        $permitOther=$value('permit_other');$idOther=$value('government_id_other');$sworn=$value('sworn_declaration');
+        $businessTypes=['Sole Proprietorship','Corporation/Cooperative/Partnership','Single Person Corporation'];
+        $authorities=['Department of Trade and Industry (DTI)','Security and Exchange Commission (SEC)','Cooperative Development Authority'];
+        $permitsAllowed=['Business Permit/Mayor\'s Permit','DHSUD License to Sell (LTS)','FDA License to Operate (LTO)','Sanitary Permit & Health Certificates','Fire Safety Inspection Certificate (FSIC)','Locational / Zoning Clearance','Barangay Clearance','BIR Certificate of Registration (COR / Form 2303)','Special / Ambulant / Bazaar Vendor Permits','Import Commodity Clearance (ICC)','Other Permits/Licenses'];
+        $idsAllowed=['Philippine National ID','Philippine Passport','Driver’s License','PRC ID','Postal ID','Voter’s ID','SSS ID / UMID / MySSS Card','GSIS ID','PhilHealth ID','TIN ID','Pag-IBIG Loyalty Card Plus','Others'];
+        $permits=array_values(array_intersect($permitsAllowed,array_map('strval',(array)($_POST['permits']??[]))));
+        $ids=array_values(array_intersect($idsAllowed,array_map('strval',(array)($_POST['government_ids']??[]))));
+        if($last===''||$first===''||!in_array($businessType,$businessTypes,true)||$businessName===''||$businessAddress===''||$zip===''||!in_array($authority,$authorities,true)||!filter_var($email,FILTER_VALIDATE_EMAIL)||$contact===''||!in_array($vat,['VAT Registered','Non-VAT Registered'],true)||!in_array($sworn,['Yes','No'],true)||!$permits||!$ids) throw new RuntimeException('Please complete all required seller information fields and select at least one permit/license and government-issued ID.');
+        if(in_array('Other Permits/Licenses',$permits,true)&&$permitOther==='')throw new RuntimeException('Please specify the other permit/license.');
+        if(in_array('Others',$ids,true)&&$idOther==='')throw new RuntimeException('Please specify the other government-issued ID.');
+        if(!in_array('Other Permits/Licenses',$permits,true))$permitOther='';
+        if(!in_array('Others',$ids,true))$idOther='';
+        if(empty($_POST['terms_accepted']))throw new RuntimeException('Please accept the Terms and Conditions / Data Privacy.');
+        $creatorName=trim((string)($user['full_name']??$user['nickname']??'Creator'));
+        $creatorName=preg_replace('/[^A-Za-z0-9_-]+/','-',iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$creatorName)?:$creatorName);
+        $creatorName=trim((string)$creatorName,'-_')?:'Creator';
+        $relativeRoot='seller/'.(int)$user['id'].'-'.$creatorName;
+        foreach(['registration_files','permit_files','id_files'] as $fileColumn){
+            $existing=json_decode((string)($creatorSellerAccount[$fileColumn]??'[]'),true);
+            if(is_array($existing))foreach($existing as $file){$path=(string)($file['path']??'');if(preg_match('#^seller/[^/]+/#',$path,$m)){$relativeRoot=rtrim(substr($m[0],0,-1),'/');break 2;}}
+        }
+        $uploadRoot=realpath(__DIR__.'/../public');
+        if($uploadRoot===false)throw new RuntimeException('The public upload directory is unavailable.');
+        $sellerRoot=$uploadRoot.'/'.$relativeRoot;
+        if(!is_dir($sellerRoot)&&!mkdir($sellerRoot,0775,true)&&!is_dir($sellerRoot))throw new RuntimeException('The seller upload folder could not be created.');
+        $fileSets=[];
+        foreach(['registration_files'=>'Business Registration Certificate','permit_files'=>'Permits and Licenses','id_files'=>'Government Issued  ID'] as $field=>$folder){
+            $list=json_decode((string)($creatorSellerAccount[$field]??'[]'),true);$list=is_array($list)?$list:[];
+            foreach((array)($_POST['delete_files']??[]) as $deleteKey){
+                if(!preg_match('/^'.preg_quote($field,'/').':(\d+)$/',(string)$deleteKey,$match))continue;
+                $idx=(int)$match[1];if(!isset($list[$idx]))continue;
+                $path=(string)($list[$idx]['path']??'');
+                if(str_starts_with($path,$relativeRoot.'/')){
+                    $full=$uploadRoot.'/'.ltrim($path,'/');
+                    $real=realpath($full);
+                    if($real!==false&&str_starts_with($real,$sellerRoot.DIRECTORY_SEPARATOR)&&is_file($real))@unlink($real);
+                }
+                unset($list[$idx]);
+            }
+            $list=array_values($list);
+            $input=$_FILES[$field]??null;
+            if(is_array($input)&&is_array($input['name']??null)){
+                $target=$sellerRoot.'/'.$folder;$targetRel=$relativeRoot.'/'.$folder;
+                if(!is_dir($target)&&!mkdir($target,0775,true)&&!is_dir($target))throw new RuntimeException('A seller document folder could not be created.');
+                foreach($input['name'] as $i=>$original){
+                    $err=(int)($input['error'][$i]??UPLOAD_ERR_NO_FILE);if($err===UPLOAD_ERR_NO_FILE)continue;
+                    if($err!==UPLOAD_ERR_OK||(int)($input['size'][$i]??0)<1||(int)$input['size'][$i]>10*1024*1024)throw new RuntimeException('Each uploaded file must be valid and 10MB or smaller.');
+                    $tmp=(string)($input['tmp_name'][$i]??'');if(!is_uploaded_file($tmp))throw new RuntimeException('An uploaded file could not be verified.');
+                    $original=basename((string)$original);$base=pathinfo($original,PATHINFO_FILENAME);$ext=pathinfo($original,PATHINFO_EXTENSION);
+                    $safe=preg_replace('/[^A-Za-z0-9_-]+/','-',iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$base)?:$base);$safe=trim((string)$safe,'-_')?:'document';
+                    $filename=$safe.($ext!==''?'.'.preg_replace('/[^A-Za-z0-9]/','',$ext):'');$n=1;
+                    while(file_exists($target.'/'.$filename)){$filename=$safe.'-'.$n.($ext!==''?'.'.preg_replace('/[^A-Za-z0-9]/','',$ext):'');$n++;}
+                    if(!move_uploaded_file($tmp,$target.'/'.$filename))throw new RuntimeException('A file could not be saved to the seller folder.');
+                    $list[]=['path'=>$targetRel.'/'.$filename,'name'=>$original];
+                }
+            }
+            $fileSets[$field]=json_encode($list,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+        }
+        $swornPath=(string)($creatorSellerAccount['sworn_file_path']??'');
+        if(!empty($_POST['delete_sworn_file'])&&$swornPath!==''){
+            if(str_starts_with($swornPath,$relativeRoot.'/')){$real=realpath($uploadRoot.'/'.ltrim($swornPath,'/'));if($real!==false&&str_starts_with($real,$sellerRoot.DIRECTORY_SEPARATOR)&&is_file($real))@unlink($real);}
+            $swornPath='';
+        }
+        if(isset($_FILES['sworn_file'])&&(int)($_FILES['sworn_file']['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE){
+            $one=$_FILES['sworn_file'];if((int)$one['error']!==UPLOAD_ERR_OK||(int)$one['size']<1||(int)$one['size']>10*1024*1024||!is_uploaded_file((string)$one['tmp_name']))throw new RuntimeException('The Sworn Declaration file must be valid and 10MB or smaller.');
+            $folder=$sellerRoot.'/Sworn Declaration';if(!is_dir($folder)&&!mkdir($folder,0775,true)&&!is_dir($folder))throw new RuntimeException('The Sworn Declaration folder could not be created.');
+            $original=basename((string)$one['name']);$base=pathinfo($original,PATHINFO_FILENAME);$ext=pathinfo($original,PATHINFO_EXTENSION);$safe=preg_replace('/[^A-Za-z0-9_-]+/','-',iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$base)?:$base);$safe=trim((string)$safe,'-_')?:'sworn-declaration';
+            $filename=$safe.($ext!==''?'.'.preg_replace('/[^A-Za-z0-9]/','',$ext):'');$n=1;while(file_exists($folder.'/'.$filename)){$filename=$safe.'-'.$n.($ext!==''?'.'.preg_replace('/[^A-Za-z0-9]/','',$ext):'');$n++;}
+            if(!move_uploaded_file((string)$one['tmp_name'],$folder.'/'.$filename))throw new RuntimeException('The Sworn Declaration file could not be saved.');
+            $swornPath=$relativeRoot.'/Sworn Declaration/'.$filename;
+        }
+        if($sworn==='No'&&$swornPath!==''){if(str_starts_with($swornPath,$relativeRoot.'/')){$real=realpath($uploadRoot.'/'.ltrim($swornPath,'/'));if($real!==false&&str_starts_with($real,$sellerRoot.DIRECTORY_SEPARATOR)&&is_file($real))@unlink($real);}$swornPath='';}
+        if($sworn==='Yes'&&$swornPath==='')throw new RuntimeException('Upload a Sworn Declaration file when Yes is selected.');
+        if(!$fileSets['registration_files']||$fileSets['registration_files']==='[]')throw new RuntimeException('At least one Business Registration Certificate file must remain attached.');
+        $stmt=$pdo->prepare("UPDATE marketplace_seller_accounts SET registered_last_name=?,registered_first_name=?,registered_middle_name=?,registered_suffix=?,business_type=?,business_name=?,business_address=?,zip_code=?,registration_authority=?,registration_files=?,permits_json=?,permit_other=?,permit_files=?,government_ids_json=?,government_id_other=?,id_files=?,business_email=?,business_contact=?,vat_status=?,sworn_declaration=?,sworn_file_path=?,terms_accepted=1,updated_at=NOW() WHERE id=? AND user_id=?");
+        $stmt->execute([$last,$first,$middle?:null,$suffix?:null,$businessType,$businessName,$businessAddress,$zip,$authority,$fileSets['registration_files'],json_encode($permits,JSON_UNESCAPED_UNICODE),$permitOther?:null,$fileSets['permit_files'],json_encode($ids,JSON_UNESCAPED_UNICODE),$idOther?:null,$fileSets['id_files'],$email,$contact,$vat,$sworn,$swornPath?:null,(int)$creatorSellerAccount['id'],(int)$user['id']]);
+        header('Location: workspace.php?page=my-seller-page&seller_section=shop-information&seller_info_updated=1');exit;
+    } catch(Throwable $error) {
+        $_SESSION['seller_info_edit_error']=$error->getMessage();
+        header('Location: workspace.php?page=my-seller-page&seller_section=shop-information');exit;
+    }
+}
+if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='request_seller_reactivation') {
+    verify_csrf();
+    if ($creatorSellerAccount && $creatorSellerStatus==='Inactive') {
+        $reactivateStmt=$pdo->prepare("UPDATE marketplace_seller_accounts SET application_status='Pending Approval',submitted_at=NOW() WHERE id=? AND user_id=? AND application_status='Inactive'");
+        $reactivateStmt->execute([(int)$creatorSellerAccount['id'],(int)$user['id']]);
+        header('Location: workspace.php?page=dashboard&seller_reactivation_requested=1');
+        exit;
+    }
+    header('Location: workspace.php?page=dashboard');
+    exit;
+}
 $activePage=(string)($_GET['page']??'dashboard');
-if (!in_array($activePage,['dashboard','my-profile','page-management'],true)) { $activePage='dashboard'; }
+if (!in_array($activePage,['dashboard','my-profile','page-management','my-seller-page'],true)) { $activePage='dashboard'; }
+if ($activePage==='my-seller-page' && (!$creatorSellerAccount || $creatorSellerStatus!=='Active')) { header('Location: workspace.php?page=dashboard'); exit; }
 $pageSection=(string)($_GET['section']??'articles');
 if (!in_array($pageSection,['articles','forums','photo-gallery','videos'],true)) { $pageSection='articles'; }
+$sellerSection=(string)($_GET['seller_section']??'shop-information');
+$sellerSections=[
+    'shop-information'=>['group'=>'Shop Information','label'=>'Shop Information','description'=>'View the seller and business details submitted when you created your Seller Account.'],
+    'my-orders'=>['group'=>'Orders','label'=>'My Orders','description'=>'Manage orders received by your shop.'],
+    'return-refund-cancelled'=>['group'=>'Orders','label'=>'Return/Refund/Cancelled','description'=>'Review return, refund, and cancelled order requests.'],
+    'shipping'=>['group'=>'Orders','label'=>'Shipping','description'=>'Manage order fulfillment and shipping activities.'],
+    'my-products'=>['group'=>'Products','label'=>'My Products','description'=>'Manage the products listed by your shop.'],
+    'ads'=>['group'=>'Marketing','label'=>'Ads','description'=>'Manage promotional advertisements for your shop.'],
+    'deals'=>['group'=>'Marketing','label'=>'Deals','description'=>'Create and manage shop deals.'],
+    'discounts'=>['group'=>'Marketing','label'=>'Discounts','description'=>'Manage product and shop discounts.'],
+    'vouchers'=>['group'=>'Marketing','label'=>'Vouchers','description'=>'Create and manage customer vouchers.'],
+    'affiliates'=>['group'=>'Marketing','label'=>'Affiliates','description'=>'Manage affiliate promotions and partnerships.'],
+    'my-income'=>['group'=>'Finance','label'=>'My Income','description'=>'Review income generated by your shop.'],
+    'banks'=>['group'=>'Finance','label'=>'Banks','description'=>'Manage your shop payout bank information.'],
+    'loans'=>['group'=>'Finance','label'=>'Loans','description'=>'View and manage available shop financing information.'],
+    'balance'=>['group'=>'Finance','label'=>'Balance','description'=>'Review your current shop balance.'],
+    'review'=>['group'=>'Customer Service','label'=>'Review','description'=>'View and respond to customer product and shop reviews.'],
+    'chat'=>['group'=>'Customer Service','label'=>'Chat','description'=>'Communicate with your customers.'],
+];
+if (!isset($sellerSections[$sellerSection])) $sellerSection='shop-information';
+$sellerMenuGroups=[
+    'Orders'=>['my-orders','return-refund-cancelled','shipping'],
+    'Products'=>['my-products'],
+    'Marketing'=>['ads','deals','discounts','vouchers','affiliates'],
+    'Finance'=>['my-income','banks','loans','balance'],
+    'Customer Service'=>['review','chat'],
+];
 $search=trim((string)($_GET['q']??''));
 $sql="SELECT c.id,c.title,c.status,c.updated_at,cat.name AS category_name,sub.name AS subcategory_name FROM content c JOIN categories cat ON cat.id=c.category_id LEFT JOIN categories sub ON sub.id=c.subcategory_id WHERE c.owner_id=?";
 $params=[$user['id']];
@@ -253,6 +480,14 @@ $sql.=" ORDER BY c.updated_at DESC";$stmt=$pdo->prepare($sql);$stmt->execute($pa
 <a class="creator-main-menu-link<?= $activePage==="dashboard" ? " active" : "" ?>" href="workspace.php?page=dashboard"<?= $activePage==="dashboard" ? " aria-current=\"page\"" : "" ?>><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.4" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4" stroke="currentColor" stroke-width="1.7"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4" stroke="currentColor" stroke-width="1.7"/></svg>Dashboard</a>
 <a class="creator-main-menu-link<?= $activePage==="my-profile" ? " active" : "" ?>" href="workspace.php?page=my-profile"<?= $activePage==="my-profile" ? " aria-current=\"page\"" : "" ?>><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M4.8 20c.7-3.4 3.2-5.2 7.2-5.2s6.5 1.8 7.2 5.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>My Profile</a>
 <a class="creator-main-menu-link<?= $activePage==="page-management" ? " active" : "" ?>" href="workspace.php?page=page-management"<?= $activePage==="page-management" ? " aria-current=\"page\"" : "" ?>><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21V5.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4 6h16M8 10h8M8 13h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Page Management</a>
+<?php if($creatorSellerAccount): ?>
+<?php if($creatorSellerStatus==='Active'): ?>
+<a class="creator-main-menu-link<?= $activePage==="my-seller-page" ? " active" : "" ?>" href="workspace.php?page=my-seller-page"<?= $activePage==="my-seller-page" ? " aria-current=\"page\"" : "" ?>><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 9.5 12 4l8.5 5.5V20h-17V9.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 20v-6h6v6M7.5 10.5h.01M12 10.5h.01M16.5 10.5h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>My Seller Page</a>
+<?php else: ?>
+<span class="creator-main-menu-link creator-main-menu-link-disabled" aria-disabled="true" title="<?=e($creatorSellerStatus==='Inactive'?'Seller account inactive':($creatorSellerStatus==='Pending Approval'?'Seller account pending approval':'Seller account unavailable'))?>"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 9.5 12 4l8.5 5.5V20h-17V9.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 20v-6h6v6M7.5 10.5h.01M12 10.5h.01M16.5 10.5h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>My Seller Page</span>
+<?php if($creatorSellerStatus==='Inactive'): ?><form method="post" class="creator-seller-reactivate-form"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="request_seller_reactivation"><button type="submit" class="btn creator-seller-reactivate-button">Reactivate Seller Account</button></form><?php endif; ?>
+<?php endif; ?>
+<?php endif; ?>
 </div></nav>
 <main class="wrap dashboard creator-dashboard-layout"><section>
 <?php if($activePage==="dashboard"): ?>
@@ -446,6 +681,439 @@ document.querySelectorAll('.creator-profile-modal-close').forEach(button=>button
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){document.querySelectorAll('.creator-profile-modal.is-open').forEach(closeCreatorProfileModal);}});
 </script>
 <?php endif; ?>
+<?php if($activePage==="my-seller-page" && $creatorSellerAccount && $creatorSellerStatus==='Active'): ?>
+<?php
+$sellerJsonList=static function($value): array { $decoded=json_decode((string)$value,true); return is_array($decoded)?$decoded:[]; };
+$sellerFileLinks=static function($value): string {
+    $files=json_decode((string)$value,true);
+    if(!is_array($files)||!$files)return '<span class="creator-seller-muted-value">No files uploaded</span>';
+    $links=[];
+    foreach($files as $file){
+        if(!is_array($file))continue;
+        $path=trim((string)($file['path']??''));
+        if($path==='')continue;
+        $name=trim((string)($file['name']??basename($path)))?:basename($path);
+        $links[]='<a href="'.e(ltrim($path,'/')).'" target="_blank" rel="noopener noreferrer">'.e($name).'</a>';
+    }
+    return $links?'<div class="creator-seller-file-list">'.implode('',$links).'</div>':'<span class="creator-seller-muted-value">No files uploaded</span>';
+};
+$sellerDisplay=static function($value): string { $value=trim((string)($value??'')); return $value!==''?e($value):'<span class="creator-seller-muted-value">Not provided</span>'; };
+$sellerPermits=$sellerJsonList($creatorSellerAccount['permits_json']??'[]');
+$sellerGovernmentIds=$sellerJsonList($creatorSellerAccount['government_ids_json']??'[]');
+$sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAccount['registered_first_name']??''),(string)($creatorSellerAccount['registered_middle_name']??''),(string)($creatorSellerAccount['registered_last_name']??''),(string)($creatorSellerAccount['registered_suffix']??'')],static fn($part)=>trim($part)!=='')));
+?>
+<style>
+.creator-seller-products-heading-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.creator-seller-product-alert{margin:10px 0;padding:10px 13px;border:1px solid rgba(214,77,102,.35);border-radius:9px;background:rgba(126,29,51,.16);color:#f2b7c5;font:12px Ubuntu,sans-serif}
+.creator-seller-product-alert.success{border-color:rgba(70,170,112,.35);background:rgba(35,134,79,.13);color:#a8e6c0}
+.creator-seller-products-bulkbar{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin:0 0 12px}
+.creator-seller-select-all{display:flex;align-items:center;gap:7px;color:#f0c4cf;font:600 11px Ubuntu,sans-serif;cursor:pointer}
+.creator-seller-select-all input,.creator-seller-product-select-cell input{appearance:none;width:19px;height:19px;border:1.5px solid #a72d48;border-radius:5px;background:linear-gradient(145deg,#35131f,#1b1016);cursor:pointer;display:inline-grid;place-content:center;vertical-align:middle}
+.creator-seller-select-all input:checked,.creator-seller-product-select-cell input:checked{background:linear-gradient(135deg,#8f243b,#c43d57);border-color:#ed8498;box-shadow:0 0 0 2px rgba(190,52,75,.14)}
+.creator-seller-select-all input:checked:after,.creator-seller-product-select-cell input:checked:after{content:"✓";font:700 13px Ubuntu,sans-serif;color:white}
+.creator-seller-select-all input:indeterminate,.creator-seller-product-select-cell input:indeterminate{background:#a72d48}
+.creator-seller-product-select-cell{text-align:center;width:36px}
+.creator-seller-products-table tr.is-selected{background:rgba(139,31,48,.12)}
+.creator-seller-products-table{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;color:#f2e8ec;font:11px Ubuntu,sans-serif}
+.creator-seller-products-table th,.creator-seller-products-table td{box-sizing:border-box;overflow-wrap:anywhere;word-break:normal}
+.creator-seller-products-table th:first-child,.creator-seller-products-table td:first-child{width:4%}
+.creator-seller-products-table th:nth-child(2),.creator-seller-products-table td:nth-child(2){width:10%}
+.creator-seller-products-table th:nth-child(3),.creator-seller-products-table td:nth-child(3){width:10%}
+.creator-seller-products-table th:nth-child(4),.creator-seller-products-table td:nth-child(4){width:16%}
+.creator-seller-products-table th:nth-child(5),.creator-seller-products-table td:nth-child(5){width:6%}
+.creator-seller-products-table th:nth-child(6),.creator-seller-products-table td:nth-child(6){width:9%}
+.creator-seller-products-table th:nth-child(7),.creator-seller-products-table td:nth-child(7){width:22%}
+.creator-seller-products-table th:nth-child(8),.creator-seller-products-table td:nth-child(8){width:9%}
+.creator-seller-products-table th:nth-child(9),.creator-seller-products-table td:nth-child(9){width:7%}
+.creator-seller-products-table th:nth-child(10),.creator-seller-products-table td:nth-child(10){width:7%}
+.creator-seller-products-table .marketplace-barcode-sticker{max-width:100%;padding:3px;background:#fff;border-radius:3px}
+.creator-seller-products-table .marketplace-generated-barcode{width:100%;height:30px}
+.creator-seller-product-code small{font-size:8px}
+.creator-seller-products-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;color:#bdaeb4;font:11px Ubuntu,sans-serif}
+.creator-seller-products-pagination>div{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.creator-seller-products-pagination button{padding:7px 11px;border:1px solid rgba(208,139,158,.25);border-radius:7px;background:#21171d;color:#f0c4cf;font:10px Ubuntu,sans-serif;cursor:pointer}
+.creator-seller-products-pagination button:disabled{opacity:.4;cursor:not-allowed}
+.creator-seller-products-pagination button.is-active{background:linear-gradient(135deg,#8f243b,#bd344b);border-color:#d45a70;color:white}
+.creator-seller-products-pagination button:focus-visible,.creator-seller-select-all input:focus-visible,.creator-seller-product-select-cell input:focus-visible{outline:2px solid #e17a8d;outline-offset:2px}
+.creator-seller-product-modal-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:20px;background:rgba(7,4,7,.78);backdrop-filter:blur(7px)}
+.creator-seller-product-modal-overlay[hidden]{display:none!important}
+.creator-seller-product-modal{width:min(800px,95vw);max-height:88vh;overflow:auto;padding:22px;border:1px solid rgba(208,139,158,.3);border-radius:15px;background:linear-gradient(145deg,#2b1c24,#171116);box-shadow:0 25px 80px rgba(0,0,0,.55);color:#f5e9ed;font:12px Ubuntu,sans-serif}
+.creator-seller-product-modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.creator-seller-product-modal-head h3{margin:4px 0;font-size:20px}
+.creator-seller-product-modal-head>button{width:34px;height:34px;border:1px solid rgba(208,139,158,.3);border-radius:8px;background:#21171d;color:#f0c4cf;font-size:22px;cursor:pointer}
+.creator-seller-add-form{display:grid;gap:13px}
+.creator-seller-add-form label{display:grid;gap:6px;color:#e4cbd3;font:600 11px Ubuntu,sans-serif}
+.creator-seller-add-form input,.creator-seller-add-form select,.creator-seller-add-form textarea{box-sizing:border-box;width:100%;min-height:36px;padding:8px 10px;border:1px solid rgba(208,139,158,.25);border-radius:8px;background:#171115;color:#f5e9ed;font:12px Ubuntu,sans-serif}
+.creator-seller-product-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.creator-seller-product-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:7px}
+.creator-seller-delete-modal{width:min(440px,94vw)}
+.creator-seller-delete-modal h3{margin-top:0}
+.creator-seller-delete-modal p{color:#cdbdc4;line-height:1.6}
+.creator-seller-no-products{padding:22px 10px}
+@media(max-width:700px){.creator-seller-products-controls,.creator-seller-products-pagination{align-items:flex-start;flex-direction:column}.creator-seller-products-heading-actions{justify-content:flex-end}.creator-seller-product-form-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.creator-seller-products-table{min-width:880px}.creator-seller-products-table-wrap{overflow-x:auto}}
+.creator-seller-products-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.creator-seller-products-count{color:#d7b5c0;font:600 11px Ubuntu,sans-serif;border:1px solid rgba(208,139,158,.25);background:rgba(125,45,67,.12);padding:7px 11px;border-radius:999px;white-space:nowrap}
+.creator-seller-products-panel{min-width:0;padding:16px;border:1px solid rgba(232,190,200,.16);border-radius:13px;background:linear-gradient(145deg,rgba(38,25,32,.92),rgba(19,15,19,.96));box-shadow:0 14px 35px rgba(0,0,0,.2)}
+.creator-seller-products-controls{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:14px;color:#d9cbd0;font:11px Ubuntu,sans-serif}
+.creator-seller-products-controls label{display:flex;align-items:center;gap:8px}
+.creator-seller-products-controls label:first-child{flex:1;max-width:360px}
+.creator-seller-products-controls input,.creator-seller-products-controls select{box-sizing:border-box;min-height:36px;padding:7px 10px;border:1px solid rgba(208,139,158,.24);border-radius:8px;background:#171115;color:#f5e9ed;font:12px Ubuntu,sans-serif}
+.creator-seller-products-controls input{width:100%;min-width:180px}
+.creator-seller-products-controls select{width:76px}
+.creator-seller-products-table-wrap{width:100%;overflow-x:auto}
+.creator-seller-products-table{width:100%;min-width:880px;border-collapse:collapse;table-layout:fixed;color:#f2e8ec;font:11px Ubuntu,sans-serif}
+.creator-seller-products-table th{padding:10px 8px;text-align:left;color:#f0c4cf;background:rgba(125,45,67,.2);border-bottom:1px solid rgba(208,139,158,.25);font-size:10px}
+.creator-seller-products-table td{padding:10px 8px;vertical-align:middle;border-bottom:1px solid rgba(232,190,200,.1);overflow-wrap:anywhere}
+.creator-seller-products-table th:nth-child(1){width:11%}.creator-seller-products-table th:nth-child(2){width:11%}.creator-seller-products-table th:nth-child(3){width:17%}.creator-seller-products-table th:nth-child(4){width:6%}.creator-seller-products-table th:nth-child(5){width:9%}.creator-seller-products-table th:nth-child(6){width:21%}.creator-seller-products-table th:nth-child(7){width:9%}.creator-seller-products-table th:nth-child(8){width:8%}.creator-seller-products-table th:nth-child(9){width:8%}
+.creator-seller-products-table td small{display:block;margin-top:4px;color:#bdaeb4;font-size:9px;line-height:1.45}
+.creator-seller-product-name{display:flex;align-items:center;gap:8px}.creator-seller-product-name img{width:44px;height:44px;flex:0 0 44px;object-fit:cover;border-radius:7px;border:1px solid rgba(255,255,255,.12)}
+.creator-seller-product-taxes small{margin:0 0 2px}
+.creator-seller-product-status{display:inline-flex;padding:5px 8px;border-radius:999px;font-size:9px;font-weight:700;background:rgba(35,134,79,.18);color:#a8e6c0;border:1px solid rgba(35,134,79,.35)}
+.creator-seller-product-status.status-draft{background:rgba(181,154,36,.15);color:#f0d88a;border-color:rgba(181,154,36,.35)}
+.creator-seller-product-status.status-discontinued{background:rgba(145,145,145,.15);color:#d0c8cc;border-color:rgba(145,145,145,.3)}
+.creator-seller-product-view{position:relative}.creator-seller-product-view summary{list-style:none;cursor:pointer;display:inline-flex;justify-content:center;min-width:48px;padding:7px 12px;border:1px solid rgba(208,139,158,.38);border-radius:999px;background:rgba(125,45,67,.16);color:#f0c4cf;font:600 10px Ubuntu,sans-serif}.creator-seller-product-view summary::-webkit-details-marker{display:none}
+.creator-seller-product-view>div{position:absolute;right:0;top:calc(100% + 7px);z-index:12;width:min(300px,75vw);padding:13px;border:1px solid rgba(208,139,158,.28);border-radius:10px;background:#21171d;box-shadow:0 12px 28px rgba(0,0,0,.45)}.creator-seller-product-view p{margin:7px 0;color:#d5c7cd;font-size:10px;line-height:1.5}
+.creator-seller-products-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;color:#bdaeb4;font:11px Ubuntu,sans-serif}
+.creator-seller-products-pagination>div{display:flex;align-items:center;gap:5px}.creator-seller-products-pagination button{padding:7px 10px;border:1px solid rgba(208,139,158,.25);border-radius:7px;background:#21171d;color:#f0c4cf;font:10px Ubuntu,sans-serif;cursor:pointer}.creator-seller-products-pagination button:disabled{opacity:.4;cursor:not-allowed}.creator-seller-products-pagination #creator-seller-products-page-numbers{display:flex;gap:4px}.creator-seller-products-pagination #creator-seller-products-page-numbers button.is-active{background:linear-gradient(135deg,#8f243b,#bd344b);border-color:#d45a70;color:white}
+.creator-seller-products-table tr[hidden]{display:none!important}
+@media(max-width:680px){.creator-seller-products-controls,.creator-seller-products-pagination{align-items:stretch;flex-direction:column}.creator-seller-products-controls label:first-child{max-width:none}.creator-seller-products-pagination>div{justify-content:flex-start;flex-wrap:wrap}.creator-seller-products-heading{align-items:flex-start}}
+</style>
+<section class="creator-seller-workspace" id="my-seller-page">
+ <div class="creator-seller-workspace-heading"><div><div class="eyebrow">Seller workspace</div><h2>My Seller Page</h2><p class="muted">Manage your shop, orders, products, marketing, finances, and customer service.</p></div></div>
+ <div class="creator-seller-workspace-layout">
+  <aside class="creator-seller-sidebar" aria-label="My Seller Page menu">
+   <a class="creator-seller-menu-link<?=$sellerSection==='shop-information'?' active':''?>" href="workspace.php?page=my-seller-page&amp;seller_section=shop-information"<?=$sellerSection==='shop-information'?' aria-current="page"':''?>><span class="creator-seller-menu-icon">⌂</span>Shop Information</a>
+   <?php foreach($sellerMenuGroups as $groupName=>$sectionKeys): $groupOpen=in_array($sellerSection,$sectionKeys,true); $groupId='seller-menu-'.strtolower(str_replace(' ','-',$groupName)); ?>
+   <div class="creator-seller-menu-group<?=$groupOpen?' is-open':''?>">
+    <div class="creator-seller-menu-heading"><span><?=$groupName==='Customer Service'?'♡':($groupName==='Marketing'?'✦':($groupName==='Finance'?'₱':($groupName==='Products'?'▣':'▤')))?></span><?=e($groupName)?></div>
+    <div class="creator-seller-submenu" id="<?=e($groupId)?>">
+     <?php foreach($sectionKeys as $sectionKey): $sectionInfo=$sellerSections[$sectionKey]; ?>
+     <a class="creator-seller-submenu-link<?=$sellerSection===$sectionKey?' active':''?>" href="workspace.php?page=my-seller-page&amp;seller_section=<?=e($sectionKey)?>"<?=$sellerSection===$sectionKey?' aria-current="page"':''?>><?=e($sectionInfo['label'])?></a>
+     <?php endforeach; ?>
+    </div>
+   </div>
+   <?php endforeach; ?>
+  </aside>
+  <div class="creator-seller-workspace-content">
+   <?php if($sellerSection==='shop-information'): ?>
+   <div class="creator-seller-content-heading creator-seller-info-heading"><div><div class="eyebrow">Shop Information</div><h3>Seller Account Information</h3></div><button type="button" class="creator-seller-edit-button" data-open-seller-info-edit>Edit My Info</button></div>
+   <div class="creator-seller-information-card">
+    <div class="creator-seller-information-grid">
+     <div><span>Registered Complete Name</span><strong><?=$sellerDisplay($sellerRegisteredName)?></strong></div>
+     <div><span>Business Type</span><strong><?=$sellerDisplay($creatorSellerAccount['business_type']??'')?></strong></div>
+     <div><span>Business Name / Trade Name</span><strong><?=$sellerDisplay($creatorSellerAccount['business_name']??'')?></strong></div>
+     <div class="wide"><span>Business Complete Address</span><strong><?=$sellerDisplay($creatorSellerAccount['business_address']??'')?></strong></div>
+     <div><span>Zip Code</span><strong><?=$sellerDisplay($creatorSellerAccount['zip_code']??'')?></strong></div>
+     <div><span>Business Email Address</span><strong><?=$sellerDisplay($creatorSellerAccount['business_email']??'')?></strong></div>
+     <div><span>Business Contact Number</span><strong><?=$sellerDisplay($creatorSellerAccount['business_contact']??'')?></strong></div>
+     <div><span>VAT Registration Status</span><strong><?=$sellerDisplay($creatorSellerAccount['vat_status']??'')?></strong></div>
+     <div><span>Seller Account Status</span><strong class="creator-seller-active-status"><?=$sellerDisplay($creatorSellerAccount['application_status']??'')?></strong></div>
+    </div>
+    <h4>Business Registration Certificate</h4>
+    <div class="creator-seller-information-grid">
+     <div><span>Issuing Agency</span><strong><?=$sellerDisplay($creatorSellerAccount['registration_authority']??'')?></strong></div>
+     <div class="wide"><span>Uploaded Registration Certificate</span><?=$sellerFileLinks($creatorSellerAccount['registration_files']??'[]')?></div>
+    </div>
+    <h4>Permits and Licenses</h4>
+    <div class="creator-seller-information-grid">
+     <div class="wide"><span>Selected Permits / Licenses</span><strong><?=$sellerDisplay(implode(', ',$sellerPermits))?></strong></div>
+     <div><span>Other Permit / License</span><strong><?=$sellerDisplay($creatorSellerAccount['permit_other']??'')?></strong></div>
+     <div class="wide"><span>Uploaded Permits / Licenses</span><?=$sellerFileLinks($creatorSellerAccount['permit_files']??'[]')?></div>
+    </div>
+    <h4>Government-Issued IDs</h4>
+    <div class="creator-seller-information-grid">
+     <div><span>Selected Government IDs</span><strong><?=$sellerDisplay(implode(', ',$sellerGovernmentIds))?></strong></div>
+     <div><span>Other Government ID</span><strong><?=$sellerDisplay($creatorSellerAccount['government_id_other']??'')?></strong></div>
+     <div class="wide"><span>Uploaded Government IDs</span><?=$sellerFileLinks($creatorSellerAccount['id_files']??'[]')?></div>
+    </div>
+    <h4>Sworn Declaration and Submission</h4>
+    <div class="creator-seller-information-grid">
+     <div><span>Sworn Declaration</span><strong><?=$sellerDisplay($creatorSellerAccount['sworn_declaration']??'No')?></strong></div>
+     <div><span>Terms and Conditions / Data Privacy</span><strong><?=!empty($creatorSellerAccount['terms_accepted'])?'Accepted':'Not accepted'?></strong></div>
+     <div class="wide"><span>Sworn Declaration Document</span><?php if(!empty($creatorSellerAccount['sworn_file_path'])): ?><div class="creator-seller-file-list"><a href="<?=e(ltrim((string)$creatorSellerAccount['sworn_file_path'],'/'))?>" target="_blank" rel="noopener noreferrer"><?=e(basename((string)$creatorSellerAccount['sworn_file_path']))?></a></div><?php else: ?><strong class="creator-seller-muted-value">No file uploaded</strong><?php endif; ?></div>
+     <div><span>Date Submitted</span><strong><?=$sellerDisplay($formatProfileDate(isset($creatorSellerAccount['submitted_at'])?(string)$creatorSellerAccount['submitted_at']:null,'F j, Y g:i A'))?></strong></div>
+     <div><span>Account Created</span><strong><?=$sellerDisplay($formatProfileDate(isset($creatorSellerAccount['created_at'])?(string)$creatorSellerAccount['created_at']:null,'F j, Y g:i A'))?></strong></div>
+     <div><span>Last Updated</span><strong><?=$sellerDisplay($formatProfileDate(isset($creatorSellerAccount['updated_at'])?(string)$creatorSellerAccount['updated_at']:null,'F j, Y g:i A'))?></strong></div>
+    </div>
+   </div>
+   <div class="creator-seller-edit-modal" id="creator-seller-edit-modal" aria-hidden="true">
+    <div class="creator-seller-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="creator-seller-edit-title">
+     <div class="creator-seller-edit-modal-head"><div><div class="eyebrow">Shop Information</div><h3 id="creator-seller-edit-title">Edit Seller Account Information</h3></div></div>
+     <?php if($sellerInfoEditError!==''): ?><div class="creator-seller-edit-error"><?=e($sellerInfoEditError)?></div><?php endif; ?>
+     <form method="post" enctype="multipart/form-data" class="creator-seller-edit-form">
+      <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="update_seller_account_information">
+      <h4>Registered Seller</h4><div class="creator-seller-edit-grid">
+       <label>Lastname *<input name="registered_last_name" required value="<?=e((string)($creatorSellerAccount['registered_last_name']??''))?>"></label>
+       <label>Firstname *<input name="registered_first_name" required value="<?=e((string)($creatorSellerAccount['registered_first_name']??''))?>"></label>
+       <label>Middlename<input name="registered_middle_name" value="<?=e((string)($creatorSellerAccount['registered_middle_name']??''))?>"></label>
+       <label>Suffix<input name="registered_suffix" value="<?=e((string)($creatorSellerAccount['registered_suffix']??''))?>"></label>
+      </div>
+      <h4>Business Information</h4><div class="creator-seller-edit-grid">
+       <label>Business Type *<select name="business_type" required><?php foreach(['Sole Proprietorship','Corporation/Cooperative/Partnership','Single Person Corporation'] as $v): ?><option value="<?=e($v)?>"<?=($creatorSellerAccount['business_type']??'')===$v?' selected':''?>><?=e($v)?></option><?php endforeach; ?></select></label>
+       <label>Business Name / Trade Name *<input name="business_name" required value="<?=e((string)($creatorSellerAccount['business_name']??''))?>"></label>
+       <label class="wide">Business Complete Address *<textarea name="business_address" required rows="2"><?=e((string)($creatorSellerAccount['business_address']??''))?></textarea></label>
+       <label>Zip Code *<input name="zip_code" required value="<?=e((string)($creatorSellerAccount['zip_code']??''))?>"></label>
+       <label>Business Email Address *<input type="email" name="business_email" required value="<?=e((string)($creatorSellerAccount['business_email']??''))?>"></label>
+       <label>Business Contact Number *<input name="business_contact" required value="<?=e((string)($creatorSellerAccount['business_contact']??''))?>"></label>
+       <label>VAT Registration Status *<select name="vat_status" required><?php foreach(['VAT Registered','Non-VAT Registered'] as $v): ?><option value="<?=e($v)?>"<?=($creatorSellerAccount['vat_status']??'')===$v?' selected':''?>><?=e($v)?></option><?php endforeach; ?></select></label>
+       <label>Registration Authority *<select name="registration_authority" required><?php foreach(['Department of Trade and Industry (DTI)','Security and Exchange Commission (SEC)','Cooperative Development Authority'] as $v): ?><option value="<?=e($v)?>"<?=($creatorSellerAccount['registration_authority']??'')===$v?' selected':''?>><?=e($v)?></option><?php endforeach; ?></select></label>
+       <label>Seller Account Status<input class="creator-seller-status-readonly" value="<?=e((string)($creatorSellerAccount['application_status']??''))?>" readonly disabled></label>
+      </div>
+      <h4>Business Registration Certificate</h4><div class="creator-seller-edit-files">
+       <?php $editRegistration=json_decode((string)($creatorSellerAccount['registration_files']??'[]'),true);$editRegistration=is_array($editRegistration)?$editRegistration:[];foreach($editRegistration as $i=>$file): ?><label class="creator-seller-edit-file"><span><?=e((string)($file['name']??basename((string)($file['path']??''))))?></span><span><a href="<?=e('../'.ltrim((string)($file['path']??''),'/'))?>" target="_blank" rel="noopener noreferrer">View</a><input type="checkbox" name="delete_files[]" value="registration_files:<?=$i?>"> Delete</span></label><?php endforeach; ?>
+       <label class="creator-seller-file-upload">Add registration files<input type="file" name="registration_files[]" multiple></label>
+      </div>
+      <h4>Permits and Licenses</h4><div class="creator-seller-edit-checks">
+       <?php $editPermits=json_decode((string)($creatorSellerAccount['permits_json']??'[]'),true);$editPermits=is_array($editPermits)?$editPermits:[];foreach(['Business Permit/Mayor\'s Permit','DHSUD License to Sell (LTS)','FDA License to Operate (LTO)','Sanitary Permit & Health Certificates','Fire Safety Inspection Certificate (FSIC)','Locational / Zoning Clearance','Barangay Clearance','BIR Certificate of Registration (COR / Form 2303)','Special / Ambulant / Bazaar Vendor Permits','Import Commodity Clearance (ICC)','Other Permits/Licenses'] as $v): ?><label><input type="checkbox" name="permits[]" value="<?=e($v)?>"<?=in_array($v,$editPermits,true)?' checked':''?>><?=e($v)?></label><?php endforeach; ?>
+      </div><label class="creator-seller-edit-single">Other Permit / License<input id="seller-permit-other" name="permit_other" value="<?=e((string)($creatorSellerAccount['permit_other']??''))?>"<?=in_array('Other Permits/Licenses',$editPermits,true)?'':' disabled'?>></label>
+      <div class="creator-seller-edit-files"><?php $editPermitFiles=json_decode((string)($creatorSellerAccount['permit_files']??'[]'),true);$editPermitFiles=is_array($editPermitFiles)?$editPermitFiles:[];foreach($editPermitFiles as $i=>$file): ?><label class="creator-seller-edit-file"><span><?=e((string)($file['name']??basename((string)($file['path']??''))))?></span><span><a href="<?=e('../'.ltrim((string)($file['path']??''),'/'))?>" target="_blank" rel="noopener noreferrer">View</a><input type="checkbox" name="delete_files[]" value="permit_files:<?=$i?>"> Delete</span></label><?php endforeach; ?><label class="creator-seller-file-upload">Add permits / licenses<input type="file" name="permit_files[]" multiple></label></div>
+      <h4>Government-Issued IDs</h4><div class="creator-seller-edit-checks">
+       <?php $editIds=json_decode((string)($creatorSellerAccount['government_ids_json']??'[]'),true);$editIds=is_array($editIds)?$editIds:[];foreach(['Philippine National ID','Philippine Passport','Driver’s License','PRC ID','Postal ID','Voter’s ID','SSS ID / UMID / MySSS Card','GSIS ID','PhilHealth ID','TIN ID','Pag-IBIG Loyalty Card Plus','Others'] as $v): ?><label><input type="checkbox" name="government_ids[]" value="<?=e($v)?>"<?=in_array($v,$editIds,true)?' checked':''?>><?=e($v)?></label><?php endforeach; ?>
+      </div><label class="creator-seller-edit-single">Other Government ID<input id="seller-government-id-other" name="government_id_other" value="<?=e((string)($creatorSellerAccount['government_id_other']??''))?>"<?=in_array('Others',$editIds,true)?'':' disabled'?>></label>
+      <div class="creator-seller-edit-files"><?php $editIdFiles=json_decode((string)($creatorSellerAccount['id_files']??'[]'),true);$editIdFiles=is_array($editIdFiles)?$editIdFiles:[];foreach($editIdFiles as $i=>$file): ?><label class="creator-seller-edit-file"><span><?=e((string)($file['name']??basename((string)($file['path']??''))))?></span><span><a href="<?=e('../'.ltrim((string)($file['path']??''),'/'))?>" target="_blank" rel="noopener noreferrer">View</a><input type="checkbox" name="delete_files[]" value="id_files:<?=$i?>"> Delete</span></label><?php endforeach; ?><label class="creator-seller-file-upload">Add government ID files<input type="file" name="id_files[]" multiple></label></div>
+      <h4>Sworn Declaration and Terms</h4><div class="creator-seller-edit-grid">
+       <fieldset class="creator-seller-sworn-options"><legend>Sworn Declaration *</legend><label><input type="radio" name="sworn_declaration" value="Yes"<?=($creatorSellerAccount['sworn_declaration']??'No')==='Yes'?' checked':''?> required> Yes</label><label><input type="radio" name="sworn_declaration" value="No"<?=($creatorSellerAccount['sworn_declaration']??'No')==='No'?' checked':''?> required> No</label></fieldset>
+       <label class="creator-seller-file-upload">Add / Replace Sworn Declaration File<input type="file" name="sworn_file"></label>
+      </div>
+      <?php if(!empty($creatorSellerAccount['sworn_file_path'])): ?><label class="creator-seller-edit-file"><span><?=e(basename((string)$creatorSellerAccount['sworn_file_path']))?></span><span><a href="<?=e('../'.ltrim((string)$creatorSellerAccount['sworn_file_path'],'/'))?>" target="_blank" rel="noopener noreferrer">View</a><input type="checkbox" name="delete_sworn_file" value="1"> Delete</span></label><?php endif; ?>
+      <label class="creator-seller-terms"><input id="seller-terms-accepted" type="checkbox" name="terms_accepted" value="1" required> I accept the Terms and Conditions / Data Privacy.</label>
+      <div class="creator-seller-edit-actions"><button type="button" data-close-seller-info-edit>Cancel</button><button id="seller-update-info-button" type="submit" disabled>Update Info</button></div>
+     </form>
+    </div>
+   </div>
+   <?php elseif($sellerSection==='my-products'): ?>
+   <div class="creator-seller-content-heading creator-seller-products-heading">
+    <div><div class="eyebrow">Products</div><h3>My Products</h3><p class="muted">Master Catalog of products assigned to your Seller Account.</p></div>
+    <div class="creator-seller-products-heading-actions"><span class="creator-seller-products-count"><?=count($creatorMarketplaceProducts)?> products</span><button type="button" class="btn" id="creator-seller-add-product-open">+ Add Product</button></div>
+   </div>
+   <?php if($creatorSellerProductActionError!==''): ?><div class="creator-seller-product-alert" role="alert"><?=e($creatorSellerProductActionError)?></div><?php endif; ?>
+   <?php if(isset($_GET['product_added'])): ?><div class="creator-seller-product-alert success" role="status">Product successfully added to your catalog.</div><?php endif; ?>
+   <?php if(isset($_GET['products_deleted'])): ?><div class="creator-seller-product-alert success" role="status"><?=max(0,(int)$_GET['products_deleted'])?> product(s) successfully deleted.</div><?php endif; ?>
+   <section class="creator-seller-products-panel">
+    <form id="creator-seller-bulk-products" method="post" action="workspace.php?page=my-seller-page&amp;seller_section=my-products">
+     <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="creator_delete_marketplace_products">
+     <div class="creator-seller-products-controls">
+      <label>Filter products<input type="search" id="creator-seller-products-filter" placeholder="Search product details..." aria-label="Search your products"></label>
+      <label>Show<select id="creator-seller-products-page-size" aria-label="Products per page"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select> entries</label>
+     </div>
+     <div class="creator-seller-products-pagination"><span id="creator-seller-products-page-info-top" aria-live="polite"></span><div><button type="button" id="creator-seller-products-first-top">First</button><button type="button" id="creator-seller-products-prev-top">Previous</button><span id="creator-seller-products-page-numbers-top"></span><button type="button" id="creator-seller-products-next-top">Next</button><button type="button" id="creator-seller-products-last-top">Last</button></div></div>
+     <div class="creator-seller-products-bulkbar"><label class="creator-seller-select-all"><input type="checkbox" id="creator-seller-products-select-all"> Select All</label><button type="button" id="creator-seller-products-delete-selected" class="btn bulk-delete" disabled aria-disabled="true">Delete Selected</button></div>
+     <div class="creator-seller-products-table-wrap">
+      <table class="creator-seller-products-table">
+       <thead><tr><th class="creator-seller-product-select-cell"><input type="checkbox" id="creator-seller-products-select-all-header" aria-label="Select all products"></th><th>Product Code / Barcode</th><th>Category</th><th>Product Name</th><th>UOM</th><th>Retail Price</th><th>All Taxes / Discounts</th><th>Selling Price</th><th>Status</th><th>Actions</th></tr></thead>
+       <tbody id="creator-seller-products-tbody">
+       <?php foreach($creatorMarketplaceProducts as $product): ?>
+        <tr data-search="<?=e(strtolower(implode(' ',[(string)($product['product_code']??''),(string)($product['barcode_value']??''),(string)($product['category_name']??''),(string)($product['subcategory_name']??''),(string)$product['product_name'],(string)($product['brand']??''),(string)($product['model']??''),(string)($product['description']??'') ])))?>">
+         <td class="creator-seller-product-select-cell"><input type="checkbox" class="creator-seller-product-select" name="selected_products[]" value="<?=(int)$product['id']?>" aria-label="Select <?=e($product['product_name'])?>"></td>
+         <td class="creator-seller-product-code"><strong><?=e((string)($product['product_code']??''))?></strong><?php if(!empty($product['barcode_value'])): ?><small>Barcode: <?=e((string)$product['barcode_value'])?></small><div class="marketplace-barcode-sticker"><svg class="marketplace-generated-barcode marketplace-master-catalog-barcode" data-barcode-value="<?=e((string)$product['barcode_value'])?>" role="img" aria-label="Barcode for <?=e((string)$product['product_name'])?>"></svg></div><?php else: ?><small>Barcode not available</small><?php endif; ?></td>
+         <td><?=e((string)($product['category_name']??'Uncategorized'))?><?php if(!empty($product['subcategory_name'])): ?><small><?=e((string)($product['subcategory_name']??''))?></small><?php endif; ?></td>
+         <td class="creator-seller-product-name"><?php if(!empty($product['primary_photo']??$product['photo_path'])): ?><img src="<?=e((string)($product['primary_photo']??$product['photo_path']))?>" alt="" loading="lazy"><?php endif; ?><span><strong><?=e((string)$product['product_name'])?></strong><small><?=e(trim((string)($product['brand']??'').' '.(string)($product['model']??'')))?></small></span></td>
+         <td><?=e((string)($product['uom']??'—'))?></td><td>₱<?=number_format((float)($product['retail_price']??0),2)?></td>
+         <td class="creator-seller-product-taxes"><small>Value-Added Tax: <?=number_format((float)($product['vat_rate']??0)*100,2)?>%</small><small>Percentage Tax: <?=number_format((float)($product['percentage_tax_rate']??0)*100,2)?>%</small><small>Income Tax: <?=number_format((float)($product['income_tax_rate']??0)*100,2)?>%</small><small>Withholding Tax: <?=number_format((float)($product['withholding_tax_rate']??0)*100,2)?>%</small><small>Other Taxes: <?=number_format((float)($product['other_tax_rate']??0)*100,2)?>%</small><small><b>Discount Type:</b> <?php $dt=(string)($product['discount_type']??'none'); echo e($dt==='percent'?'Percentage (%)':($dt==='fixed'?'Fixed Peso (₱)':'No Discount')); ?></small><small><b>Discount Amount:</b> <?php if($dt==='percent'): ?><?=number_format((float)($product['discount_value']??0),2)?>%<?php elseif($dt==='fixed'): ?>₱<?=number_format((float)($product['discount_value']??0),2)?><?php else: ?>—<?php endif; ?></small></td>
+         <td><strong>₱<?=number_format((float)($product['selling_price']??0),2)?></strong></td>
+         <td><span class="creator-seller-product-status status-<?=e(strtolower((string)($product['product_status']??'active')))?>"><?=e((string)($product['product_status']??'Active'))?></span></td>
+         <td><details class="creator-seller-product-view"><summary>View</summary><div><strong><?=e((string)$product['product_name'])?></strong><p><?=e((string)($product['description']??'—'))?></p><p>Product ID: <?=e((string)($product['product_code']??''))?></p><p>Category: <?=e((string)($product['category_name']??'Uncategorized'))?><?php if(!empty($product['subcategory_name'])): ?> / <?=e((string)$product['subcategory_name'])?><?php endif; ?></p><p>Brand: <?=e((string)($product['brand']??'—'))?> · Model: <?=e((string)($product['model']??'—'))?></p><p>UOM: <?=e((string)($product['uom']??'—'))?> · Retail: ₱<?=number_format((float)($product['retail_price']??0),2)?> · Selling: ₱<?=number_format((float)($product['selling_price']??0),2)?></p><p>Available Stock: <?=number_format(max(0,(float)($product['available_stock']??0)),0)?></p></div></details></td>
+        </tr>
+       <?php endforeach; ?>
+       </tbody>
+      </table>
+      <?php if(!$creatorMarketplaceProducts): ?><div class="creator-seller-empty-state creator-seller-no-products"><span aria-hidden="true">✧</span><strong>No products yet</strong><p>Add your first product to your Seller Account catalog.</p></div><?php endif; ?>
+     </div>
+     <div class="creator-seller-products-pagination"><span id="creator-seller-products-page-info" aria-live="polite"></span><div><button type="button" id="creator-seller-products-first">First</button><button type="button" id="creator-seller-products-prev">Previous</button><span id="creator-seller-products-page-numbers"></span><button type="button" id="creator-seller-products-next">Next</button><button type="button" id="creator-seller-products-last">Last</button></div></div>
+    </form>
+   </section>
+   <style>
+#creator-seller-add-product-modal .creator-seller-product-modal{width:min(1040px,96vw);max-height:94vh;overflow:auto}
+#creator-seller-add-product-modal .creator-seller-add-form{display:grid;gap:14px}
+#creator-seller-add-product-modal .creator-product-section{border:1px solid rgba(255,255,255,.12);border-radius:13px;padding:15px;background:rgba(20,13,18,.45)}
+#creator-seller-add-product-modal .creator-product-section h4{margin:0 0 12px;color:#f0cf64;font-size:15px}
+#creator-seller-add-product-modal .creator-product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+#creator-seller-add-product-modal label{display:grid;gap:5px;font-size:12px;color:#eee}
+#creator-seller-add-product-modal input,#creator-seller-add-product-modal select,#creator-seller-add-product-modal textarea{width:100%;min-width:0;box-sizing:border-box}
+#creator-seller-add-product-modal .creator-product-variation{border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:12px;margin:10px 0;background:rgba(255,255,255,.035)}
+#creator-seller-add-product-modal .creator-product-variation-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;color:#f1d16a;font-weight:800}
+#creator-seller-add-product-modal .creator-product-inline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+#creator-seller-add-product-modal .creator-product-add-row{margin-top:10px}
+#creator-seller-add-product-modal .creator-product-hint{font-size:11px;color:#c6b9c0}
+#creator-seller-add-product-modal .creator-product-success-values{color:#f4d34f;font-weight:900}
+#creator-seller-add-product-modal .creator-product-tab-title{font-weight:800;color:#e5bd55;margin-bottom:8px}
+@media(max-width:760px){#creator-seller-add-product-modal .creator-product-grid{grid-template-columns:1fr 1fr}#creator-seller-add-product-modal .creator-product-inline{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){#creator-seller-add-product-modal .creator-product-grid,#creator-seller-add-product-modal .creator-product-inline{grid-template-columns:1fr}}
+</style>
+<div class="creator-seller-product-modal-overlay" id="creator-seller-add-product-modal" hidden><section class="creator-seller-product-modal" role="dialog" aria-modal="true" aria-labelledby="creator-seller-add-product-title">
+<div class="creator-seller-product-modal-head"><div><span class="eyebrow">Master Catalog</span><h3 id="creator-seller-add-product-title">Add Product</h3></div><button type="button" id="creator-seller-add-product-close" aria-label="Close">×</button></div>
+<form method="post" enctype="multipart/form-data" action="workspace.php?page=my-seller-page&amp;seller_section=my-products" class="creator-seller-add-form" id="creator-seller-add-product-form" novalidate>
+<input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="creator_add_marketplace_product">
+<section class="creator-product-section"><h4>A. Product Information</h4><div class="creator-product-grid">
+<label>Product Code (Auto-generated)<input value="Generated after saving" readonly disabled></label><label>Barcode (Auto-generated)<input value="Generated after saving" readonly disabled></label>
+<label>Product Name *<input name="product_name" required maxlength="220"></label>
+<label>Category *<select name="category_id" id="creator-product-category" required><option value="">Select Category</option><?php foreach($creatorMarketplaceCategories as $category): if(!empty($category['parent_id']))continue; ?><option value="<?=(int)$category['id']?>"><?=e($category['name'])?></option><?php endforeach; ?></select></label>
+<label>Subcategory *<select name="subcategory_id" id="creator-product-subcategory" required disabled><option value="">Select a category first</option></select></label>
+<label>Brand *<input name="brand" required maxlength="140"></label><label>Model *<input name="model" required maxlength="140"></label>
+<label>UOM *<select name="uom" required><option value="">Select Unit of Measurement</option><option>Each</option><option>Pair</option><option>Set</option><option>Piece</option><option>Unit</option><option>Box</option><option>Pack</option><option>Packet</option><option>Bag</option><option>Bottle</option><option>Can</option><option>Jar</option><option>Tube</option><option>Roll</option><option>Ream</option><option>Sheet</option><option>Dozen</option><option>Gross</option><option>Carton</option><option>Case</option><option>Pallet</option><option>Bundle</option><option>Bale</option><option>Meter</option><option>Centimeter</option><option>Millimeter</option><option>Kilometer</option><option>Inch</option><option>Foot</option><option>Yard</option><option>Mile</option><option>Square Meter</option><option>Square Foot</option><option>Square Inch</option><option>Cubic Meter</option><option>Cubic Centimeter</option><option>Liter</option><option>Milliliter</option><option>Gallon</option><option>Quart</option><option>Pint</option><option>Cup</option><option>Fluid Ounce</option><option>Kilogram</option><option>Gram</option><option>Milligram</option><option>Metric Ton</option><option>Pound</option><option>Ounce</option><option>Stone</option><option>Carat</option><option>Bar</option><option>Board Foot</option><option>Linear Meter</option><option>Square Yard</option><option>Cubic Foot</option><option>Cubic Inch</option><option>Hectare</option><option>Acre</option><option>Hour</option><option>Day</option><option>Week</option><option>Month</option><option>Year</option><option>Minute</option><option>Second</option><option>Service</option><option>Job</option><option>Session</option><option>Subscription</option><option>License</option><option>User</option><option>Seat</option><option>Page</option><option>Word</option><option>Character</option><option>Download</option><option>Visit</option><option>Trip</option><option>Ride</option><option>Meal</option><option>Serving</option><option>Portion</option><option>Tray</option><option>Sachet</option><option>Stick</option><option>Strip</option><option>Pad</option><option>Pair Set</option><option>Kit</option><option>Assembly</option><option>Installation</option><option>Maintenance</option><option>Repair</option><option>Consultation</option><option>Project</option><option>Lot</option><option>Batch</option><option>Vial</option><option>Ampoule</option><option>Syringe</option><option>Tablet</option><option>Capsule</option><option>Dose</option><option>Pouch</option><option>Sack</option><option>Drum</option><option>Bucket</option><option>Tray Pack</option><option>Sleeve</option><option>Spool</option><option>Coil</option><option>Length</option><option>Panel</option><option>Board</option><option>Tile</option><option>Brick</option><option>Block</option><option>Sheet Set</option><option>Unit Pack</option></select></label></div>
+<label style="margin-top:10px">Description *<textarea name="description" rows="3" required></textarea></label></section>
+<section class="creator-product-section"><h4>B. Product Variations</h4><div id="creator-product-variation-rows"></div><button class="btn light creator-product-add-row" type="button" id="creator-product-add-variation">+ Add Row</button><p class="creator-product-hint">Each variation is saved as its own row. Every variation row must include its own photo. Files are stored in the Product's Variation Photos folder.</p></section>
+<section class="creator-product-section"><h4>C. Pricing and Discounts</h4><div class="creator-product-grid">
+<label>Retail Price (₱) *<input name="retail_price" id="creator-product-retail" type="number" min="0" step=".01" value="0.00" required></label>
+<label>Discount Type<select name="discount_type" id="creator-product-discount-type"><option value="none">No Discount</option><option value="fixed">Fixed Peso (₱)</option><option value="percentage">Percentage (%)</option></select></label>
+<label>Discount Value<input name="discount_value" id="creator-product-discount-value" type="number" min="0" step=".01" value="0.00"></label>
+<label>Selling Price (₱)<input id="creator-product-selling" value="0.00" readonly></label>
+<label>Status<select name="product_status"><option>Active</option><option>Discontinued</option><option>Draft</option></select></label>
+</div><p class="creator-product-hint">Selling Price = Retail Price − Discount. Percentage discounts are calculated from Retail Price.</p></section>
+<section class="creator-product-section"><h4>D. Physical and Tracking Attributes</h4><div class="creator-product-grid">
+<label>Weight<input name="weight" type="number" min="0" step=".001" value="0"></label>
+<label>Weight Unit<select name="weight_unit"><option>Microgram (µg)</option><option>Milligram (mg)</option><option>Gram (g)</option><option>Kilogram (kg)</option><option>Metric Tonne (t)</option><option>Ounce (oz)</option><option>Pound (lb)</option><option>Stone (st)</option><option>US Ton</option><option>Long Ton</option><option>Short Ton</option><option>Carat (ct)</option><option>Grain (gr)</option><option>Dram (dr)</option><option>Troy Ounce</option><option>Troy Pound</option><option>Quintal</option><option>Slug</option><option>Atomic Mass Unit</option><option>Pennyweight</option><option>Momme</option><option>Baht</option><option>Tael</option><option>Newton</option><option>Kilonewton</option><option>Jin</option><option>Catty</option><option>Picul</option><option>Arroba</option><option>Hundredweight</option></select></label>
+<label>Width<input name="physical_width" type="number" min="0" step=".001" value="0"></label><label>Length<input name="physical_length" type="number" min="0" step=".001" value="0"></label>
+<label>Dimension Unit<select name="physical_dimension_unit"><option>Millimeter (mm)</option><option>Centimeter (cm)</option><option>Meter (m)</option><option>Kilometer (km)</option><option>Micrometer (µm)</option><option>Nanometer (nm)</option><option>Inch (in)</option><option>Foot (ft)</option><option>Yard (yd)</option><option>Mile (mi)</option><option>Nautical Mile</option><option>Mils</option><option>Point (pt)</option><option>Pica (pc)</option><option>Fathom</option><option>Rod</option><option>Chain</option><option>Furlong</option><option>Astronomical Unit</option><option>Light Year</option><option>Parsec</option><option>Angstrom</option><option>Decimeter</option><option>Hectometer</option><option>Megameter</option><option>Survey Foot</option><option>US Survey Inch</option><option>US Survey Yard</option><option>US Survey Mile</option><option>Cable Length</option></select></label>
+<label>Lot No. / Batch No.<input name="batch_number" maxlength="100"></label></div></section>
+<section class="creator-product-section"><h4>E. Photos</h4><label>Main Product Photos * (1 to 5 files, each under 5 MB)<input type="file" name="main_photos[]" accept=".jpg,.jpeg,.webp,.png,.avif,image/jpeg,image/webp,image/png,image/avif" multiple required id="creator-product-main-photos"></label><div id="creator-product-main-photo-preview" class="creator-product-hint"></div></section>
+<div class="creator-seller-product-modal-actions"><button type="button" class="btn light" id="creator-seller-add-product-cancel">Cancel</button><button type="submit" class="btn" id="creator-seller-add-product-submit">Add Product</button></div>
+</form></section></div>
+<div class="creator-seller-product-modal-overlay" id="creator-seller-product-success-modal" hidden><section class="creator-seller-product-modal creator-product-success-card" role="dialog" aria-modal="true" aria-labelledby="creator-product-success-title"><div class="marketplace-category-delete-success-mark" aria-hidden="true">✓</div><h3 id="creator-product-success-title">New Product Added Successfully.</h3><p>You have successfully added new product.</p><p>Product ID: <strong class="creator-product-success-values"><?=e((string)($creatorSellerProductAddedSuccess['product_id']??''))?></strong></p><p>Barcode: <strong class="creator-product-success-values"><?=e((string)($creatorSellerProductAddedSuccess['barcode']??''))?></strong></p><p>Product Name: <strong class="creator-product-success-values"><?=e((string)($creatorSellerProductAddedSuccess['product_name']??''))?></strong></p><p>Brand/Model: <strong class="creator-product-success-values"><?=e((string)($creatorSellerProductAddedSuccess['brand']??''))?> / <?=e((string)($creatorSellerProductAddedSuccess['model']??''))?></strong></p><div class="creator-seller-product-modal-actions"><a class="btn" href="workspace.php?page=my-seller-page&amp;seller_section=my-products">OK</a></div></section></div>
+
+   <div class="creator-seller-product-modal-overlay" id="creator-seller-delete-confirm-modal" hidden><section class="creator-seller-product-modal creator-seller-delete-modal" role="dialog" aria-modal="true" aria-labelledby="creator-seller-delete-title"><h3 id="creator-seller-delete-title">Delete Selected Products?</h3><p>The selected products will be permanently deleted from your Seller Account catalog.</p><div class="creator-seller-product-modal-actions"><button type="button" class="btn light" id="creator-seller-delete-cancel">Cancel</button><button type="button" class="btn bulk-delete" id="creator-seller-delete-confirm">Delete Selected</button></div></section></div>
+   <?php else: $sellerSectionInfo=$sellerSections[$sellerSection]; ?>
+   <div class="creator-seller-content-heading"><div><div class="eyebrow"><?=e($sellerSectionInfo['group'])?></div><h3><?=e($sellerSectionInfo['label'])?></h3><p class="muted"><?=e($sellerSectionInfo['description'])?></p></div></div>
+   <div class="creator-seller-empty-state"><span aria-hidden="true">✧</span><strong><?=e($sellerSectionInfo['label'])?></strong><p>This section is ready in your Seller workspace. Its management tools and records can be added here.</p></div>
+   <?php endif; ?>
+  </div>
+ </div>
+</section>
+<?php endif; ?>
+<script>
+(function(){
+ const addModal=document.getElementById('creator-seller-add-product-modal');
+ const deleteModal=document.getElementById('creator-seller-delete-confirm-modal');
+ const bulkForm=document.getElementById('creator-seller-bulk-products');
+ const openAdd=()=>{if(addModal){addModal.hidden=false;addModal.querySelector('input[name="product_name"]')?.focus();}};
+ const productForm=document.getElementById('creator-seller-add-product-form');
+ if(productForm){
+  const category=document.getElementById('creator-product-category'),subcategory=document.getElementById('creator-product-subcategory');
+  const categoryTree=<?=json_encode(array_values(array_map(static fn($c)=>['id'=>(int)$c['id'],'parent_id'=>(int)($c['parent_id']??0),'name'=>(string)$c['name']],$creatorMarketplaceCategories)),JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT)?>;
+  category?.addEventListener('change',()=>{const id=Number(category.value||0),children=categoryTree.filter(item=>item.parent_id===id);subcategory.innerHTML='<option value="">Select Subcategory</option>';children.forEach(item=>{const o=document.createElement('option');o.value=String(item.id);o.textContent=item.name;subcategory.append(o);});subcategory.disabled=!children.length;if(!children.length)subcategory.innerHTML='<option value="">No subcategories available</option>';});
+  const retail=document.getElementById('creator-product-retail'),discountType=document.getElementById('creator-product-discount-type'),discountValue=document.getElementById('creator-product-discount-value'),selling=document.getElementById('creator-product-selling');
+  const money=value=>Math.max(0,Number(String(value||'0').replace(/,/g,''))||0);
+  const calculate=()=>{const base=money(retail.value),d=money(discountValue.value),type=discountType.value;const amount=type==='percentage'?base*d/100:(type==='fixed'?d:0);selling.value=Math.max(0,base-amount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});discountValue.max=type==='percentage'?'100':(type==='fixed'?String(base):'');discountValue.disabled=type==='none';if(type==='none')discountValue.value='0.00';};
+  [retail,discountType,discountValue].forEach(el=>el?.addEventListener('input',calculate));calculate();
+  const rows=document.getElementById('creator-product-variation-rows'),addRow=document.getElementById('creator-product-add-variation');
+  const colors=["Black","White","Red","Crimson","Maroon","Burgundy","Scarlet","Orange","Coral","Peach","Yellow","Gold","Amber","Lime","Green","Emerald","Olive","Mint","Teal","Turquoise","Cyan","Aqua","Sky Blue","Light Blue","Blue","Navy","Royal Blue","Indigo","Violet","Purple","Lavender","Magenta","Pink","Hot Pink","Rose","Brown","Chocolate","Tan","Beige","Cream","Ivory","Gray","Grey","Silver","Charcoal","Slate","Copper","Bronze","Multicolor","Clear","Transparent","Off White","Nude","Khaki","Mustard","Rust","Terracotta","Sage","Forest Green","Hunter Green","Sea Green","Aqua Blue","Baby Blue","Powder Blue","Denim","Midnight Blue","Periwinkle","Lilac","Plum","Orchid","Fuchsia","Salmon","Dusty Rose","Blush","Mauve","Taupe","Camel","Caramel","Coffee","Mocha","Espresso","Sand","Stone","Ash","Graphite","Gunmetal","Rose Gold","Champagne","Pearl","Opal","Neon Green","Neon Yellow","Neon Pink","Neon Orange","Rainbow","Patterned","Floral","Camo","Other"],sizes=["XXXS","XXS","XS","S","M","L","XL","XXL","XXXL","4XL","5XL","6XL","7XL","8XL","One Size","Petite XS","Petite S","Petite M","Petite L","Tall S","Tall M","Tall L","US 0 / EU 30 / Asian XS","US 2 / EU 32 / Asian XS","US 4 / EU 34 / Asian S","US 6 / EU 36 / Asian M","US 8 / EU 38 / Asian L","US 10 / EU 40 / Asian XL","US 12 / EU 42 / Asian XXL","US 14 / EU 44 / Asian 3XL","US 16 / EU 46 / Asian 4XL","US 18 / EU 48 / Asian 5XL","US 20 / EU 50 / Asian 6XL","US 22 / EU 52 / Asian 7XL","US 24 / EU 54 / Asian 8XL","US 26 / EU 56 / Asian 9XL","US 28 / EU 58 / Asian 10XL","US 30 / EU 60 / Asian 11XL","US 32 / EU 62 / Asian 12XL","US 34 / EU 64 / Asian 13XL","US 36 / EU 66 / Asian 14XL","US 38 / EU 68 / Asian 15XL","US 40 / EU 70 / Asian 16XL","US 42 / EU 72 / Asian 17XL","US 44 / EU 74 / Asian 18XL","US 46 / EU 76 / Asian 19XL","US 48 / EU 78 / Asian 20XL","US Shoe 5 / EU 35 / Asian 22.5 cm","US Shoe 6 / EU 36 / Asian 23 cm","US Shoe 7 / EU 37 / Asian 23.5 cm","US Shoe 8 / EU 38 / Asian 24 cm","US Shoe 9 / EU 39 / Asian 24.5 cm","US Shoe 10 / EU 40 / Asian 25 cm","US Shoe 11 / EU 41 / Asian 25.5 cm","US Shoe 12 / EU 42 / Asian 26 cm","US Shoe 13 / EU 43 / Asian 26.5 cm","US Shoe 14 / EU 44 / Asian 27 cm","US Shoe 15 / EU 45 / Asian 27.5 cm","US Shoe 16 / EU 46 / Asian 28 cm","US Shoe 17 / EU 47 / Asian 28.5 cm","US Shoe 18 / EU 48 / Asian 29 cm","US Shoe 19 / EU 49 / Asian 29.5 cm","US Shoe 20 / EU 50 / Asian 30 cm"],storages=["1 GB","2 GB","3 GB","4 GB","5 GB","6 GB","7 GB","8 GB","9 GB","10 GB","11 GB","12 GB","13 GB","14 GB","15 GB","16 GB","17 GB","18 GB","19 GB","20 GB","21 GB","22 GB","23 GB","24 GB","25 GB","26 GB","27 GB","28 GB","29 GB","30 GB","31 GB","32 GB","33 GB","34 GB","35 GB","36 GB","37 GB","38 GB","39 GB","40 GB","41 GB","42 GB","43 GB","44 GB","45 GB","46 GB","47 GB","48 GB","49 GB","50 GB","51 GB","52 GB","53 GB","54 GB","55 GB","56 GB","57 GB","58 GB","59 GB","60 GB","61 GB","62 GB","63 GB","64 GB","1 TB","2 TB","3 TB","4 TB","5 TB","6 TB","7 TB","8 TB","9 TB","10 TB","11 TB","12 TB","13 TB","14 TB","15 TB","16 TB","17 TB","18 TB","19 TB","20 TB","21 TB","22 TB","23 TB","24 TB","25 TB","26 TB","27 TB","28 TB","29 TB","30 TB","31 TB","32 TB","33 TB","34 TB","35 TB","36 TB","37 TB","38 TB","39 TB","40 TB","41 TB","42 TB","43 TB","44 TB","45 TB","46 TB","47 TB","48 TB","49 TB","50 TB","51 TB","52 TB","53 TB","54 TB","55 TB","56 TB","57 TB","58 TB","59 TB","60 TB","61 TB","62 TB","63 TB","64 TB"];
+  const makeSelect=(name,items,placeholder)=>'<label>'+placeholder+'<select name="'+name+'"><option value="">'+placeholder+'</option>'+items.map(v=>'<option>'+String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>').join('')+'</select></label>';
+  const addVariation=()=>{const index=rows.children.length,card=document.createElement('div');card.className='creator-product-variation';card.innerHTML='<div class="creator-product-variation-head"><span>Variation '+(index+1)+'</span><button type="button" class="btn light creator-product-remove-variation">Remove Row</button></div><div class="creator-product-inline">'+makeSelect('variations['+index+'][color]',colors,'Color')+makeSelect('variations['+index+'][size]',sizes,'Size')+makeSelect('variations['+index+'][storage]',storages,'Storage')+'<label>Type<input name="variations['+index+'][type]" maxlength="120"></label><label>Length<input type="number" min="0" step=".001" name="variations['+index+'][length]"></label>'+makeSelect('variations['+index+'][length_unit]',['mm','cm','m','km','in','ft','yd'],'Length Unit')+'<label>Width<input type="number" min="0" step=".001" name="variations['+index+'][width]"></label>'+makeSelect('variations['+index+'][width_unit]',['mm','cm','m','km','in','ft','yd'],'Width Unit')+'<label>Height<input type="number" min="0" step=".001" name="variations['+index+'][height]"></label>'+makeSelect('variations['+index+'][height_unit]',['mm','cm','m','km','in','ft','yd'],'Height Unit')+'<label>Diameter<input type="number" min="0" step=".001" name="variations['+index+'][diameter]"></label>'+makeSelect('variations['+index+'][diameter_unit]',['mm','cm','m','km','in','ft','yd'],'Diameter Unit')+'<label>Others<input name="variations['+index+'][others]" maxlength="180"></label><label>Variation Photo<input type="file" name="variation_photos['+index+']" accept=".jpg,.jpeg,.webp,.png,.avif,image/jpeg,image/webp,image/png,image/avif"></label></div>';card.querySelector('.creator-product-remove-variation').addEventListener('click',()=>{card.remove();Array.from(rows.children).forEach((el,i)=>{el.querySelector('.creator-product-variation-head span').textContent='Variation '+(i+1);});});rows.append(card);};
+  addRow?.addEventListener('click',addVariation);
+  document.getElementById('creator-product-main-photos')?.addEventListener('change',event=>{const files=Array.from(event.target.files||[]),preview=document.getElementById('creator-product-main-photo-preview');preview.textContent=files.length+' photo(s) selected';if(files.length<1||files.length>5){preview.textContent='Please select between 1 and 5 photos.';event.target.setCustomValidity('Upload 1 to 5 main photos.');}else{event.target.setCustomValidity('');for(const file of files)if(file.size>=5*1024*1024){event.target.setCustomValidity('Each photo must be under 5 MB.');preview.textContent='Each photo must be under 5 MB.';break;}}});
+  productForm.addEventListener('submit',event=>{calculate();const photos=document.getElementById('creator-product-main-photos');if(!productForm.reportValidity()||!photos.files.length||photos.files.length>5){event.preventDefault();return;}if(money(discountValue.value)>money(discountValue.max||Number.MAX_SAFE_INTEGER)){event.preventDefault();discountValue.focus();alert('Discount value is greater than the allowed maximum.');return;}const submit=document.getElementById('creator-seller-add-product-submit');submit.disabled=true;submit.textContent='Adding Product…';});
+ }
+
+ const closeAdd=()=>{if(addModal)addModal.hidden=true;};
+ document.getElementById('creator-seller-add-product-open')?.addEventListener('click',openAdd);
+ document.getElementById('creator-seller-add-product-close')?.addEventListener('click',closeAdd);
+ document.getElementById('creator-seller-add-product-cancel')?.addEventListener('click',closeAdd);
+ const productSuccessModal=document.getElementById('creator-seller-product-success-modal');
+ if(productSuccessModal)productSuccessModal.hidden=<?= $creatorSellerProductAddedSuccess === null ? 'true' : 'false' ?>;
+ if(addModal)addModal.hidden=<?= $creatorSellerProductModalReopen ? 'false' : 'true' ?>;
+ document.getElementById('creator-seller-products-delete-selected')?.addEventListener('click',()=>{if(deleteModal)deleteModal.hidden=false;});
+ document.getElementById('creator-seller-delete-cancel')?.addEventListener('click',()=>{if(deleteModal)deleteModal.hidden=true;});
+ document.getElementById('creator-seller-delete-confirm')?.addEventListener('click',()=>{if(bulkForm&&bulkForm.querySelectorAll('.creator-seller-product-select:checked').length)bulkForm.requestSubmit();});
+ const tbody=document.getElementById('creator-seller-products-tbody');
+ if(tbody){
+  const rows=Array.from(tbody.querySelectorAll('tr'));
+  const selectAll=document.getElementById('creator-seller-products-select-all');
+  const selectAllHeader=document.getElementById('creator-seller-products-select-all-header');
+  const deleteButton=document.getElementById('creator-seller-products-delete-selected');
+  const checks=()=>Array.from(tbody.querySelectorAll('.creator-seller-product-select'));
+  const syncSelection=()=>{const boxes=checks(),selected=boxes.filter(box=>box.checked).length,all=boxes.length>0&&selected===boxes.length;[selectAll,selectAllHeader].forEach(box=>{if(box){box.checked=all;box.indeterminate=selected>0&&!all;}});if(deleteButton){deleteButton.disabled=selected===0;deleteButton.setAttribute('aria-disabled',selected===0?'true':'false');}boxes.forEach(box=>box.closest('tr')?.classList.toggle('is-selected',box.checked));};
+  [selectAll,selectAllHeader].forEach(box=>box?.addEventListener('change',()=>{checks().forEach(item=>item.checked=box.checked);syncSelection();}));
+  tbody.addEventListener('change',event=>{if(event.target.classList.contains('creator-seller-product-select'))syncSelection();});
+  syncSelection();
+  const filter=document.getElementById('creator-seller-products-filter');
+  const size=document.getElementById('creator-seller-products-page-size');
+  const info=document.getElementById('creator-seller-products-page-info');
+  const infoTop=document.getElementById('creator-seller-products-page-info-top');
+  const topNumbers=document.getElementById('creator-seller-products-page-numbers-top');
+  const topButtons=['first','prev','next','last'].map(key=>document.getElementById('creator-seller-products-'+key+'-top'));
+  const numbers=document.getElementById('creator-seller-products-page-numbers');
+  const buttons=['first','prev','next','last'].map(key=>document.getElementById('creator-seller-products-'+key));
+  let page=1;
+  const filtered=()=>{const term=(filter?.value||'').trim().toLowerCase();return rows.filter(row=>!term||(row.dataset.search||'').includes(term));};
+  const render=()=>{
+   const matches=filtered(),perPage=Math.max(1,Number(size?.value||10)),pages=Math.max(1,Math.ceil(matches.length/perPage));
+   page=Math.min(page,pages);rows.forEach(row=>row.hidden=true);
+   matches.slice((page-1)*perPage,page*perPage).forEach(row=>row.hidden=false);
+   const start=matches.length?(page-1)*perPage+1:0,end=Math.min(page*perPage,matches.length);
+   if(info)info.textContent='Showing '+start+' to '+end+' of '+matches.length+' entries';
+   if(infoTop)infoTop.textContent=info?.textContent||'';
+   [numbers,topNumbers].forEach(container=>{if(container){container.textContent='';for(let n=1;n<=pages;n++){if(pages>7&&n>2&&n<pages-1&&Math.abs(n-page)>1){if(n===3||n===pages-2){const gap=document.createElement('span');gap.textContent='…';container.append(gap);}continue;}const b=document.createElement('button');b.type='button';b.textContent=String(n);b.className=n===page?'is-active':'';b.addEventListener('click',()=>{page=n;render();});container.append(b);}}});
+   buttons.forEach((b,i)=>{if(b)b.disabled=[page===1,page===1,page===pages,page===pages][i];});
+   topButtons.forEach((b,i)=>{if(b)b.disabled=[page===1,page===1,page===pages,page===pages][i];});
+  };
+  filter?.addEventListener('input',()=>{page=1;render();});size?.addEventListener('change',()=>{page=1;render();});
+  buttons.forEach((b,i)=>b?.addEventListener('click',()=>{const pages=Math.max(1,Math.ceil(filtered().length/Math.max(1,Number(size?.value||10))));page=[1,Math.max(1,page-1),Math.min(pages,page+1),pages][i];render();}));
+  topButtons.forEach((b,i)=>b?.addEventListener('click',()=>{const pages=Math.max(1,Math.ceil(filtered().length/Math.max(1,Number(size?.value||10))));page=[1,Math.max(1,page-1),Math.min(pages,page+1),pages][i];render();}));
+  render();
+ }
+ const modal=document.getElementById('creator-seller-edit-modal');
+ const dialog=modal?.querySelector('.creator-seller-edit-dialog');
+ const open=document.querySelector('[data-open-seller-info-edit]');
+ const form=modal?.querySelector('.creator-seller-edit-form');
+ const permitOther=form?.querySelector('#seller-permit-other');
+ const idOther=form?.querySelector('#seller-government-id-other');
+ const terms=form?.querySelector('#seller-terms-accepted');
+ const updateButton=form?.querySelector('#seller-update-info-button');
+ const syncOther=(selector,input)=>{if(!input)return;const selected=Array.from(form.querySelectorAll(selector)).some(el=>el.checked);input.disabled=!selected;if(!selected)input.value='';};
+ const syncTerms=()=>{
+  if(!updateButton||!terms)return;
+  const accepted=terms.checked===true;
+  updateButton.disabled=!accepted;
+  updateButton.setAttribute('aria-disabled',accepted?'false':'true');
+  updateButton.classList.toggle('is-disabled',!accepted);
+ };
+ const syncControls=()=>{
+  if(!form)return;
+  syncOther('input[name="permits[]"][value="Other Permits/Licenses"]',permitOther);
+  syncOther('input[name="government_ids[]"][value="Others"]',idOther);
+  syncTerms();
+ };
+ function showModal(){
+  if(!modal)return;
+  modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');
+  document.body.style.overflow='hidden';
+  modal.scrollTop=0;
+  if(dialog)dialog.scrollTop=0;
+  requestAnimationFrame(()=>{modal.scrollTop=0;if(dialog)dialog.scrollTop=0;});
+ }
+ function close(){
+  if(!modal)return;
+  if(form)form.reset();
+  syncControls();
+  if(dialog)dialog.scrollTop=0;
+  modal.scrollTop=0;
+  modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');
+  document.body.style.overflow='';
+ }
+ if(open&&modal)open.addEventListener('click',showModal);
+ if(modal&&document.querySelector('.creator-seller-edit-error'))showModal();
+ document.querySelectorAll('[data-close-seller-info-edit]').forEach(b=>b.addEventListener('click',close));
+ if(form){
+  form.querySelectorAll('input[name="permits[]"]').forEach(el=>el.addEventListener('change',()=>syncOther('input[name="permits[]"][value="Other Permits/Licenses"]',permitOther)));
+  form.querySelectorAll('input[name="government_ids[]"]').forEach(el=>el.addEventListener('change',()=>syncOther('input[name="government_ids[]"][value="Others"]',idOther)));
+  if(terms){
+   terms.checked=false;
+   terms.addEventListener('change',syncTerms);
+   terms.addEventListener('input',syncTerms);
+   terms.addEventListener('click',()=>requestAnimationFrame(syncTerms));
+  }
+  if(updateButton)updateButton.disabled=true;
+  syncControls();
+  form.addEventListener('submit',event=>{
+   if(!terms?.checked){event.preventDefault();syncTerms();terms?.focus();}
+  });
+ }
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal?.classList.contains('is-open'))close();});
+})();
+</script>
+<?php if(!empty($_GET['seller_info_updated'])): ?><div class="creator-seller-update-success is-open" role="dialog" aria-modal="true"><div><h3>Seller Account Information Successfully Updated.</h3><p>You seller account information has been successfully updated.</p><button type="button" onclick="window.location.href='workspace.php?page=my-seller-page&amp;seller_section=shop-information'">OK</button></div></div><?php endif; ?>
+<?php if(!empty($_GET['seller_reactivation_requested'])): ?><div class="creator-seller-reactivation-notice" role="status"><strong>Seller account reactivation requested.</strong> Your account is now pending approval. The My Seller Page menu will become available again once your seller account is approved.</div><?php endif; ?>
 <?php if($activePage==="page-management"): ?>
 <section id="page-management" class="creator-page-management">
 <div class="section-head"><div><div class="eyebrow">Page Management</div><h2>Manage your content</h2><p class="muted">Create and organize your articles and media.</p></div></div>
@@ -505,6 +1173,58 @@ document.querySelectorAll('[data-pm-group] .creator-pm-group-toggle').forEach(to
 .creator-main-menu-link:hover{color:#fff;background:rgba(174,48,71,.1)}
 .creator-main-menu-link.active{color:#fff;background:rgba(174,48,71,.13)}
 .creator-main-menu-link.active:after{content:"";position:absolute;left:17px;right:17px;bottom:0;height:2px;background:#c43b53;border-radius:2px 2px 0 0}
+.creator-main-menu-link-disabled{opacity:.42;cursor:not-allowed;pointer-events:none;user-select:none}
+.creator-seller-reactivate-form{display:flex;align-items:center;margin:0 0 0 5px}
+.creator-seller-reactivate-button{white-space:nowrap;font-size:11px;padding:8px 12px}
+
+.creator-seller-info-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.creator-seller-edit-button,.creator-seller-edit-actions button{border:1px solid rgba(226,174,111,.45);border-radius:8px;background:linear-gradient(135deg,#9f263d,#68182d);color:#fff;padding:10px 16px;font-size:11px;font-weight:800;cursor:pointer}
+.creator-seller-edit-modal{display:none;position:fixed;inset:0;z-index:10050;align-items:flex-start;justify-content:center;overflow-y:auto;padding:18px;background:rgba(0,0,0,.78);backdrop-filter:blur(7px)}
+.creator-seller-edit-modal.is-open{display:flex}
+.creator-seller-edit-dialog{width:min(900px,100%);max-height:92vh;overflow:auto;padding:22px;border:1px solid rgba(224,82,96,.35);border-radius:15px;background:#170e13;color:#fff;box-shadow:0 24px 80px rgba(0,0,0,.55)}
+.creator-seller-edit-modal-head{display:flex;align-items:center;justify-content:space-between;gap:14px;position:sticky;top:-22px;z-index:2;margin:-22px -22px 18px;padding:18px 22px;background:#170e13;border-bottom:1px solid rgba(255,255,255,.08)}
+.creator-seller-edit-modal-head h3{margin:4px 0 0;font-size:19px}
+.creator-seller-edit-close{width:34px;height:34px;border:1px solid rgba(255,255,255,.15);border-radius:8px;background:transparent;color:#fff;font-size:23px;cursor:pointer}
+.creator-seller-edit-form h4{margin:22px 0 12px;padding-bottom:8px;border-bottom:1px solid rgba(224,82,96,.2);color:#f0c5ce;font-size:13px}
+.creator-seller-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.creator-seller-edit-grid label,.creator-seller-edit-single{display:flex;flex-direction:column;gap:6px;color:#cdbbc2;font-size:11px}
+.creator-seller-edit-grid label.wide{grid-column:1/-1}
+ .creator-seller-edit-form input:not([type=checkbox]):not([type=radio]):not([type=file]),.creator-seller-edit-form select,.creator-seller-edit-form textarea,.creator-seller-file-upload input{width:100%;min-height:38px;padding:9px 10px;border:1px solid rgba(255,255,255,.13);border-radius:7px;background:#24171e;color:#fff;font:inherit}
+.creator-seller-edit-form .creator-seller-status-readonly:disabled,.creator-seller-edit-form input:disabled{background:#514a4e!important;border-color:#686064!important;color:#bcb5b8!important;opacity:1;cursor:not-allowed}
+.creator-seller-sworn-options{display:flex;align-items:center;gap:18px;min-width:0;margin:0;padding:10px 12px;border:1px solid rgba(255,255,255,.12);border-radius:8px}
+.creator-seller-sworn-options legend{padding:0 5px;color:#cdbbc2;font-size:11px}
+.creator-seller-sworn-options label{display:flex;align-items:center;gap:6px;color:#e8d6dc;font-size:12px}
+.creator-seller-sworn-options input{accent-color:#c43b53}
+.creator-seller-edit-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+.creator-seller-edit-checks label,.creator-seller-terms{display:flex;align-items:center;gap:8px;color:#d7c8ce;font-size:11px}
+.creator-seller-edit-files{display:grid;gap:7px;margin-top:10px}
+.creator-seller-edit-file{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 11px;border:1px solid rgba(255,255,255,.1);border-radius:7px;color:#e8dce1;font-size:11px}
+.creator-seller-edit-file>span:last-child{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.creator-seller-edit-file a{color:#f0d1a7}
+.creator-seller-file-upload{display:flex;flex-direction:column;gap:7px;padding:11px;border:1px dashed rgba(226,174,111,.35);border-radius:8px;color:#e9cda8;font-size:11px}
+.creator-seller-edit-single{margin-top:12px}
+.creator-seller-terms{margin-top:18px}
+.creator-seller-edit-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid rgba(255,255,255,.1)}
+.creator-seller-edit-actions button:first-child{background:transparent;border-color:rgba(255,255,255,.18)}
+.creator-seller-edit-actions button:disabled,.creator-seller-edit-actions button.is-disabled{background:#514a4e!important;border-color:#686064!important;color:#bcb5b8!important;opacity:1;cursor:not-allowed;filter:none}
+.creator-seller-edit-error{margin-bottom:14px;padding:11px;border:1px solid rgba(255,100,100,.3);border-radius:8px;color:#ffb7b7;font-size:12px}
+.creator-seller-update-success{display:none;position:fixed;inset:0;z-index:10060;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.78)}
+.creator-seller-update-success.is-open{display:flex}
+.creator-seller-update-success>div{width:min(430px,100%);padding:25px;border:1px solid rgba(101,223,160,.35);border-radius:14px;background:#170e13;text-align:center;box-shadow:0 20px 70px #0008}
+.creator-seller-update-success h3{margin:0 0 12px;color:#f4e4e9;font-size:17px}
+.creator-seller-update-success p{color:#d4c2c9;font-size:12px;line-height:1.65}
+.creator-seller-update-success button{padding:9px 22px;border:0;border-radius:7px;background:#9f263d;color:#fff;font-weight:800;cursor:pointer}
+
+.creator-seller-workspace{padding:24px}.creator-seller-workspace-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:20px}.creator-seller-workspace-heading h2{margin:4px 0 6px}.creator-seller-workspace-status{padding:7px 12px;border:1px solid rgba(101,223,160,.28);border-radius:999px;background:rgba(42,157,104,.12);color:#65dfa0;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}.creator-seller-workspace-layout{display:grid;grid-template-columns:245px minmax(0,1fr);gap:20px;align-items:start}.creator-seller-sidebar{padding:10px;border:1px solid rgba(224,82,96,.2);border-radius:13px;background:rgba(19,12,16,.82);box-shadow:0 12px 28px rgba(0,0,0,.18)}.creator-seller-menu-link{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid transparent;border-radius:9px;color:#d9c7cd;text-decoration:none;font-size:13px;font-weight:750}.creator-seller-menu-link:hover,.creator-seller-menu-link.active{border-color:rgba(196,59,83,.25);background:rgba(174,48,71,.17);color:#fff}.creator-seller-menu-icon{display:inline-grid;place-items:center;width:20px;color:#e0a0ad;font-size:19px}.creator-seller-menu-group{margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.07)}.creator-seller-menu-heading{display:flex;align-items:center;gap:10px;padding:10px 12px;color:#e6c4cc;font-size:12px;font-weight:850}.creator-seller-menu-heading>span{display:inline-grid;place-items:center;width:20px;color:#d58a9a;font-size:16px}.creator-seller-submenu{display:grid;gap:3px;padding:2px 0 4px 30px}.creator-seller-submenu-link{display:block;padding:9px 10px;border-left:2px solid rgba(255,255,255,.1);border-radius:0 7px 7px 0;color:#bdaeb4;text-decoration:none;font-size:11px}.creator-seller-submenu-link:hover,.creator-seller-submenu-link.active{border-left-color:#c43b53;background:rgba(174,48,71,.13);color:#fff}.creator-seller-workspace-content{min-width:0;padding:22px;border:1px solid rgba(224,82,96,.2);border-radius:13px;background:rgba(19,12,16,.72);box-shadow:0 12px 28px rgba(0,0,0,.16)}.creator-seller-content-heading{margin-bottom:18px}.creator-seller-content-heading h3{margin:4px 0 6px;color:#fff;font-size:20px}.creator-seller-information-card h4{margin:22px 0 12px;padding-bottom:9px;border-bottom:1px solid rgba(224,82,96,.18);color:#f0c5ce;font-size:13px}.creator-seller-information-card h4:first-child{margin-top:0}.creator-seller-information-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 18px}.creator-seller-information-grid>div{display:flex;flex-direction:column;gap:5px;min-width:0;padding:12px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(255,255,255,.025)}.creator-seller-information-grid>div.wide{grid-column:1/-1}.creator-seller-information-grid span{color:#bdaeb4;font-size:10px}.creator-seller-information-grid strong{overflow-wrap:anywhere;color:#fff;font-size:12px;font-weight:700;white-space:pre-wrap}.creator-seller-muted-value{color:#a99aa0!important;font-weight:500!important}.creator-seller-file-list{display:flex;flex-wrap:wrap;gap:8px}.creator-seller-file-list a{display:inline-flex;padding:7px 10px;border:1px solid rgba(226,174,111,.25);border-radius:7px;background:rgba(226,174,111,.07);color:#f0d1a7;font-size:11px;text-decoration:none;overflow-wrap:anywhere}.creator-seller-file-list a:hover{background:rgba(226,174,111,.14)}.creator-seller-empty-state{display:grid;justify-items:center;gap:9px;min-height:230px;align-content:center;padding:25px;border:1px dashed rgba(224,82,96,.25);border-radius:12px;text-align:center}.creator-seller-empty-state>span{color:#d58a9a;font-size:30px}.creator-seller-empty-state strong{color:#fff;font-size:15px}.creator-seller-empty-state p{max-width:420px;margin:0;color:#bdaeb4;font-size:12px;line-height:1.6}
+@media(max-width:900px){.creator-seller-workspace-layout{grid-template-columns:210px minmax(0,1fr);gap:14px}.creator-seller-workspace-content{padding:17px}}
+@media(max-width:680px){.creator-seller-workspace{padding:16px}.creator-seller-workspace-layout{grid-template-columns:1fr}.creator-seller-sidebar{display:grid;grid-template-columns:1fr 1fr;gap:4px}.creator-seller-menu-link{grid-column:1/-1}.creator-seller-menu-group{margin-top:0}.creator-seller-information-grid{grid-template-columns:1fr}.creator-seller-information-grid>div.wide{grid-column:auto}.creator-seller-workspace-heading{align-items:center}}
+.creator-seller-page-panel{padding:24px}
+.creator-seller-page-summary{display:grid;grid-template-columns:minmax(130px,190px) 1fr;gap:12px;padding:18px;margin:18px 0;border:1px solid rgba(224,82,96,.2);border-radius:12px;background:rgba(255,255,255,.025)}
+.creator-seller-page-summary span{color:#bdaeb4;font-size:12px}
+.creator-seller-page-summary strong{color:#fff;font-size:13px}
+.creator-seller-page-summary .creator-seller-active-status{color:#65dfa0}
+.creator-seller-reactivation-notice{margin:14px 0;padding:13px 16px;border:1px solid rgba(241,190,65,.35);border-radius:10px;background:rgba(241,190,65,.09);color:#f4e6bd;font-size:12px;line-height:1.6}
+@media(max-width:620px){.creator-main-menu-inner{align-items:center}.creator-seller-reactivate-form{padding:8px 0}.creator-seller-reactivate-button{font-size:10px;padding:7px 9px}.creator-seller-page-summary{grid-template-columns:1fr;gap:6px}}
 .creator-dashboard-layout{display:block;padding-top:32px}
 .creator-profile-panel{margin:26px 0;padding:24px}
 .creator-profile-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:20px;border-bottom:1px solid rgba(255,255,255,.08)}
@@ -606,5 +1326,20 @@ document.querySelectorAll('[data-pm-group] .creator-pm-group-toggle').forEach(to
 body.profile-modal-open{overflow:hidden}
 @media(max-width:620px){.creator-profile-group.creator-profile-card{padding:16px}.creator-profile-modal-dialog{padding:18px}.creator-profile-modal-actions{flex-wrap:wrap}}
 .creator-upload-progress-dialog{display:grid;gap:14px;text-align:center;padding:28px}.creator-upload-progress-dialog h3{margin:0;color:#fff;font-size:17px}.creator-upload-progress-track{height:12px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.12);box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}.creator-upload-progress-track span{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#8f203b,#e34b68);transition:width .12s ease}.creator-upload-progress-value{font-size:14px;color:#f5dce3;font-variant-numeric:tabular-nums}.creator-image-editor{display:grid;gap:9px;padding:12px;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(0,0,0,.13)}.creator-image-preview-wrap{display:grid;gap:8px}.creator-image-preview-label{font-size:11px;color:#d7c0c8}.creator-image-preview{position:relative;overflow:hidden;background:#100b0e;border:1px solid rgba(255,255,255,.14);border-radius:9px;width:100%;height:150px}.creator-image-preview-draggable{cursor:grab;touch-action:none;user-select:none}.creator-image-preview-draggable.is-dragging{cursor:grabbing}.creator-image-preview.avatar-crop-preview{width:150px;height:150px;border-radius:50%;margin:0 auto}.creator-image-preview img{display:none;position:absolute;max-width:none;max-height:none;user-select:none;pointer-events:none}.creator-image-preview.has-image img{display:block}.creator-image-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.creator-image-controls label{font-size:10px;color:#d8c5cc}.creator-image-controls input[type=range]{display:block;width:100%;padding:0!important;accent-color:#c43b53}@media(max-width:620px){.creator-image-controls{grid-template-columns:1fr;gap:7px}}.creator-profile-success-content{display:grid;justify-items:center;gap:12px;padding:18px 8px;text-align:center}.creator-profile-success-content h3{margin:0;color:#f6e8ed;font-size:16px;font-weight:600}.creator-profile-success-icon{display:grid;place-items:center;width:48px;height:48px;border:2px solid #83d6a2;border-radius:50%;color:#a7e4bd;font-size:28px;font-weight:700}
+</style>
+<style>
+
+/* Full-viewport Creator Workspace layout */
+html,body{width:100%;min-height:100%;margin:0}
+body{min-height:100vh;overflow-x:hidden}
+.creator-site-header>.wrap,.creator-main-menu-inner{width:100%;max-width:none;margin-left:0;margin-right:0;box-sizing:border-box;padding-left:clamp(16px,2.2vw,36px);padding-right:clamp(16px,2.2vw,36px)}
+.creator-dashboard-layout{width:100%;max-width:none;margin:0;box-sizing:border-box;padding:clamp(18px,2.2vw,36px);min-height:calc(100vh - 116px)}
+.creator-dashboard-layout>section{width:100%;min-width:0;max-width:none;box-sizing:border-box}
+.creator-dashboard-layout .panel{max-width:none}
+.creator-seller-workspace{width:100%;min-height:calc(100vh - 170px);box-sizing:border-box;padding:clamp(16px,2vw,32px)}
+.creator-seller-workspace-layout{width:100%;grid-template-columns:minmax(220px,250px) minmax(0,1fr);gap:clamp(14px,1.5vw,24px)}
+.creator-seller-sidebar,.creator-seller-workspace-content{min-width:0;box-sizing:border-box}
+@media(max-width:900px){.creator-dashboard-layout{padding:18px}.creator-seller-workspace-layout{grid-template-columns:minmax(190px,220px) minmax(0,1fr)}}
+@media(max-width:680px){.creator-dashboard-layout{padding:12px}.creator-seller-workspace{padding:12px}.creator-seller-workspace-layout{grid-template-columns:minmax(0,1fr)}}
 </style>
 </body></html>

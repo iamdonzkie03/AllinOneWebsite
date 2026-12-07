@@ -42,6 +42,58 @@ function configure_app_session(string $context): void {
 configure_app_session($sessionContext);
 if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 
+// Keep Creator session context explicit on every internal navigation target.
+// This covers ordinary links, links styled as buttons, forms, and links added
+// dynamically by page scripts (including Marketplace cart controls).
+if ($sessionContext === 'creator') {
+    ob_start(static function (string $html): string {
+        if (stripos($html, '</body>') === false) return $html;
+        $script = <<<'HTML'
+<script>
+(function () {
+    'use strict';
+    function addCreatorContext(element, attribute) {
+        var raw = element.getAttribute(attribute);
+        if (!raw || raw.charAt(0) === '#' || /^(?:javascript:|mailto:|tel:|data:)/i.test(raw)) return;
+        try {
+            var url = new URL(raw, window.location.href);
+            if (url.origin !== window.location.origin) return;
+            if (!url.searchParams.has('session_context')) {
+                url.searchParams.set('session_context', 'creator');
+                element.setAttribute(attribute, url.pathname + url.search + url.hash);
+            }
+        } catch (error) { /* Leave malformed or unsupported targets unchanged. */ }
+    }
+    function process(root) {
+        if (root.matches && root.matches('a[href]')) addCreatorContext(root, 'href');
+        if (root.matches && root.matches('form[action]')) addCreatorContext(root, 'action');
+        if (root.querySelectorAll) {
+            root.querySelectorAll('a[href]').forEach(function (el) { addCreatorContext(el, 'href'); });
+            root.querySelectorAll('form[action]').forEach(function (el) { addCreatorContext(el, 'action'); });
+        }
+    }
+    process(document);
+    document.addEventListener('click', function (event) {
+        var link = event.target.closest && event.target.closest('a[href]');
+        if (link) addCreatorContext(link, 'href');
+    }, true);
+    document.addEventListener('submit', function (event) {
+        if (event.target && event.target.matches('form')) addCreatorContext(event.target, 'action');
+    }, true);
+    new MutationObserver(function (records) {
+        records.forEach(function (record) {
+            record.addedNodes.forEach(function (node) {
+                if (node.nodeType === 1) process(node);
+            });
+        });
+    }).observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
+HTML;
+        return str_ireplace('</body>', $script . '</body>', $html);
+    });
+}
+
 /**
  * Switch from the public sign-in session into the independent role session.
  * The public session remains separate, so logging out of one role cannot
