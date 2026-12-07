@@ -1551,6 +1551,15 @@ document.addEventListener('DOMContentLoaded',function(){
    quantityInput.addEventListener('input',updateDisplayedRemaining);
    quantityInput.addEventListener('change',updateDisplayedRemaining);
   }
+  document.addEventListener('zcMarketplaceCartUpdated',function(){
+   const activeOption=Array.from(variationOptions).find(function(option){return option.classList.contains('is-active');});
+   if(!activeOption)return;
+   selectedVariationCartQuantity=getCartQuantityForVariation(activeOption.dataset.variationId||'0');
+   const available=selectedVariationStock>selectedVariationCartQuantity&&(activeOption.dataset.stockStatus||'')==='Available';
+   if(detailCartButton){detailCartButton.dataset.stockRemaining=String(Math.max(0,selectedVariationStock-selectedVariationCartQuantity));detailCartButton.disabled=!available;}
+   if(quantityInput){quantityInput.disabled=!available;quantityInput.max=String(Math.max(0,selectedVariationStock-selectedVariationCartQuantity));if(!available)quantityInput.value='0';}
+   updateDisplayedRemaining();
+  });
   variationOptions.forEach(function(option){option.addEventListener('click',function(){
    variationOptions.forEach(function(item){const active=item===option;item.classList.toggle('is-active',active);item.setAttribute('aria-pressed',active?'true':'false');});
    const remaining=Math.max(0,Number(option.dataset.stockRemaining)||0);selectedVariationStock=remaining;const status=option.dataset.stockStatus||'Out of Stock';const colors=statusColors[status]||['#9ca3af','#202124'];
@@ -1591,7 +1600,7 @@ document.addEventListener('DOMContentLoaded',function(){
    const quantity=document.createElement('div');quantity.className='zc-marketplace-cart-item-qty';quantity.textContent='Quantity: '+String(Math.max(0,Number(item.quantity)||0));
    const price=document.createElement('div');price.className='zc-marketplace-cart-item-price';price.textContent='Unit Price: '+formatCartMoney(item.unitPrice);
    side.append(quantity,price);
-   const remove=document.createElement('button');remove.type='button';remove.className='zc-marketplace-cart-remove';remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+item.name+' from cart');remove.addEventListener('click',function(){cart=cart.filter(function(entry){return !(String(entry.id)===String(item.id)&&String(entry.variationId??'')===String(item.variationId??''));});saveCart();renderCart();});
+   const remove=document.createElement('button');remove.type='button';remove.className='zc-marketplace-cart-remove';remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+item.name+' from cart');remove.addEventListener('click',function(){cart=cart.filter(function(entry){return !(String(entry.id)===String(item.id)&&String(entry.variationId??'')===String(item.variationId??''));});saveCart();renderCart();document.dispatchEvent(new Event('zcMarketplaceCartUpdated'));});
    const detail=document.createElement('div');detail.style.cssText='display:flex;flex-direction:column;align-items:flex-end;gap:5px';detail.append(side,remove);row.append(info,detail);cartItems.appendChild(row);
   });
   const view=document.createElement('a');view.className='zc-marketplace-cart-view';view.href='index.php?session_context=creator&module=shopping-cart';view.textContent='View Shopping Cart';cartItems.appendChild(view);
