@@ -6781,4 +6781,96 @@ document.addEventListener('click',event=>{
 #cl-add-subcategory{background:#1769d2!important;border:1px solid #4388e8!important;color:#fff!important;border-radius:8px!important}
 #cl-category-form button[type="submit"],#cl-subcategory-form button[type="submit"]{background:#198754!important;border:1px solid #2eaa70!important;color:#fff!important;border-radius:8px!important}
 </style>
+
+<style id="admin-page-management-button-theme-v2">
+/* Consistent rectangular Administrator controls with animated hover feedback. */
+.admin-main button,.admin-main .btn,.admin-main input[type=button],.admin-main input[type=submit],
+.account-status-modal button,.gallery-modal-backdrop button,.forum-thread-modal button,
+.forum-delete-modal button,.content-manager-modal button,.content-manager .btn,
+#mega-panel-modal button {
+  border-radius:8px!important;
+  transition:background-color .22s ease,background .22s ease,border-color .22s ease,filter .22s ease,box-shadow .22s ease!important;
+}
+.admin-main button:hover:not(:disabled),.admin-main .btn:hover:not(:disabled),
+.account-status-modal button:hover:not(:disabled),.gallery-modal-backdrop button:hover:not(:disabled),
+.forum-thread-modal button:hover:not(:disabled),.forum-delete-modal button:hover:not(:disabled),
+.content-manager-modal button:hover:not(:disabled),.content-manager .btn:hover:not(:disabled),
+#mega-panel-modal button:hover:not(:disabled) {filter:brightness(.86);}
+
+/* Light-blue primary actions. */
+#pm-panel-header .header-settings-actions button[type=submit],
+#pm-panel-footer .header-settings-actions button[type=submit],
+#header-settings-success-modal button,#footer-settings-success-modal button,
+#banner-settings-success-close,#slideshow-settings-success-close,
+#pm-panel-sections .section-save-button,
+#slideshow-upload-modal #gallery-upload-submit,
+#slideshow-upload-modal button[type=submit],
+#slideshow-photo-edit-modal button[type=submit],
+#mega-panel-create,#mega-menu-settings-success-ok,
+#mega-panel-created-success-ok,#mega-panel-edit-success-ok,
+#forum-thread-modal .forum-thread-form-footer button[type=submit],
+#forum-delete-confirm-modal button[type=submit],
+#forum-settings-success-modal button {
+ background:#add8e6!important;border:1px solid #83bfd2!important;color:#142b35!important;border-radius:8px!important;
+}
+#slideshow-photo-edit-modal button[type=submit],
+#slideshow-upload-modal button[type=submit],
+#mega-panel-create,
+#forum-thread-modal .forum-thread-form-footer button[type=submit] {background:#add8e6!important;color:#142b35!important}
+
+/* Light-green add/save actions. */
+#slideshow-upload-photos,#add-mega-panel,#forum-open-thread-modal,
+#managed-add-article-toggle,#cl-add-category,#pm-panel-footer .add-footer-link,
+#pm-panel-footer .add-explore-link,#pm-panel-footer .add-discover-link,
+#managed-article-form-panel button[type=submit],
+.content-manager-form button[type=submit] {
+ background:#90ee90!important;border:1px solid #66c966!important;color:#17351b!important;border-radius:8px!important;
+}
+#slideshow-upload-photos:hover:not(:disabled),#add-mega-panel:hover:not(:disabled),
+#forum-open-thread-modal:hover:not(:disabled) {filter:brightness(.86)}
+
+/* Blue secondary navigation and edit controls. */
+#cl-add-subcategory,#pm-panel-footer .create-footer-page,
+#pm-panel-sections .slideshow-edit-photo,
+#forum-post-table a[href*="edit_thread"],#forum-post-table a[href*="edit"],
+#pm-panel-sections a[href*="edit_panel"],#pm-panel-sections button[data-action*=edit] {
+ background:#add8e6!important;border:1px solid #83bfd2!important;color:#142b35!important;border-radius:8px!important;
+}
+#pm-panel-sections .slideshow-edit-photo:hover:not(:disabled),
+#forum-post-table a[href*="edit_thread"]:hover {filter:brightness(.86)}
+
+/* Red destructive actions, disabled state remains visibly unavailable. */
+#pm-panel-footer .remove-footer-link,
+#slideshow-delete-selected,#forum-delete-selected,#forum-delete-confirm,
+#managed-article-delete-selected,#managed-category-delete-selected,
+#mega-panel-delete-confirm,.content-manager-delete-selected {
+ background:#dc3545!important;border:1px solid #bd2938!important;color:#fff!important;border-radius:8px!important;
+}
+#slideshow-delete-selected:disabled,#forum-delete-selected:disabled,
+#managed-article-delete-selected:disabled,#managed-category-delete-selected:disabled,
+#mega-panel-delete-selected:disabled,.content-manager-delete-selected:disabled,
+#slideshow-delete-selected[aria-disabled=true],#forum-delete-selected[aria-disabled=true] {
+ background:#51494b!important;border-color:#665d60!important;color:#bdb4b6!important;
+ opacity:.58!important;cursor:not-allowed!important;pointer-events:none!important;filter:none!important;
+}
+
+/* Modal cancel buttons keep their existing color; all modal actions are rectangular. */
+#slideshow-upload-cancel,#slideshow-edit-cancel,#forum-cancel-thread,
+#mega-panel-cancel,#forum-thread-modal .forum-thread-form-footer a.btn,
+#slideshow-upload-modal .btn.light,#slideshow-photo-edit-modal .btn.light,
+#mega-panel-modal .btn.light {border-radius:8px!important}
+
+/* Every page control in these management panels is rectangular. */
+#pm-panel-sections [id*="first"],#pm-panel-sections [id*="prev"],
+#pm-panel-sections [id*="next"],#pm-panel-sections [id*="last"],
+#pm-panel-sections [class*="page-number"] button,
+#pm-panel-sections [class*="pagination"] button,
+#pm-panel-sections [class*="pagination"] a,
+#forum-panel-view [id*="first"],#forum-panel-view [id*="prev"],
+#forum-panel-view [id*="next"],#forum-panel-view [id*="last"],
+.forum-inline-page-buttons button,.forum-inline-page-numbers button,
+.content-manager [class*="pagination"] button,
+.content-manager [class*="pagination"] a,
+.content-manager .content-manager-pagination button {border-radius:8px!important}
+</style>
 </body></html>
