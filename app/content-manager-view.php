@@ -193,6 +193,20 @@ $cmArticleModeUrl = 'admin.php?section=page-management&tab=contents';
 @media(max-width:760px){.content-manager-section-head>.content-manager-actions{margin-left:0;flex-wrap:wrap}.content-manager-category-toolbar{justify-content:flex-start}.content-manager-table-tools{align-items:stretch;flex-direction:column}.content-manager-filter{max-width:none;align-items:stretch;flex-direction:column}.content-manager-pagination{align-items:flex-start;flex-direction:column}}
 .content-manager-editor{grid-column:1/-1}.content-manager-article-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.content-manager-article-grid .full{grid-column:1/-1}
 @media(max-width:760px){.content-manager-grid{grid-template-columns:1fr}.content-manager-article-grid{grid-template-columns:1fr}.content-manager-article-grid .full{grid-column:auto}.content-manager-section-head{align-items:flex-start;flex-direction:column}}
+
+/* Page Management → Contents and Category List button treatment */
+.content-manager .btn,.content-manager .content-manager-delete-selected{border-radius:8px!important}
+.content-manager-section-head .content-manager-actions a[href*="view=categories"]{background:#1769d2!important;border:1px solid #4388e8!important;color:#fff!important}
+#managed-add-article-toggle,.content-manager-category-toolbar a[href*="add_category=1"]{background:#198754!important;border:1px solid #2eaa70!important;color:#fff!important}
+.content-manager-category-toolbar a[href*="add_subcategory=1"]{background:#1769d2!important;border:1px solid #4388e8!important;color:#fff!important}
+.content-manager-form .content-manager-modal-actions button[type="submit"]{background:#198754!important;border:1px solid #2eaa70!important;color:#fff!important;border-radius:8px!important}
+.content-manager-form .content-manager-modal-actions a.btn.light{border-radius:8px!important}
+#managed-article-form-panel .content-manager-modal-actions button[type="submit"]{background:#198754!important;border:1px solid #2eaa70!important;color:#fff!important;border-radius:8px!important}
+#managed-article-form-panel .content-manager-modal-actions a.btn.light{border-radius:8px!important}
+#managed-article-delete-selected,#managed-category-delete-selected{background:#c62838!important;border:1px solid #e34b59!important;color:#fff!important;border-radius:8px!important}
+#managed-article-delete-selected:disabled,#managed-category-delete-selected:disabled{background:#51464a!important;border-color:#665a5e!important;color:#b8adb1!important;opacity:.58!important;cursor:not-allowed!important;pointer-events:none!important;box-shadow:none!important}
+.content-manager-gallery-pagination .gallery-page-controls .btn,.content-manager-gallery-pagination .gallery-page-number{border-radius:8px!important}
+
 </style>
 <div class="content-manager">
   <?php if ($cmNotice !== '' && !in_array((string)($_GET['notice'] ?? ''), ['category_created','category_updated','category_deleted','categories_bulk_deleted','subcategory_created','subcategory_updated','article_created','article_updated','articles_bulk_deleted','article_status_updated'], true)): ?><div class="content-manager-notice"><?=e($cmNotice)?></div><?php endif; ?>
