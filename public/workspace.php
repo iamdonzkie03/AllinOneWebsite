@@ -744,12 +744,15 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 .creator-seller-product-modal{width:min(800px,95vw);max-height:88vh;overflow:auto;padding:22px;border:1px solid rgba(208,139,158,.3);border-radius:15px;background:linear-gradient(145deg,#2b1c24,#171116);box-shadow:0 25px 80px rgba(0,0,0,.55);color:#f5e9ed;font:12px Ubuntu,sans-serif}
 .creator-seller-product-modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
 .creator-seller-product-modal-head h3{margin:4px 0;font-size:20px}
-.creator-seller-product-modal-head>button{width:34px;height:34px;border:1px solid rgba(208,139,158,.3);border-radius:8px;background:#21171d;color:#f0c4cf;font-size:22px;cursor:pointer}
 .creator-seller-add-form{display:grid;gap:13px}
 .creator-seller-add-form label{display:grid;gap:6px;color:#e4cbd3;font:600 11px Ubuntu,sans-serif}
 .creator-seller-add-form input,.creator-seller-add-form select,.creator-seller-add-form textarea{box-sizing:border-box;width:100%;min-height:36px;padding:8px 10px;border:1px solid rgba(208,139,158,.25);border-radius:8px;background:#171115;color:#f5e9ed;font:12px Ubuntu,sans-serif}
 .creator-seller-product-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .creator-seller-product-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:7px}
+/* Add Product modal actions use the same rectangular treatment as Shop Information > Edit My Info. */
+#creator-seller-add-product-cancel,#creator-seller-add-product-submit{border:1px solid rgba(226,174,111,.45);border-radius:8px!important;background:linear-gradient(135deg,#9f263d,#68182d);color:#fff;padding:10px 16px;font:800 11px Ubuntu,sans-serif;box-shadow:none;}
+#creator-seller-add-product-cancel:hover,#creator-seller-add-product-submit:not(:disabled):hover{background:linear-gradient(135deg,#b32d49,#7b1d35);}
+#creator-seller-add-product-submit:disabled{opacity:.55;cursor:not-allowed;}
 .creator-seller-delete-modal{width:min(440px,94vw)}
 .creator-product-error-modal{border:1px solid rgba(255,75,91,.7);background:linear-gradient(145deg,#32151d,#1b1015);box-shadow:0 0 0 1px rgba(255,75,91,.12),0 25px 80px rgba(0,0,0,.65)}.creator-product-error-modal h3{margin:8px 0;color:#ff6675;text-align:center;font-size:18px;font-weight:800}.creator-product-error-modal p{color:#f0d7dc;text-align:center;line-height:1.65}.creator-product-error-icon{display:grid;place-items:center;width:48px;height:48px;margin:0 auto 8px;border:2px solid #ff5365;border-radius:50%;background:rgba(255,65,85,.12);color:#ff6675;font-size:30px;font-weight:900;line-height:1}.creator-product-error-modal .creator-seller-product-modal-actions{justify-content:center}.creator-product-error-modal .creator-seller-product-modal-actions .btn{min-width:90px;background:linear-gradient(135deg,#a91f38,#d93450);border:1px solid #f05a70;color:#fff}
 .creator-seller-delete-modal h3{margin-top:0}
@@ -951,7 +954,7 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 @media(max-width:480px){#creator-seller-add-product-modal .creator-product-grid,#creator-seller-add-product-modal .creator-product-inline{grid-template-columns:1fr}}
 </style>
 <div class="creator-seller-product-modal-overlay" id="creator-seller-add-product-modal" hidden><section class="creator-seller-product-modal" role="dialog" aria-modal="true" aria-labelledby="creator-seller-add-product-title">
-<div class="creator-seller-product-modal-head"><div><span class="eyebrow">Master Catalog</span><h3 id="creator-seller-add-product-title">Add Product</h3></div><button type="button" id="creator-seller-add-product-close" aria-label="Close">×</button></div>
+<div class="creator-seller-product-modal-head"><div><span class="eyebrow">Master Catalog</span><h3 id="creator-seller-add-product-title">Add Product</h3></div></div>
 <form method="post" enctype="multipart/form-data" action="workspace.php?page=my-seller-page&amp;seller_section=my-products" class="creator-seller-add-form" id="creator-seller-add-product-form" novalidate>
 <input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="creator_add_marketplace_product">
 <section class="creator-product-section"><h4>A. Product Information</h4><div class="creator-product-grid">
@@ -1035,7 +1038,6 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 
  const closeAdd=()=>{if(productForm){productForm.reset();const rows=document.getElementById('creator-product-variation-rows');if(rows)rows.innerHTML='';const preview=document.getElementById('creator-product-main-photo-preview');if(preview)preview.textContent='';const subcategory=document.getElementById('creator-product-subcategory');if(subcategory){subcategory.innerHTML='<option value="">Select Subcategory</option>';subcategory.disabled=true;}const submit=document.getElementById('creator-seller-add-product-submit');if(submit){submit.disabled=false;submit.textContent='Add Product';}const discountType=document.getElementById('creator-product-discount-type');if(discountType){discountType.value='none';discountType.dispatchEvent(new Event('change',{bubbles:true}));}const retail=document.getElementById('creator-product-retail'),discountValue=document.getElementById('creator-product-discount-value'),selling=document.getElementById('creator-product-selling');if(retail)retail.value='';if(discountValue){discountValue.value='';discountValue.disabled=true;discountValue.placeholder='No discount selected';}if(selling)selling.value='';}if(addModal)addModal.hidden=true;};
  document.getElementById('creator-seller-add-product-open')?.addEventListener('click',openAdd);
- document.getElementById('creator-seller-add-product-close')?.addEventListener('click',closeAdd);
  document.getElementById('creator-seller-add-product-cancel')?.addEventListener('click',closeAdd);
  const productSuccessModal=document.getElementById('creator-seller-product-success-modal');
  if(productSuccessModal)productSuccessModal.hidden=<?= $creatorSellerProductAddedSuccess === null ? 'true' : 'false' ?>;
