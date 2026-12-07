@@ -246,6 +246,20 @@ if ($sellerTableExists) {
     $creatorSellerAccount=$creatorSellerStmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 $creatorSellerStatus=(string)($creatorSellerAccount['application_status']??'');
+$creatorMarketplaceProducts=[];
+if ($creatorSellerAccount && $creatorSellerStatus==='Active') {
+    $sellerProductsStmt=$pdo->prepare("SELECT p.*,c.name AS category_name,sc.name AS subcategory_name,
+        (SELECT pp.photo_path FROM marketplace_product_photos pp WHERE pp.product_id=p.id ORDER BY pp.sort_order ASC,pp.id ASC LIMIT 1) AS primary_photo,
+        (SELECT COALESCE(SUM(i.stock_on_hand-i.sold),0) FROM marketplace_inventory i WHERE i.product_id=p.id) AS available_stock,
+        EXISTS(SELECT 1 FROM marketplace_inventory i WHERE i.product_id=p.id) AS has_inventory
+        FROM marketplace_products p
+        LEFT JOIN marketplace_categories c ON c.id=p.category_id
+        LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id
+        WHERE p.seller_account_id=? ORDER BY p.id DESC");
+    $sellerProductsStmt->execute([(int)$creatorSellerAccount['id']]);
+    $creatorMarketplaceProducts=$sellerProductsStmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
 $sellerInfoEditError=(string)($_SESSION['seller_info_edit_error']??'');unset($_SESSION['seller_info_edit_error']);
 if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='update_seller_account_information') {
     verify_csrf();
@@ -613,6 +627,34 @@ $sellerPermits=$sellerJsonList($creatorSellerAccount['permits_json']??'[]');
 $sellerGovernmentIds=$sellerJsonList($creatorSellerAccount['government_ids_json']??'[]');
 $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAccount['registered_first_name']??''),(string)($creatorSellerAccount['registered_middle_name']??''),(string)($creatorSellerAccount['registered_last_name']??''),(string)($creatorSellerAccount['registered_suffix']??'')],static fn($part)=>trim($part)!=='')));
 ?>
+<style>
+.creator-seller-products-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.creator-seller-products-count{color:#d7b5c0;font:600 11px Ubuntu,sans-serif;border:1px solid rgba(208,139,158,.25);background:rgba(125,45,67,.12);padding:7px 11px;border-radius:999px;white-space:nowrap}
+.creator-seller-products-panel{min-width:0;padding:16px;border:1px solid rgba(232,190,200,.16);border-radius:13px;background:linear-gradient(145deg,rgba(38,25,32,.92),rgba(19,15,19,.96));box-shadow:0 14px 35px rgba(0,0,0,.2)}
+.creator-seller-products-controls{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:14px;color:#d9cbd0;font:11px Ubuntu,sans-serif}
+.creator-seller-products-controls label{display:flex;align-items:center;gap:8px}
+.creator-seller-products-controls label:first-child{flex:1;max-width:360px}
+.creator-seller-products-controls input,.creator-seller-products-controls select{box-sizing:border-box;min-height:36px;padding:7px 10px;border:1px solid rgba(208,139,158,.24);border-radius:8px;background:#171115;color:#f5e9ed;font:12px Ubuntu,sans-serif}
+.creator-seller-products-controls input{width:100%;min-width:180px}
+.creator-seller-products-controls select{width:76px}
+.creator-seller-products-table-wrap{width:100%;overflow-x:auto}
+.creator-seller-products-table{width:100%;min-width:880px;border-collapse:collapse;table-layout:fixed;color:#f2e8ec;font:11px Ubuntu,sans-serif}
+.creator-seller-products-table th{padding:10px 8px;text-align:left;color:#f0c4cf;background:rgba(125,45,67,.2);border-bottom:1px solid rgba(208,139,158,.25);font-size:10px}
+.creator-seller-products-table td{padding:10px 8px;vertical-align:middle;border-bottom:1px solid rgba(232,190,200,.1);overflow-wrap:anywhere}
+.creator-seller-products-table th:nth-child(1){width:11%}.creator-seller-products-table th:nth-child(2){width:11%}.creator-seller-products-table th:nth-child(3){width:17%}.creator-seller-products-table th:nth-child(4){width:6%}.creator-seller-products-table th:nth-child(5){width:9%}.creator-seller-products-table th:nth-child(6){width:21%}.creator-seller-products-table th:nth-child(7){width:9%}.creator-seller-products-table th:nth-child(8){width:8%}.creator-seller-products-table th:nth-child(9){width:8%}
+.creator-seller-products-table td small{display:block;margin-top:4px;color:#bdaeb4;font-size:9px;line-height:1.45}
+.creator-seller-product-name{display:flex;align-items:center;gap:8px}.creator-seller-product-name img{width:44px;height:44px;flex:0 0 44px;object-fit:cover;border-radius:7px;border:1px solid rgba(255,255,255,.12)}
+.creator-seller-product-taxes small{margin:0 0 2px}
+.creator-seller-product-status{display:inline-flex;padding:5px 8px;border-radius:999px;font-size:9px;font-weight:700;background:rgba(35,134,79,.18);color:#a8e6c0;border:1px solid rgba(35,134,79,.35)}
+.creator-seller-product-status.status-draft{background:rgba(181,154,36,.15);color:#f0d88a;border-color:rgba(181,154,36,.35)}
+.creator-seller-product-status.status-discontinued{background:rgba(145,145,145,.15);color:#d0c8cc;border-color:rgba(145,145,145,.3)}
+.creator-seller-product-view{position:relative}.creator-seller-product-view summary{list-style:none;cursor:pointer;display:inline-flex;justify-content:center;min-width:48px;padding:7px 12px;border:1px solid rgba(208,139,158,.38);border-radius:999px;background:rgba(125,45,67,.16);color:#f0c4cf;font:600 10px Ubuntu,sans-serif}.creator-seller-product-view summary::-webkit-details-marker{display:none}
+.creator-seller-product-view>div{position:absolute;right:0;top:calc(100% + 7px);z-index:12;width:min(300px,75vw);padding:13px;border:1px solid rgba(208,139,158,.28);border-radius:10px;background:#21171d;box-shadow:0 12px 28px rgba(0,0,0,.45)}.creator-seller-product-view p{margin:7px 0;color:#d5c7cd;font-size:10px;line-height:1.5}
+.creator-seller-products-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;color:#bdaeb4;font:11px Ubuntu,sans-serif}
+.creator-seller-products-pagination>div{display:flex;align-items:center;gap:5px}.creator-seller-products-pagination button{padding:7px 10px;border:1px solid rgba(208,139,158,.25);border-radius:7px;background:#21171d;color:#f0c4cf;font:10px Ubuntu,sans-serif;cursor:pointer}.creator-seller-products-pagination button:disabled{opacity:.4;cursor:not-allowed}.creator-seller-products-pagination #creator-seller-products-page-numbers{display:flex;gap:4px}.creator-seller-products-pagination #creator-seller-products-page-numbers button.is-active{background:linear-gradient(135deg,#8f243b,#bd344b);border-color:#d45a70;color:white}
+.creator-seller-products-table tr[hidden]{display:none!important}
+@media(max-width:680px){.creator-seller-products-controls,.creator-seller-products-pagination{align-items:stretch;flex-direction:column}.creator-seller-products-controls label:first-child{max-width:none}.creator-seller-products-pagination>div{justify-content:flex-start;flex-wrap:wrap}.creator-seller-products-heading{align-items:flex-start}}
+</style>
 <section class="creator-seller-workspace" id="my-seller-page">
  <div class="creator-seller-workspace-heading"><div><div class="eyebrow">Seller workspace</div><h2>My Seller Page</h2><p class="muted">Manage your shop, orders, products, marketing, finances, and customer service.</p></div></div>
  <div class="creator-seller-workspace-layout">
@@ -716,6 +758,50 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
      </form>
     </div>
    </div>
+   <?php elseif($sellerSection==='my-products'): ?>
+   <div class="creator-seller-content-heading creator-seller-products-heading">
+    <div><div class="eyebrow">Products</div><h3>My Products</h3><p class="muted">Master Catalog of products assigned to your Seller Account.</p></div>
+    <span class="creator-seller-products-count"><?=count($creatorMarketplaceProducts)?> products</span>
+   </div>
+   <section class="creator-seller-products-panel">
+    <?php if(!$creatorMarketplaceProducts): ?>
+     <div class="creator-seller-empty-state"><span aria-hidden="true">✧</span><strong>No products yet</strong><p>Products assigned to your Seller Account will appear in your My Products catalog.</p></div>
+    <?php else: ?>
+     <div class="creator-seller-products-controls">
+      <label>Filter products<input type="search" id="creator-seller-products-filter" placeholder="Search product details..." aria-label="Search your products"></label>
+      <label>Show<select id="creator-seller-products-page-size" aria-label="Products per page"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select> entries</label>
+     </div>
+     <div class="creator-seller-products-table-wrap">
+      <table class="creator-seller-products-table">
+       <thead><tr><th>Product Code / Barcode</th><th>Category</th><th>Product Name</th><th>UOM</th><th>Retail Price</th><th>All Taxes / Discounts</th><th>Selling Price</th><th>Status</th><th>Actions</th></tr></thead>
+       <tbody id="creator-seller-products-tbody">
+       <?php foreach($creatorMarketplaceProducts as $product): ?>
+        <tr data-search="<?=e(strtolower(implode(' ',[(string)($product['product_code']??''),(string)($product['barcode_value']??''),(string)($product['category_name']??''),(string)($product['subcategory_name']??''),(string)$product['product_name'],(string)($product['brand']??''),(string)($product['model']??''),(string)($product['description']??'') ])))?>">
+         <td><strong><?=e((string)($product['product_code']??'—'))?></strong><?php if(!empty($product['barcode_value'])): ?><small>Barcode: <?=e((string)$product['barcode_value'])?></small><?php endif; ?></td>
+         <td><?=e((string)($product['category_name']??'Uncategorized'))?><?php if(!empty($product['subcategory_name'])): ?><small><?=e((string)$product['subcategory_name'])?></small><?php endif; ?></td>
+         <td class="creator-seller-product-name"><?php if(!empty($product['primary_photo']??$product['photo_path'])): ?><img src="<?=e((string)($product['primary_photo']??$product['photo_path']))?>" alt="" loading="lazy"><?php endif; ?><span><strong><?=e((string)$product['product_name'])?></strong><small><?=e(trim((string)($product['brand']??'').' '.(string)($product['model']??'')))?></small></span></td>
+         <td><?=e((string)($product['uom']??'—'))?></td>
+         <td>₱<?=number_format((float)($product['retail_price']??0),2)?></td>
+         <td class="creator-seller-product-taxes">
+          <small>Value-Added Tax: <?=number_format((float)($product['vat_rate']??0)*100,2)?>%</small>
+          <small>Percentage Tax: <?=number_format((float)($product['percentage_tax_rate']??0)*100,2)?>%</small>
+          <small>Income Tax: <?=number_format((float)($product['income_tax_rate']??0)*100,2)?>%</small>
+          <small>Withholding Tax: <?=number_format((float)($product['withholding_tax_rate']??0)*100,2)?>%</small>
+          <small>Other Taxes: <?=number_format((float)($product['other_tax_rate']??0)*100,2)?>%</small>
+          <small><b>Discount Type:</b> <?php $dt=(string)($product['discount_type']??'none'); echo e($dt==='percent'?'Percentage (%)':($dt==='fixed'?'Fixed Peso (₱)':'No Discount')); ?></small>
+          <small><b>Discount Amount:</b> <?php if($dt==='percent'): ?><?=number_format((float)($product['discount_value']??0)*100,2)?>%<?php elseif($dt==='fixed'): ?>₱<?=number_format((float)($product['discount_value']??0),2)?><?php else: ?>—<?php endif; ?></small>
+         </td>
+         <td><strong>₱<?=number_format((float)($product['selling_price']??0),2)?></strong></td>
+         <td><span class="creator-seller-product-status status-<?=e(strtolower((string)($product['product_status']??'active')))?>"><?=e((string)($product['product_status']??'Active'))?></span></td>
+         <td><details class="creator-seller-product-view"><summary>View</summary><div><strong><?=e((string)$product['product_name'])?></strong><p><?=e((string)($product['description']??'—'))?></p><p>Product ID: <?=e((string)($product['product_code']??''))?></p><p>Category: <?=e((string)($product['category_name']??'Uncategorized'))?><?php if(!empty($product['subcategory_name'])): ?> / <?=e((string)$product['subcategory_name'])?><?php endif; ?></p><p>Brand: <?=e((string)($product['brand']??'—'))?> · Model: <?=e((string)($product['model']??'—'))?></p><p>UOM: <?=e((string)($product['uom']??'—'))?> · Retail: ₱<?=number_format((float)($product['retail_price']??0),2)?> · Selling: ₱<?=number_format((float)($product['selling_price']??0),2)?></p><p>Available Stock: <?=number_format(max(0,(float)($product['available_stock']??0)),0)?></p></div></details></td>
+        </tr>
+       <?php endforeach; ?>
+       </tbody>
+      </table>
+     </div>
+     <div class="creator-seller-products-pagination"><span id="creator-seller-products-page-info" aria-live="polite"></span><div><button type="button" id="creator-seller-products-first">First</button><button type="button" id="creator-seller-products-prev">Previous</button><span id="creator-seller-products-page-numbers"></span><button type="button" id="creator-seller-products-next">Next</button><button type="button" id="creator-seller-products-last">Last</button></div></div>
+    <?php endif; ?>
+   </section>
    <?php else: $sellerSectionInfo=$sellerSections[$sellerSection]; ?>
    <div class="creator-seller-content-heading"><div><div class="eyebrow"><?=e($sellerSectionInfo['group'])?></div><h3><?=e($sellerSectionInfo['label'])?></h3><p class="muted"><?=e($sellerSectionInfo['description'])?></p></div></div>
    <div class="creator-seller-empty-state"><span aria-hidden="true">✧</span><strong><?=e($sellerSectionInfo['label'])?></strong><p>This section is ready in your Seller workspace. Its management tools and records can be added here.</p></div>
@@ -726,6 +812,29 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 <?php endif; ?>
 <script>
 (function(){
+ const tbody=document.getElementById('creator-seller-products-tbody');
+ if(tbody){
+  const rows=Array.from(tbody.querySelectorAll('tr'));
+  const filter=document.getElementById('creator-seller-products-filter');
+  const size=document.getElementById('creator-seller-products-page-size');
+  const info=document.getElementById('creator-seller-products-page-info');
+  const numbers=document.getElementById('creator-seller-products-page-numbers');
+  const buttons=['first','prev','next','last'].map(key=>document.getElementById('creator-seller-products-'+key));
+  let page=1;
+  const filtered=()=>{const term=(filter?.value||'').trim().toLowerCase();return rows.filter(row=>!term||(row.dataset.search||'').includes(term));};
+  const render=()=>{
+   const matches=filtered(),perPage=Math.max(1,Number(size?.value||10)),pages=Math.max(1,Math.ceil(matches.length/perPage));
+   page=Math.min(page,pages);rows.forEach(row=>row.hidden=true);
+   matches.slice((page-1)*perPage,page*perPage).forEach(row=>row.hidden=false);
+   const start=matches.length?(page-1)*perPage+1:0,end=Math.min(page*perPage,matches.length);
+   if(info)info.textContent='Showing '+start+' to '+end+' of '+matches.length+' entries';
+   if(numbers){numbers.textContent='';for(let n=1;n<=pages;n++){if(pages>7&&n>2&&n<pages-1&&Math.abs(n-page)>1){if(n===3||n===pages-2){const gap=document.createElement('span');gap.textContent='…';numbers.append(gap);}continue;}const b=document.createElement('button');b.type='button';b.textContent=String(n);b.className=n===page?'is-active':'';b.addEventListener('click',()=>{page=n;render();});numbers.append(b);}}
+   buttons.forEach((b,i)=>{if(b)b.disabled=[page===1,page===1,page===pages,page===pages][i];});
+  };
+  filter?.addEventListener('input',()=>{page=1;render();});size?.addEventListener('change',()=>{page=1;render();});
+  buttons.forEach((b,i)=>b?.addEventListener('click',()=>{const pages=Math.max(1,Math.ceil(filtered().length/Math.max(1,Number(size?.value||10))));page=[1,Math.max(1,page-1),Math.min(pages,page+1),pages][i];render();}));
+  render();
+ }
  const modal=document.getElementById('creator-seller-edit-modal');
  const dialog=modal?.querySelector('.creator-seller-edit-dialog');
  const open=document.querySelector('[data-open-seller-info-edit]');
