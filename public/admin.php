@@ -2457,9 +2457,10 @@ body:has(.admin-shell),body:has(.admin-shell) *{
   <td class="user-select-cell"><input type="checkbox" class="user-select" name="selected_users[]" value="<?=(int)$u['id']?>" form="bulk-users" aria-label="Select <?=e($displayName)?>"></td>
   <td><strong class="user-full-name"><?=e($displayName)?></strong><span class="user-subdetails">Nickname: <?=e($u['nickname'] ?? '—')?> · Birthdate: <?=e(adminDateLabel((string)($u['birthdate'] ?? '')))?> · Birthplace: <?=e($u['birthplace'] ?? '—')?> · Contact: <?=e($u['mobile_no'] ?? '—')?></span></td>
   <td><?=e($u['email'])?></td><td class="credential-cell"><?=nl2br(e($u['credential_notes'] ?? '—'))?></td><td><span><?=e(adminDateLabel((string)($u['created_at'] ?? '')))?></span><span class="user-subdetails"><?=e(adminTimeLabel((string)($u['created_at'] ?? '')))?></span></td><td><span><?=e(adminDateLabel((string)($u['updated_at'] ?? '')))?></span><span class="user-subdetails"><?=e(adminTimeLabel((string)($u['updated_at'] ?? '')))?></span></td>
-  <td><?php if (empty($u['email_verified_at'])): ?><span class="pending-email-verification">Pending Email Verification</span><?php else: ?><form method="post" class="user-actions"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="id" value="<?=(int)$u['id']?>"><input type="hidden" name="next_status" value="<?=$active?'suspended':'approved'?>"><button class="user-toggle<?=$active?'':' inactive'?>" name="action" value="toggle_user_status" type="submit" role="switch" aria-checked="<?=$active?'true':'false'?>" aria-label="Account status: <?=$active?'Active':'Inactive'?>"><span class="toggle-knob" aria-hidden="true"></span><span><?=$active?'Active':'Inactive'?></span></button></form><?php endif; ?></td>
+  <td><?php if (empty($u['email_verified_at'])): ?><span class="pending-email-verification">Pending Email Verification</span><?php else: ?><div class="user-actions"><button class="user-toggle<?=$active?'':' inactive'?>" type="button" data-user-account-id="<?=(int)$u['id']?>" data-next-status="<?=$active?'suspended':'approved'?>" role="switch" aria-checked="<?=$active?'true':'false'?>" aria-label="Account status: <?=$active?'Active':'Inactive'?>"><span class="toggle-knob" aria-hidden="true"></span><span><?=$active?'Active':'Inactive'?></span></button></div><?php endif; ?></td>
   </tr><?php endforeach;?>
   <?php if(!$managedUsers):?><tr><td colspan="7">No user accounts found.</td></tr><?php endif;?></tbody></table></div><div class="content-manager-pagination content-manager-gallery-pagination users-pagination"><span class="muted" id="users-page-info-bottom" aria-live="polite"></span><div class="gallery-page-controls"><button type="button" class="btn light" id="users-first-bottom" aria-label="First page">First</button><button type="button" class="btn light" id="users-prev-bottom">Previous</button><span id="users-page-numbers-bottom" class="gallery-page-numbers" aria-label="Page numbers"></span><button type="button" class="btn light" id="users-next-bottom">Next</button><button type="button" class="btn light" id="users-last-bottom" aria-label="Last page">Last</button></div></div></form></section>
+  <form method="post" id="user-account-status-form" hidden><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="toggle_user_status"><input type="hidden" name="id" value=""><input type="hidden" name="next_status" value=""></form>
   <div class="account-status-modal users-delete-confirm-modal" id="users-delete-confirm-modal" hidden><div class="account-status-modal-card" role="dialog" aria-modal="true" aria-labelledby="users-delete-confirm-title"><div class="account-status-modal-icon" aria-hidden="true">!</div><h2 id="users-delete-confirm-title">Delete Selected Account/s?</h2><p>Are you sure you want to delete the selected account/s?</p><p><strong>Total Accounts: <span id="users-delete-confirm-count">0</span></strong></p><div class="users-delete-modal-actions"><button type="button" class="btn light" id="users-delete-cancel">Cancel</button><button type="button" class="btn bulk-delete" id="users-delete-confirm">Delete</button></div></div></div>
   <?php if(isset($deletedUserCount) && $deletedUserCount > 0): ?><div class="account-status-modal users-delete-success-modal" id="users-delete-success-modal" role="dialog" aria-modal="true" aria-labelledby="users-delete-success-title"><div class="account-status-modal-card"><div class="account-status-modal-icon" aria-hidden="true">✓</div><h2 id="users-delete-success-title"><?=e($message)?></h2><button type="button" class="btn" id="users-delete-success-close">OK</button></div></div><?php endif; ?>
 <style>
@@ -6254,6 +6255,15 @@ $megaPreviewPanels = (array)($sectionsSettings['mega_menu']['panels'] ?? []);
 })();
 
 (()=>{['account-status-modal','banner-settings-success-modal','slideshow-settings-success-modal','header-settings-success-modal','footer-settings-success-modal','footer-validation-modal'].forEach(id=>{const modal=document.getElementById(id);if(!modal)return;const closeButton=modal.querySelector('button');const close=()=>modal.remove();closeButton?.addEventListener('click',close);modal.addEventListener('click',event=>{if(event.target===modal)close();});document.addEventListener('keydown',event=>{if(event.key==='Escape')close();});closeButton?.focus();});})();
+document.addEventListener('click',event=>{
+  const toggle=event.target instanceof Element?event.target.closest('.users-table [data-user-account-id]'):null;
+  if(!toggle)return;
+  const form=document.getElementById('user-account-status-form');
+  if(!form)return;
+  form.querySelector('[name="id"]').value=toggle.dataset.userAccountId||'';
+  form.querySelector('[name="next_status"]').value=toggle.dataset.nextStatus||'';
+  HTMLFormElement.prototype.submit.call(form);
+});
 </script>
 </main></div><script>
 
@@ -6754,4 +6764,113 @@ document.addEventListener('click',event=>{
   });
 })();
 </script>
+
+<style id="admin-rectangular-page-management-buttons">
+/* Administrator action buttons use a consistent rectangular shape. */
+.admin-main .btn,.content-manager .btn{border-radius:8px!important}
+#pm-panel-header .header-settings-actions button[type="submit"],
+#pm-panel-footer .header-settings-actions button[type="submit"]{background:#1769d2!important;border:1px solid #4388e8!important;color:#fff!important;border-radius:8px!important}
+#header-settings-success-modal button#header-settings-success-close,
+#footer-settings-success-modal button#footer-settings-success-close,
+#header-settings-success-modal .btn,#footer-settings-success-modal .btn,
+#header-settings-success-modal button,#footer-settings-success-modal button{background:#1769d2!important;border:1px solid #4388e8!important;color:#fff!important;border-radius:8px!important}
+#pm-panel-footer .add-footer-link{background:#198754!important;border:1px solid #2eaa70!important;color:#fff!important;border-radius:8px!important}
+#pm-panel-footer .create-footer-page{background:#1769d2!important;border:1px solid #4388e8!important;color:#fff!important;border-radius:8px!important}
+#pm-panel-footer .remove-footer-link{background:#c62838!important;border:1px solid #e34b59!important;color:#fff!important;border-radius:8px!important}
+#cl-add-category{background:#198754!important;border:1px solid #2eaa70!important;color:#fff!important;border-radius:8px!important}
+#cl-add-subcategory{background:#1769d2!important;border:1px solid #4388e8!important;color:#fff!important;border-radius:8px!important}
+#cl-category-form button[type="submit"],#cl-subcategory-form button[type="submit"]{background:#198754!important;border:1px solid #2eaa70!important;color:#fff!important;border-radius:8px!important}
+</style>
+
+<style id="admin-page-management-button-theme-v2">
+/* Consistent rectangular Administrator controls with animated hover feedback. */
+.admin-main button,.admin-main .btn,.admin-main input[type=button],.admin-main input[type=submit],
+.account-status-modal button,.gallery-modal-backdrop button,.forum-thread-modal button,
+.forum-delete-modal button,.content-manager-modal button,.content-manager .btn,
+#mega-panel-modal button {
+  border-radius:8px!important;
+  transition:background-color .22s ease,background .22s ease,border-color .22s ease,filter .22s ease,box-shadow .22s ease!important;
+}
+.admin-main button:hover:not(:disabled),.admin-main .btn:hover:not(:disabled),
+.account-status-modal button:hover:not(:disabled),.gallery-modal-backdrop button:hover:not(:disabled),
+.forum-thread-modal button:hover:not(:disabled),.forum-delete-modal button:hover:not(:disabled),
+.content-manager-modal button:hover:not(:disabled),.content-manager .btn:hover:not(:disabled),
+#mega-panel-modal button:hover:not(:disabled) {filter:brightness(.86);}
+
+/* Light-blue primary actions. */
+#pm-panel-header .header-settings-actions button[type=submit],
+#pm-panel-footer .header-settings-actions button[type=submit],
+#header-settings-success-modal button,#footer-settings-success-modal button,
+#banner-settings-success-close,#slideshow-settings-success-close,
+#pm-panel-sections .section-save-button,
+#slideshow-upload-modal #gallery-upload-submit,
+#slideshow-upload-modal button[type=submit],
+#slideshow-photo-edit-modal button[type=submit],
+#mega-panel-create,#mega-menu-settings-success-ok,
+#mega-panel-created-success-ok,#mega-panel-edit-success-ok,
+#forum-thread-modal .forum-thread-form-footer button[type=submit],
+#forum-delete-confirm-modal button[type=submit],
+#forum-settings-success-modal button {
+ background:#add8e6!important;border:1px solid #83bfd2!important;color:#142b35!important;border-radius:8px!important;
+}
+#slideshow-photo-edit-modal button[type=submit],
+#slideshow-upload-modal button[type=submit],
+#mega-panel-create,
+#forum-thread-modal .forum-thread-form-footer button[type=submit] {background:#add8e6!important;color:#142b35!important}
+
+/* Light-green add/save actions. */
+#slideshow-upload-photos,#add-mega-panel,#forum-open-thread-modal,
+#managed-add-article-toggle,#cl-add-category,#pm-panel-footer .add-footer-link,
+#pm-panel-footer .add-explore-link,#pm-panel-footer .add-discover-link,
+#managed-article-form-panel button[type=submit],
+.content-manager-form button[type=submit] {
+ background:#90ee90!important;border:1px solid #66c966!important;color:#17351b!important;border-radius:8px!important;
+}
+#slideshow-upload-photos:hover:not(:disabled),#add-mega-panel:hover:not(:disabled),
+#forum-open-thread-modal:hover:not(:disabled) {filter:brightness(.86)}
+
+/* Blue secondary navigation and edit controls. */
+#cl-add-subcategory,#pm-panel-footer .create-footer-page,
+#pm-panel-sections .slideshow-edit-photo,
+#forum-post-table a[href*="edit_thread"],#forum-post-table a[href*="edit"],
+#pm-panel-sections a[href*="edit_panel"],#pm-panel-sections button[data-action*=edit] {
+ background:#add8e6!important;border:1px solid #83bfd2!important;color:#142b35!important;border-radius:8px!important;
+}
+#pm-panel-sections .slideshow-edit-photo:hover:not(:disabled),
+#forum-post-table a[href*="edit_thread"]:hover {filter:brightness(.86)}
+
+/* Red destructive actions, disabled state remains visibly unavailable. */
+#pm-panel-footer .remove-footer-link,
+#slideshow-delete-selected,#forum-delete-selected,#forum-delete-confirm,
+#managed-article-delete-selected,#managed-category-delete-selected,
+#mega-panel-delete-confirm,.content-manager-delete-selected {
+ background:#dc3545!important;border:1px solid #bd2938!important;color:#fff!important;border-radius:8px!important;
+}
+#slideshow-delete-selected:disabled,#forum-delete-selected:disabled,
+#managed-article-delete-selected:disabled,#managed-category-delete-selected:disabled,
+#mega-panel-delete-selected:disabled,.content-manager-delete-selected:disabled,
+#slideshow-delete-selected[aria-disabled=true],#forum-delete-selected[aria-disabled=true] {
+ background:#51494b!important;border-color:#665d60!important;color:#bdb4b6!important;
+ opacity:.58!important;cursor:not-allowed!important;pointer-events:none!important;filter:none!important;
+}
+
+/* Modal cancel buttons keep their existing color; all modal actions are rectangular. */
+#slideshow-upload-cancel,#slideshow-edit-cancel,#forum-cancel-thread,
+#mega-panel-cancel,#forum-thread-modal .forum-thread-form-footer a.btn,
+#slideshow-upload-modal .btn.light,#slideshow-photo-edit-modal .btn.light,
+#mega-panel-modal .btn.light {border-radius:8px!important}
+
+/* Every page control in these management panels is rectangular. */
+#pm-panel-sections [id*="first"],#pm-panel-sections [id*="prev"],
+#pm-panel-sections [id*="next"],#pm-panel-sections [id*="last"],
+#pm-panel-sections [class*="page-number"] button,
+#pm-panel-sections [class*="pagination"] button,
+#pm-panel-sections [class*="pagination"] a,
+#forum-panel-view [id*="first"],#forum-panel-view [id*="prev"],
+#forum-panel-view [id*="next"],#forum-panel-view [id*="last"],
+.forum-inline-page-buttons button,.forum-inline-page-numbers button,
+.content-manager [class*="pagination"] button,
+.content-manager [class*="pagination"] a,
+.content-manager .content-manager-pagination button {border-radius:8px!important}
+</style>
 </body></html>
