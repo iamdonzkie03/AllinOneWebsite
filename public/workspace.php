@@ -1278,7 +1278,7 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
    <label class="wide">Product / Variation<input id="ci-product" readonly></label>
    <label class="wide">Batch No. / Lot No. *<input name="batch_number" id="ci-batch" required maxlength="100" placeholder="Enter batch/lot number"></label>
    <label id="ci-qty-label">Quantity to Add *<input type="text" inputmode="decimal" name="quantity_to_add" id="ci-qty" required value=""></label>
-   <label>Storage Location<input type="text" name="storage_location" id="ci-location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03"></label><label id="ci-sold-label" hidden>Sold<input type="text" id="ci-sold-edit" value=""></label>
+   <label>Storage Location<input type="text" name="storage_location" id="ci-location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03"></label><label id="ci-sold-label" hidden>Sold<input type="text" name="sold" id="ci-sold-edit" value=""></label>
    <label>Current Stock on Hand<input type="text" id="ci-current-stock" readonly value="0.00"></label>
    <label>Stock Value<input type="text" id="ci-stock-value" readonly value=""></label>
    <fieldset class="wide creator-inventory-formula-fieldset"><legend>A. Safety Stock Level</legend>
