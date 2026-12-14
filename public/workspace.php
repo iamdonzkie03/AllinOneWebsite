@@ -325,6 +325,7 @@ $creatorMarketplaceProducts=[];
 if ($creatorSellerAccount && $creatorSellerStatus==='Active') {
     $sellerProductsStmt=$pdo->prepare("SELECT p.*,c.name AS category_name,sc.name AS subcategory_name,
         (SELECT pp.photo_path FROM marketplace_product_photos pp WHERE pp.product_id=p.id ORDER BY pp.sort_order ASC,pp.id ASC LIMIT 1) AS primary_photo,
+        (SELECT pv.photo_path FROM marketplace_product_variations pv WHERE pv.product_id=p.id AND COALESCE(pv.photo_path,'')<>'' ORDER BY pv.sort_order ASC,pv.id ASC LIMIT 1) AS variation_photo,
         (SELECT COALESCE(SUM(i.stock_on_hand-i.sold),0) FROM marketplace_inventory i WHERE i.product_id=p.id) AS available_stock,
         EXISTS(SELECT 1 FROM marketplace_inventory i WHERE i.product_id=p.id) AS has_inventory
         FROM marketplace_products p
@@ -789,6 +790,12 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 .creator-seller-products-table tr[hidden]{display:none!important}
 @media(max-width:680px){.creator-seller-products-controls,.creator-seller-products-pagination{align-items:stretch;flex-direction:column}.creator-seller-products-controls label:first-child{max-width:none}.creator-seller-products-pagination>div{justify-content:flex-start;flex-wrap:wrap}.creator-seller-products-heading{align-items:flex-start}}
 
+/* Stack the variation image above the product identity details in each record. */
+.creator-seller-products-table .creator-seller-product-name{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:7px;text-align:left}
+.creator-seller-products-table .creator-seller-product-variation-photo{display:block;width:76px;height:76px;max-width:100%;flex:0 0 auto;object-fit:contain;object-position:center;border:1px solid rgba(255,255,255,.14);border-radius:7px;background:#fff}
+.creator-seller-products-table .creator-seller-product-name-details{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;width:100%}
+.creator-seller-products-table .creator-seller-product-name-details strong{display:block;line-height:1.4}
+.creator-seller-products-table .creator-seller-product-name-details small{display:block;margin:0;line-height:1.35}
 /* Keep every seller product record cell directly aligned with its matching column header. */
 .creator-seller-products-table{width:100%;min-width:1180px;table-layout:fixed;border-collapse:collapse}
 .creator-seller-products-table th,
@@ -940,7 +947,7 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
          <td class="creator-seller-product-select-cell"><input type="checkbox" class="creator-seller-product-select" name="selected_products[]" value="<?=(int)$product['id']?>" aria-label="Select <?=e($product['product_name'])?>"></td>
          <td class="creator-seller-product-code"><strong><?=e((string)($product['product_code']??''))?></strong><?php if(!empty($product['barcode_value'])): ?><small>Barcode: <?=e((string)$product['barcode_value'])?></small><div class="marketplace-barcode-sticker"><svg class="marketplace-generated-barcode marketplace-master-catalog-barcode" data-barcode-value="<?=e((string)$product['barcode_value'])?>" role="img" aria-label="Barcode for <?=e((string)$product['product_name'])?>"></svg></div><?php else: ?><small>Barcode not available</small><?php endif; ?></td>
          <td><?=e((string)($product['category_name']??'Uncategorized'))?><?php if(!empty($product['subcategory_name'])): ?><small><?=e((string)($product['subcategory_name']??''))?></small><?php endif; ?></td>
-         <td class="creator-seller-product-name"><?php if(!empty($product['primary_photo']??$product['photo_path'])): ?><img src="<?=e((string)($product['primary_photo']??$product['photo_path']))?>" alt="" loading="lazy"><?php endif; ?><span><strong><?=e((string)$product['product_name'])?></strong><small><?=e(trim((string)($product['brand']??'').' '.(string)($product['model']??'')))?></small></span></td>
+         <td class="creator-seller-product-name"><?php $sellerProductDisplayPhoto=(string)($product['variation_photo']??'');if($sellerProductDisplayPhoto==='')$sellerProductDisplayPhoto=(string)($product['primary_photo']??$product['photo_path']??'');if($sellerProductDisplayPhoto!==''): ?><img class="creator-seller-product-variation-photo" src="<?=e($sellerProductDisplayPhoto)?>" alt="Variation photo for <?=e((string)$product['product_name'])?>" loading="lazy"><?php endif; ?><span class="creator-seller-product-name-details"><strong><?=e((string)$product['product_name'])?></strong><small>Brand: <?=e(trim((string)($product['brand']??''))?:'—')?></small><small>Model: <?=e(trim((string)($product['model']??''))?:'—')?></small></span></td>
          <td><?=e((string)($product['uom']??'—'))?></td><td>₱<?=number_format((float)($product['retail_price']??0),2)?></td>
          <td class="creator-seller-product-taxes"><small>Value-Added Tax: <?=number_format((float)($product['vat_rate']??0)*100,2)?>%</small><small>Percentage Tax: <?=number_format((float)($product['percentage_tax_rate']??0)*100,2)?>%</small><small>Income Tax: <?=number_format((float)($product['income_tax_rate']??0)*100,2)?>%</small><small>Withholding Tax: <?=number_format((float)($product['withholding_tax_rate']??0)*100,2)?>%</small><small>Other Taxes: <?=number_format((float)($product['other_tax_rate']??0)*100,2)?>%</small><small><b>Discount Type:</b> <?php $dt=(string)($product['discount_type']??'none'); echo e($dt==='percent'?'Percentage (%)':($dt==='fixed'?'Fixed Peso (₱)':'No Discount')); ?></small><small><b>Discount Amount:</b> <?php if($dt==='percent'): ?><?=number_format((float)($product['discount_value']??0),2)?>%<?php elseif($dt==='fixed'): ?>₱<?=number_format((float)($product['discount_value']??0),2)?><?php else: ?>—<?php endif; ?></small></td>
          <td><strong>₱<?=number_format((float)($product['selling_price']??0),2)?></strong></td>
