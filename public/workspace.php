@@ -289,9 +289,34 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && in_array((string)($_POST['action']??'
             if($mainFiles&&isset($mainFiles['name'])&&is_array($mainFiles['name']))foreach($mainFiles['name'] as $idx=>$original){if(trim((string)$original)==='')continue;$file=['name'=>$original,'tmp_name'=>$mainFiles['tmp_name'][$idx]??'','size'=>$mainFiles['size'][$idx]??0,'error'=>$mainFiles['error'][$idx]??UPLOAD_ERR_NO_FILE];if(($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK||(int)$file['size']>5*1024*1024)throw new RuntimeException('Each photo must be no larger than 5 MB.');$mime=(new finfo(FILEINFO_MIME_TYPE))->file((string)$file['tmp_name']);if(!isset($allowedMime[$mime]))throw new RuntimeException('Photos must be JPG, JPEG, PNG, WEBP, or AVIF.');$photoList[]=['file'=>$file,'ext'=>$allowedMime[$mime]];}
             $removedMainPaths=array_values(array_filter(explode('|',(string)($_POST['removed_main_photos']??'')),static fn($v)=>$v!==''));
             $currentPhotoStmt=$pdo->prepare('SELECT photo_path FROM marketplace_product_photos WHERE product_id=? ORDER BY sort_order ASC,id ASC');$currentPhotoStmt->execute([$productId]);$currentMainPaths=array_map('strval',$currentPhotoStmt->fetchAll(PDO::FETCH_COLUMN));if(!$currentMainPaths&&!empty($existing['photo_path']))$currentMainPaths[]=(string)$existing['photo_path'];
-            $removedMainPaths=array_values(array_intersect($removedMainPaths,$currentMainPaths));$keptMainPaths=array_values(array_filter($currentMainPaths,static fn($path)=>!in_array($path,$removedMainPaths,true)));$availablePhotoSlots=max(0,5-count($keptMainPaths));
+            $removedMainPaths=array_values(array_intersect($removedMainPaths,$currentMainPaths));
+            // Selecting any new main photo means replace the product's complete Main Photos set.
+            // A removal-only edit continues to retain every photo not explicitly removed.
+            $replaceMainPhotos=count($photoList)>0;
+            $keptMainPaths=$replaceMainPhotos?[]:array_values(array_filter($currentMainPaths,static fn($path)=>!in_array($path,$removedMainPaths,true)));
+            $availablePhotoSlots=$replaceMainPhotos?5:max(0,5-count($keptMainPaths));
             if(count($photoList)>$availablePhotoSlots)throw new RuntimeException('Upload up to '.$availablePhotoSlots.' New Photo(s), based on the available spaces among the 5 Main Photos. Each photo must be no larger than 5 MB.');
-            if($removedMainPaths||$photoList){$folder=__DIR__.'/products/products/users/Main Photos/'.(string)$existing['product_code'].'_'.(int)$user['id'];if(!is_dir($folder)&&!mkdir($folder,0755,true)&&!is_dir($folder))throw new RuntimeException('Unable to create the Main Photos upload folder.');$pdo->prepare('DELETE FROM marketplace_product_photos WHERE product_id=?')->execute([$productId]);$sort=0;foreach($keptMainPaths as $path)$pdo->prepare('INSERT INTO marketplace_product_photos(product_id,photo_path,sort_order) VALUES(?,?,?)')->execute([$productId,$path,$sort++]);foreach($removedMainPaths as $path){$absolute=realpath(__DIR__.'/'.$path);$root=realpath(__DIR__.'/products/products/users/Main Photos');if($root!==false&&$absolute!==false&&str_starts_with($absolute,$root.DIRECTORY_SEPARATOR)&&is_file($absolute))@unlink($absolute);}foreach($photoList as $photo){$filename='main_'.bin2hex(random_bytes(6)).'.'.$photo['ext'];$absolute=$folder.'/'.$filename;if(!move_uploaded_file($photo['file']['tmp_name'],$absolute))throw new RuntimeException('Unable to save a main product photo.');$relative='products/products/users/Main Photos/'.(string)$existing['product_code'].'_'.(int)$user['id'].'/'.$filename;$pdo->prepare('INSERT INTO marketplace_product_photos(product_id,photo_path,sort_order) VALUES(?,?,?)')->execute([$productId,$relative,$sort++]);}$firstPhoto=$pdo->prepare('SELECT photo_path FROM marketplace_product_photos WHERE product_id=? ORDER BY sort_order,id LIMIT 1');$firstPhoto->execute([$productId]);$pdo->prepare('UPDATE marketplace_products SET photo_path=? WHERE id=?')->execute([$firstPhoto->fetchColumn()?:null,$productId]);}
+            if($removedMainPaths||$photoList){
+                $folder=__DIR__.'/products/products/users/Main Photos/'.(string)$existing['product_code'].'_'.(int)$user['id'];
+                if(!is_dir($folder)&&!mkdir($folder,0755,true)&&!is_dir($folder))throw new RuntimeException('Unable to create the Main Photos upload folder.');
+                $oldFolderFiles=[];
+                if($replaceMainPhotos&&is_dir($folder)){foreach(new DirectoryIterator($folder) as $entry){if($entry->isFile()&&!$entry->isLink())$oldFolderFiles[]=$entry->getPathname();}}
+                $newPhotoRows=[];$sort=0;
+                foreach($keptMainPaths as $path)$newPhotoRows[]=$path;
+                foreach($photoList as $photo){
+                    $filename='main_'.bin2hex(random_bytes(6)).'.'.$photo['ext'];$absolute=$folder.'/'.$filename;
+                    if(!move_uploaded_file($photo['file']['tmp_name'],$absolute))throw new RuntimeException('Unable to save a main product photo.');
+                    $relative='products/products/users/Main Photos/'.(string)$existing['product_code'].'_'.(int)$user['id'].'/'.$filename;
+                    $newPhotoRows[]=$relative;
+                }
+                $pdo->prepare('DELETE FROM marketplace_product_photos WHERE product_id=?')->execute([$productId]);
+                foreach($newPhotoRows as $path)$pdo->prepare('INSERT INTO marketplace_product_photos(product_id,photo_path,sort_order) VALUES(?,?,?)')->execute([$productId,$path,$sort++]);
+                $pathsToRemove=$replaceMainPhotos?$currentMainPaths:$removedMainPaths;
+                foreach($pathsToRemove as $path){$absolute=realpath(__DIR__.'/'.$path);$root=realpath(__DIR__.'/products/products/users/Main Photos');if($root!==false&&$absolute!==false&&str_starts_with($absolute,$root.DIRECTORY_SEPARATOR)&&is_file($absolute))@unlink($absolute);}
+                foreach($oldFolderFiles as $oldFile)if(is_file($oldFile))@unlink($oldFile);
+                $firstPhoto=$pdo->prepare('SELECT photo_path FROM marketplace_product_photos WHERE product_id=? ORDER BY sort_order,id LIMIT 1');$firstPhoto->execute([$productId]);
+                $pdo->prepare('UPDATE marketplace_products SET photo_path=? WHERE id=?')->execute([$firstPhoto->fetchColumn()?:null,$productId]);
+            }
             $creatorSellerProductModalReopen=false;
             $_SESSION['creator_seller_product_updated_success']='Product successfully updated.';
             header('Location: workspace.php?page=my-seller-page&seller_section=my-products');exit;
