@@ -911,7 +911,7 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
      <div class="creator-seller-products-bulkbar"><button type="button" id="creator-seller-products-delete-selected" class="creator-seller-edit-button bulk-delete" disabled aria-disabled="true">Delete Selected</button></div>
      <div class="creator-seller-products-table-wrap">
       <table class="creator-seller-products-table">
-       <thead><tr><th class="creator-seller-product-select-cell" aria-label="Product selection"></th><th>Product Code / Barcode</th><th>Category</th><th>Product Name</th><th>UOM</th><th>Retail Price</th><th>All Taxes / Discounts</th><th>Selling Price</th><th>Status</th><th>Actions</th></tr></thead>
+       <thead><tr><th class="creator-seller-product-select-cell"><input type="checkbox" id="creator-seller-products-select-all-header" aria-label="Select all products"></th><th>Product Code / Barcode</th><th>Category</th><th>Product Name</th><th>UOM</th><th>Retail Price</th><th>All Taxes / Discounts</th><th>Selling Price</th><th>Status</th><th>Actions</th></tr></thead>
        <tbody id="creator-seller-products-tbody">
        <?php foreach($creatorMarketplaceProducts as $product): ?>
         <tr data-search="<?=e(strtolower(implode(' ',[(string)($product['product_code']??''),(string)($product['barcode_value']??''),(string)($product['category_name']??''),(string)($product['subcategory_name']??''),(string)$product['product_name'],(string)($product['brand']??''),(string)($product['model']??''),(string)($product['description']??'') ])))?>">
@@ -1051,8 +1051,10 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
  if(tbody){
   const rows=Array.from(tbody.querySelectorAll('tr'));
   const deleteButton=document.getElementById('creator-seller-products-delete-selected');
+  const selectAllHeader=document.getElementById('creator-seller-products-select-all-header');
   const checks=()=>Array.from(tbody.querySelectorAll('.creator-seller-product-select'));
-  const syncSelection=()=>{const boxes=checks(),selected=boxes.filter(box=>box.checked).length;if(deleteButton){deleteButton.disabled=selected===0;deleteButton.setAttribute('aria-disabled',selected===0?'true':'false');}boxes.forEach(box=>box.closest('tr')?.classList.toggle('is-selected',box.checked));};
+  const syncSelection=()=>{const boxes=checks(),selected=boxes.filter(box=>box.checked).length,all=boxes.length>0&&selected===boxes.length;if(selectAllHeader){selectAllHeader.checked=all;selectAllHeader.indeterminate=selected>0&&!all;}if(deleteButton){deleteButton.disabled=selected===0;deleteButton.setAttribute('aria-disabled',selected===0?'true':'false');}boxes.forEach(box=>box.closest('tr')?.classList.toggle('is-selected',box.checked));};
+  selectAllHeader?.addEventListener('change',()=>{checks().forEach(box=>box.checked=selectAllHeader.checked);syncSelection();});
   tbody.addEventListener('change',event=>{if(event.target.classList.contains('creator-seller-product-select'))syncSelection();});
   syncSelection();
   const filter=document.getElementById('creator-seller-products-filter');
