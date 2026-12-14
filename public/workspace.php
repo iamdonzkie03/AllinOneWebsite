@@ -968,6 +968,38 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 }
 .creator-seller-delete-notice-icon::first-letter{line-height:1!important}
 
+
+/* Delete success dialog: centered confirmation, checkmark, and 600px modal width. */
+.creator-seller-delete-success-modal{
+  width:min(100%,600px)!important;
+  max-width:600px!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  text-align:center!important;
+  box-sizing:border-box!important;
+}
+.creator-seller-delete-success-icon{
+  width:64px!important;height:64px!important;min-width:64px!important;
+  margin:0 auto 16px!important;padding:0!important;box-sizing:border-box!important;
+  display:grid!important;place-items:center!important;
+  border:2px solid #63d49b!important;border-radius:50%!important;
+  color:#79e3ad!important;font:400 42px/1 Arial,sans-serif!important;
+}
+.creator-seller-delete-success-modal h3{
+  width:100%!important;text-align:center!important;
+  margin:0 0 16px!important;font-size:21px!important;
+}
+.creator-seller-delete-success-modal>p{
+  width:100%!important;text-align:center!important;
+}
+.creator-seller-delete-success-modal>.marketplace-category-delete-success-ok{
+  align-self:center!important;margin:18px auto 0!important;
+}
+.creator-seller-delete-success-modal .creator-seller-delete-preview-list{
+  width:100%!important;text-align:left!important;box-sizing:border-box!important;
+}
+
 </style>
 <section class="creator-seller-workspace" id="my-seller-page">
  <div class="creator-seller-workspace-heading"><div><div class="eyebrow">Seller workspace</div><h2>My Seller Page</h2><p class="muted">Manage your shop, orders, products, marketing, finances, and customer service.</p></div></div>
@@ -1167,7 +1199,7 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 <div class="marketplace-category-delete-success-overlay creator-seller-product-success-overlay" id="creator-seller-product-success-modal" hidden><section class="marketplace-category-delete-success-card marketplace-product-created-card" role="dialog" aria-modal="true" aria-labelledby="creator-product-success-title"><div class="marketplace-category-delete-success-mark" aria-hidden="true">✓</div><h2 id="creator-product-success-title">Add Product Successful</h2><p>You have successfully added a new product.</p><div class="marketplace-product-created-details"><p>Product Name: <strong class="marketplace-product-name-highlight"><?=e((string)($creatorSellerProductAddedSuccess['product_name']??''))?></strong></p><p>Product Code: <strong class="marketplace-product-id-highlight"><?=e((string)($creatorSellerProductAddedSuccess['product_id']??''))?></strong></p><p>Barcode: <strong class="marketplace-product-id-highlight"><?=e((string)($creatorSellerProductAddedSuccess['barcode']??''))?></strong></p><svg class="marketplace-generated-barcode" data-barcode-value="<?=e((string)($creatorSellerProductAddedSuccess['barcode']??''))?>" role="img" aria-label="Barcode for <?=e((string)($creatorSellerProductAddedSuccess['product_name']??''))?>"></svg><p class="marketplace-product-barcode-caption">Barcode for <?=e((string)($creatorSellerProductAddedSuccess['product_name']??''))?></p><p>Brand/Model: <strong class="marketplace-product-brand-model-highlight"><?=e((string)($creatorSellerProductAddedSuccess['brand']??''))?></strong> / <strong class="marketplace-product-brand-model-highlight"><?=e((string)($creatorSellerProductAddedSuccess['model']??''))?></strong></p></div><a class="marketplace-category-delete-success-ok" href="workspace.php?page=my-seller-page&amp;seller_section=my-products">OK</a></section></div>
 
    <div class="creator-seller-product-modal-overlay creator-seller-delete-confirm-overlay" id="creator-seller-delete-confirm-modal" hidden><section class="creator-seller-product-modal creator-seller-delete-modal" role="dialog" aria-modal="true" aria-labelledby="creator-seller-delete-title"><div class="creator-seller-delete-notice-icon" aria-hidden="true">×</div><h3 id="creator-seller-delete-title">Delete Confirmation Notice!</h3><p id="creator-seller-delete-question">Are you sure you want to delete the selected products?</p><div class="creator-seller-delete-preview-list" id="creator-seller-delete-preview-list"></div><div class="creator-seller-product-modal-actions"><button type="button" class="btn light" id="creator-seller-delete-cancel">Cancel</button><button type="button" class="btn bulk-delete" id="creator-seller-delete-confirm">Delete</button></div></section></div>
-   <?php if($creatorSellerProductsDeletedSuccess): ?><div class="creator-seller-product-modal-overlay creator-seller-delete-success-overlay" id="creator-seller-delete-success-modal"><section class="creator-seller-product-modal creator-seller-delete-success-modal" role="dialog" aria-modal="true" aria-labelledby="creator-seller-delete-success-title"><h3 id="creator-seller-delete-success-title"><?=count($creatorSellerProductsDeletedSuccess)===1?'Delete Product Successful!':'Delete Products Successful!'?></h3><?php if(count($creatorSellerProductsDeletedSuccess)===1): $deleted=$creatorSellerProductsDeletedSuccess[0]; ?><p>The product <strong class="creator-seller-delete-highlight"><?=e($deleted['product_name'])?></strong> with product ID/Barcode <strong class="creator-seller-delete-highlight"><?=e($deleted['product_id_barcode'])?></strong> and variation of <strong class="creator-seller-delete-highlight"><?=e($deleted['variation'])?></strong> has been successfully deleted.</p><?php else: ?><p>The following products have been successfully deleted:</p><ol class="creator-seller-delete-preview-list"><?php foreach($creatorSellerProductsDeletedSuccess as $deleted): ?><li>Product Name: <strong class="creator-seller-delete-highlight"><?=e($deleted['product_name'])?></strong> / Product ID/Barcode: <strong class="creator-seller-delete-highlight"><?=e($deleted['product_id_barcode'])?></strong> / Variation: <strong class="creator-seller-delete-highlight"><?=e($deleted['variation'])?></strong></li><?php endforeach; ?></ol><?php endif; ?><a class="marketplace-category-delete-success-ok" href="workspace.php?page=my-seller-page&amp;seller_section=my-products">OK</a></section></div><?php endif; ?>
+   <?php if($creatorSellerProductsDeletedSuccess): ?><div class="creator-seller-product-modal-overlay creator-seller-delete-success-overlay" id="creator-seller-delete-success-modal"><section class="creator-seller-product-modal creator-seller-delete-success-modal" role="dialog" aria-modal="true" aria-labelledby="creator-seller-delete-success-title"><div class="creator-seller-delete-success-icon" aria-hidden="true">✓</div><h3 id="creator-seller-delete-success-title"><?=count($creatorSellerProductsDeletedSuccess)===1?'Delete Product Successful!':'Delete Products Successful!'?></h3><?php if(count($creatorSellerProductsDeletedSuccess)===1): $deleted=$creatorSellerProductsDeletedSuccess[0]; ?><p>The product <strong class="creator-seller-delete-highlight"><?=e($deleted['product_name'])?></strong> with product ID/Barcode <strong class="creator-seller-delete-highlight"><?=e($deleted['product_id_barcode'])?></strong> and variation of <strong class="creator-seller-delete-highlight"><?=e($deleted['variation'])?></strong> has been successfully deleted.</p><?php else: ?><p>The following products have been successfully deleted:</p><ol class="creator-seller-delete-preview-list"><?php foreach($creatorSellerProductsDeletedSuccess as $deleted): ?><li>Product Name: <strong class="creator-seller-delete-highlight"><?=e($deleted['product_name'])?></strong> / Product ID/Barcode: <strong class="creator-seller-delete-highlight"><?=e($deleted['product_id_barcode'])?></strong> / Variation: <strong class="creator-seller-delete-highlight"><?=e($deleted['variation'])?></strong></li><?php endforeach; ?></ol><?php endif; ?><a class="marketplace-category-delete-success-ok" href="workspace.php?page=my-seller-page&amp;seller_section=my-products">OK</a></section></div><?php endif; ?>
    <?php else: $sellerSectionInfo=$sellerSections[$sellerSection]; ?>
    <div class="creator-seller-content-heading"><div><div class="eyebrow"><?=e($sellerSectionInfo['group'])?></div><h3><?=e($sellerSectionInfo['label'])?></h3><p class="muted"><?=e($sellerSectionInfo['description'])?></p></div></div>
    <div class="creator-seller-empty-state"><span aria-hidden="true">✧</span><strong><?=e($sellerSectionInfo['label'])?></strong><p>This section is ready in your Seller workspace. Its management tools and records can be added here.</p></div>
