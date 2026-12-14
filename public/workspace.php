@@ -953,6 +953,21 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 .creator-seller-products-table .marketplace-actions{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
 .creator-seller-products-table .creator-seller-product-view summary{list-style:none;cursor:pointer}
 .creator-seller-products-table .creator-seller-product-view>div{min-width:240px;max-width:min(320px,80vw);white-space:normal}
+
+/* Precisely center the multiplication-sign glyph inside the delete notice circle. */
+.creator-seller-delete-notice-icon{
+  display:grid!important;
+  place-items:center!important;
+  box-sizing:border-box!important;
+  padding:0!important;
+  font-family:Arial,sans-serif!important;
+  font-size:42px!important;
+  font-weight:400!important;
+  line-height:1!important;
+  text-align:center!important;
+}
+.creator-seller-delete-notice-icon::first-letter{line-height:1!important}
+
 </style>
 <section class="creator-seller-workspace" id="my-seller-page">
  <div class="creator-seller-workspace-heading"><div><div class="eyebrow">Seller workspace</div><h2>My Seller Page</h2><p class="muted">Manage your shop, orders, products, marketing, finances, and customer service.</p></div></div>
