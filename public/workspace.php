@@ -383,6 +383,7 @@ if ($creatorSellerAccount && $creatorSellerStatus==='Active') {
     $sellerProductsStmt=$pdo->prepare("SELECT p.*,c.name AS category_name,sc.name AS subcategory_name,
         (SELECT pp.photo_path FROM marketplace_product_photos pp WHERE pp.product_id=p.id ORDER BY pp.sort_order ASC,pp.id ASC LIMIT 1) AS primary_photo,
         (SELECT pv.photo_path FROM marketplace_product_variations pv WHERE pv.product_id=p.id AND COALESCE(pv.photo_path,'')<>'' ORDER BY pv.sort_order ASC,pv.id ASC LIMIT 1) AS variation_photo,
+        (SELECT GROUP_CONCAT(NULLIF(pv.variation_label,'') ORDER BY pv.sort_order ASC,pv.id ASC SEPARATOR ', ') FROM marketplace_product_variations pv WHERE pv.product_id=p.id) AS variation_summary,
         (SELECT COALESCE(SUM(i.stock_on_hand-i.sold),0) FROM marketplace_inventory i WHERE i.product_id=p.id) AS available_stock,
         EXISTS(SELECT 1 FROM marketplace_inventory i WHERE i.product_id=p.id) AS has_inventory
         FROM marketplace_products p
@@ -1076,7 +1077,7 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
        <thead><tr><th class="creator-seller-product-select-cell"><input type="checkbox" id="creator-seller-products-select-all-header" aria-label="Select all products"></th><th>Product Code / Barcode</th><th>Category</th><th>Product Name</th><th>UOM</th><th>Retail Price</th><th>All Taxes / Discounts</th><th>Selling Price</th><th>Status</th><th>Actions</th></tr></thead>
        <tbody id="creator-seller-products-tbody">
        <?php foreach($creatorMarketplaceProducts as $product): ?>
-        <tr data-search="<?=e(strtolower(implode(' ',[(string)($product['product_code']??''),(string)($product['barcode_value']??''),(string)($product['category_name']??''),(string)($product['subcategory_name']??''),(string)$product['product_name'],(string)($product['brand']??''),(string)($product['model']??''),(string)($product['description']??'') ])))?>">
+        <tr data-variation="<?=e(trim((string)($product['variation_summary']??''))?:'—')?>" data-search="<?=e(strtolower(implode(' ',[(string)($product['product_code']??''),(string)($product['barcode_value']??''),(string)($product['category_name']??''),(string)($product['subcategory_name']??''),(string)$product['product_name'],(string)($product['brand']??''),(string)($product['model']??''),(string)($product['description']??'') ])))?>">
          <td class="creator-seller-product-select-cell"><input type="checkbox" class="creator-seller-product-select" name="selected_products[]" value="<?=(int)$product['id']?>" aria-label="Select <?=e($product['product_name'])?>"></td>
          <td class="creator-seller-product-code"><strong><?=e((string)($product['product_code']??''))?></strong><?php if(!empty($product['barcode_value'])): ?><small>Barcode: <?=e((string)$product['barcode_value'])?></small><div class="marketplace-barcode-sticker"><svg class="marketplace-generated-barcode marketplace-master-catalog-barcode" data-barcode-value="<?=e((string)$product['barcode_value'])?>" role="img" aria-label="Barcode for <?=e((string)$product['product_name'])?>"></svg></div><?php else: ?><small>Barcode not available</small><?php endif; ?></td>
          <td><?=e((string)($product['category_name']??'Uncategorized'))?><?php if(!empty($product['subcategory_name'])): ?><small><?=e((string)($product['subcategory_name']??''))?></small><?php endif; ?></td>
@@ -1220,7 +1221,7 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
   const productName=row.querySelector('.creator-seller-product-name-details strong')?.textContent?.trim()||'—';
   const productCode=row.querySelector('.creator-seller-product-code strong')?.textContent?.trim()||'—';
   const barcodeText=row.querySelector('.creator-seller-product-code small')?.textContent?.replace(/^Barcode:\\s*/i,'').trim()||'';
-  const variation=Array.from(row.querySelectorAll('.creator-seller-product-view p')).find(p=>/^Variation:/i.test(p.textContent.trim()))?.textContent.replace(/^Variation:\\s*/i,'').trim()||'—';
+  const variation=row.getAttribute('data-variation')?.trim()||'—';
   return {productName,productCode,barcodeText,variation};
  }).filter(Boolean);
  const makeHighlight=(label,value)=>{const line=document.createElement('p');line.className='creator-seller-delete-preview-line';line.append(document.createTextNode(label+' '));const strong=document.createElement('strong');strong.className='creator-seller-delete-highlight';strong.textContent=value||'—';line.append(strong);return line;};
