@@ -788,6 +788,28 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 .creator-seller-products-pagination>div{display:flex;align-items:center;gap:5px}.creator-seller-products-pagination button{padding:7px 10px;border:1px solid rgba(208,139,158,.25);border-radius:7px;background:#21171d;color:#f0c4cf;font:10px Ubuntu,sans-serif;cursor:pointer}.creator-seller-products-pagination button:disabled{opacity:.4;cursor:not-allowed}.creator-seller-products-pagination #creator-seller-products-page-numbers{display:flex;gap:4px}.creator-seller-products-pagination #creator-seller-products-page-numbers button.is-active{background:linear-gradient(135deg,#8f243b,#bd344b);border-color:#d45a70;color:white}
 .creator-seller-products-table tr[hidden]{display:none!important}
 @media(max-width:680px){.creator-seller-products-controls,.creator-seller-products-pagination{align-items:stretch;flex-direction:column}.creator-seller-products-controls label:first-child{max-width:none}.creator-seller-products-pagination>div{justify-content:flex-start;flex-wrap:wrap}.creator-seller-products-heading{align-items:flex-start}}
+
+/* Keep every seller product record cell directly aligned with its matching column header. */
+.creator-seller-products-table{width:100%;min-width:1180px;table-layout:fixed;border-collapse:collapse}
+.creator-seller-products-table th,
+.creator-seller-products-table td{box-sizing:border-box;vertical-align:middle;overflow-wrap:anywhere}
+.creator-seller-products-table th:nth-child(1),.creator-seller-products-table td:nth-child(1){width:4%;text-align:center}
+.creator-seller-products-table th:nth-child(2),.creator-seller-products-table td:nth-child(2){width:10%}
+.creator-seller-products-table th:nth-child(3),.creator-seller-products-table td:nth-child(3){width:10%}
+.creator-seller-products-table th:nth-child(4),.creator-seller-products-table td:nth-child(4){width:16%}
+.creator-seller-products-table th:nth-child(5),.creator-seller-products-table td:nth-child(5){width:6%;text-align:center}
+.creator-seller-products-table th:nth-child(6),.creator-seller-products-table td:nth-child(6){width:9%;text-align:right}
+.creator-seller-products-table th:nth-child(7),.creator-seller-products-table td:nth-child(7){width:22%;text-align:left}
+.creator-seller-products-table th:nth-child(8),.creator-seller-products-table td:nth-child(8){width:9%;text-align:right}
+.creator-seller-products-table th:nth-child(9),.creator-seller-products-table td:nth-child(9){width:7%;text-align:center}
+.creator-seller-products-table th:nth-child(10),.creator-seller-products-table td:nth-child(10){width:7%;text-align:center}
+.creator-seller-products-table th{white-space:normal;line-height:1.35}
+.creator-seller-products-table td{white-space:normal}
+.creator-seller-products-table-wrap{width:100%;max-width:100%;overflow-x:auto}
+.creator-seller-product-select-cell{width:auto;text-align:center}
+.creator-seller-products-table .creator-seller-product-code,
+.creator-seller-products-table .creator-seller-product-name{text-align:left}
+@media(max-width:560px){.creator-seller-products-table{min-width:1180px}}
 </style>
 <section class="creator-seller-workspace" id="my-seller-page">
  <div class="creator-seller-workspace-heading"><div><div class="eyebrow">Seller workspace</div><h2>My Seller Page</h2><p class="muted">Manage your shop, orders, products, marketing, finances, and customer service.</p></div></div>
