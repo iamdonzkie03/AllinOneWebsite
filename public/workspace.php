@@ -1464,5 +1464,51 @@ body{min-height:100vh;overflow-x:hidden}
 .creator-product-photo-thumb img{display:block;width:100%;height:92px;object-fit:cover;border-radius:6px;background:#100b0e}
 .creator-product-photo-thumb span{display:block;overflow:hidden;color:#e8d6dc;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
 .creator-product-photo-status{flex:0 0 100%;margin:0 0 2px;color:#cbb7bf;font-size:11px}
+
+ 
+ /* Fit the complete My Products catalog within its available width without horizontal table scrolling. */
+ .creator-seller-products-table{
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  table-layout:fixed!important;border-collapse:collapse!important
+ }
+ .creator-seller-products-table-wrap{
+  width:100%!important;max-width:100%!important;overflow-x:hidden!important
+ }
+ .creator-seller-products-table th,
+ .creator-seller-products-table td{
+  min-width:0!important;padding:6px 5px!important;
+  font-size:9px!important;line-height:1.3!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;
+  word-break:normal!important;vertical-align:middle!important
+ }
+ .creator-seller-products-table th{font-size:8px!important;letter-spacing:.025em!important}
+ .creator-seller-products-table th:nth-child(1),.creator-seller-products-table td:nth-child(1){width:3%!important;padding-left:2px!important;padding-right:2px!important;text-align:center!important}
+ .creator-seller-products-table th:nth-child(2),.creator-seller-products-table td:nth-child(2){width:11%!important}
+ .creator-seller-products-table th:nth-child(3),.creator-seller-products-table td:nth-child(3){width:10%!important}
+ .creator-seller-products-table th:nth-child(4),.creator-seller-products-table td:nth-child(4){width:16%!important}
+ .creator-seller-products-table th:nth-child(5),.creator-seller-products-table td:nth-child(5){width:5%!important;text-align:center!important}
+ .creator-seller-products-table th:nth-child(6),.creator-seller-products-table td:nth-child(6){width:8%!important;text-align:right!important}
+ .creator-seller-products-table th:nth-child(7),.creator-seller-products-table td:nth-child(7){width:19%!important;text-align:left!important}
+ .creator-seller-products-table th:nth-child(8),.creator-seller-products-table td:nth-child(8){width:8%!important;text-align:right!important}
+ .creator-seller-products-table th:nth-child(9),.creator-seller-products-table td:nth-child(9){width:7%!important;text-align:center!important}
+ .creator-seller-products-table th:nth-child(10),.creator-seller-products-table td:nth-child(10){width:13%!important;text-align:center!important}
+ .creator-seller-products-table td strong{font-size:9px!important}
+ .creator-seller-products-table td small{font-size:8px!important;line-height:1.25!important;margin-top:2px!important}
+ .creator-seller-products-table .creator-seller-product-name{gap:4px!important}
+ .creator-seller-products-table .creator-seller-product-variation-photo{width:48px!important;height:48px!important;max-width:100%!important}
+ .creator-seller-products-table .creator-seller-product-name-details{gap:2px!important}
+ .creator-seller-products-table .creator-seller-product-taxes small{margin:0 0 2px!important}
+ .creator-seller-products-table .creator-seller-product-status{padding:3px 4px!important;font-size:8px!important;white-space:normal!important}
+ .creator-seller-products-table .marketplace-barcode-sticker{max-width:100%!important;overflow:hidden!important}
+ .creator-seller-products-table .marketplace-generated-barcode{display:block;width:100%!important;max-width:100%!important;height:auto!important;max-height:32px!important}
+ .creator-seller-products-table .marketplace-actions{gap:3px!important;flex-wrap:wrap!important}
+ .creator-seller-products-table .creator-seller-product-view summary{min-width:0!important;padding:4px 6px!important;font-size:8px!important}
+ @media(max-width:900px){
+  .creator-seller-products-table th,.creator-seller-products-table td{padding:5px 3px!important;font-size:8px!important}
+  .creator-seller-products-table th{font-size:7px!important}
+  .creator-seller-products-table td small{font-size:7px!important}
+  .creator-seller-products-table .creator-seller-product-variation-photo{width:38px!important;height:38px!important}
+ }
+ 
 </style>
 </body></html>
