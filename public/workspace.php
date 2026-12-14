@@ -1488,10 +1488,9 @@ document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>open('edit',{i
   const preview=document.getElementById('creator-product-main-photo-preview');if(preview){preview.innerHTML='';existingMainPaths.forEach(renderExistingMainPhoto);}document.getElementById('creator-product-removed-main-photos').value='';renderExistingVariations(data.variations||[]);updatePhotoCount();
   if(productTitle)productTitle.textContent='Edit Product';if(productSubmit)productSubmit.textContent='Save Changes';
   const action=productForm.querySelector('input[name="action"]');if(action)action.value='creator_update_marketplace_product';updatePhotoCount();
-  addModal.hidden=false;addModal.querySelector('input[name="product_name"]')?.focus();
+  addModal.hidden=false;addModal.removeAttribute('hidden');addModal.style.display='grid';addModal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';addModal.querySelector('input[name="product_name"]')?.focus();
  };
- const productsTbody=document.getElementById('creator-seller-products-tbody');
- productsTbody?.addEventListener('click',event=>{const button=event.target.closest('[data-edit-product]');if(button&&productsTbody.contains(button)){event.preventDefault();openEdit(button);}});
+ document.addEventListener('click',event=>{const target=event.target instanceof Element?event.target:null;const button=target?.closest('button[data-edit-product]');if(!button)return;event.preventDefault();event.stopPropagation();openEdit(button);},true);
  if(productForm){
   const category=document.getElementById('creator-product-category'),subcategory=document.getElementById('creator-product-subcategory');
   const categoryTree=<?=json_encode(array_values(array_map(static fn($c)=>['id'=>(int)$c['id'],'parent_id'=>(int)($c['parent_id']??0),'name'=>(string)$c['name']],$creatorMarketplaceCategories)),JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT)?>;
