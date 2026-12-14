@@ -710,7 +710,7 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 #creator-seller-products-delete-selected:disabled{opacity:.48;cursor:not-allowed;}
 .creator-seller-product-alert{margin:10px 0;padding:10px 13px;border:1px solid rgba(214,77,102,.35);border-radius:9px;background:rgba(126,29,51,.16);color:#f2b7c5;font:12px Ubuntu,sans-serif}
 .creator-seller-product-alert.success{border-color:rgba(70,170,112,.35);background:rgba(35,134,79,.13);color:#a8e6c0}
-.creator-seller-products-bulkbar{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin:0 0 12px}
+.creator-seller-products-bulkbar{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin:16px 0 12px}
 .creator-seller-select-all{display:flex;align-items:center;gap:7px;color:#f0c4cf;font:600 11px Ubuntu,sans-serif;cursor:pointer}
 .creator-seller-select-all input,.creator-seller-product-select-cell input{appearance:none;width:19px;height:19px;border:1.5px solid #a72d48;border-radius:5px;background:linear-gradient(145deg,#35131f,#1b1016);cursor:pointer;display:inline-grid;place-content:center;vertical-align:middle}
 .creator-seller-select-all input:checked,.creator-seller-product-select-cell input:checked{background:linear-gradient(135deg,#8f243b,#c43d57);border-color:#ed8498;box-shadow:0 0 0 2px rgba(190,52,75,.14)}
@@ -908,10 +908,10 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
       <label>Show<select id="creator-seller-products-page-size" aria-label="Products per page"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select> entries</label>
      </div>
      <div class="creator-seller-products-pagination"><span id="creator-seller-products-page-info-top" aria-live="polite"></span><div><button type="button" id="creator-seller-products-first-top">First</button><button type="button" id="creator-seller-products-prev-top">Previous</button><span id="creator-seller-products-page-numbers-top"></span><button type="button" id="creator-seller-products-next-top">Next</button><button type="button" id="creator-seller-products-last-top">Last</button></div></div>
-     <div class="creator-seller-products-bulkbar"><label class="creator-seller-select-all"><input type="checkbox" id="creator-seller-products-select-all"> Select All</label><button type="button" id="creator-seller-products-delete-selected" class="creator-seller-edit-button bulk-delete" disabled aria-disabled="true">Delete Selected</button></div>
+     <div class="creator-seller-products-bulkbar"><button type="button" id="creator-seller-products-delete-selected" class="creator-seller-edit-button bulk-delete" disabled aria-disabled="true">Delete Selected</button></div>
      <div class="creator-seller-products-table-wrap">
       <table class="creator-seller-products-table">
-       <thead><tr><th class="creator-seller-product-select-cell"><input type="checkbox" id="creator-seller-products-select-all-header" aria-label="Select all products"></th><th>Product Code / Barcode</th><th>Category</th><th>Product Name</th><th>UOM</th><th>Retail Price</th><th>All Taxes / Discounts</th><th>Selling Price</th><th>Status</th><th>Actions</th></tr></thead>
+       <thead><tr><th class="creator-seller-product-select-cell" aria-label="Product selection"></th><th>Product Code / Barcode</th><th>Category</th><th>Product Name</th><th>UOM</th><th>Retail Price</th><th>All Taxes / Discounts</th><th>Selling Price</th><th>Status</th><th>Actions</th></tr></thead>
        <tbody id="creator-seller-products-tbody">
        <?php foreach($creatorMarketplaceProducts as $product): ?>
         <tr data-search="<?=e(strtolower(implode(' ',[(string)($product['product_code']??''),(string)($product['barcode_value']??''),(string)($product['category_name']??''),(string)($product['subcategory_name']??''),(string)$product['product_name'],(string)($product['brand']??''),(string)($product['model']??''),(string)($product['description']??'') ])))?>">
@@ -1050,12 +1050,9 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
  const tbody=document.getElementById('creator-seller-products-tbody');
  if(tbody){
   const rows=Array.from(tbody.querySelectorAll('tr'));
-  const selectAll=document.getElementById('creator-seller-products-select-all');
-  const selectAllHeader=document.getElementById('creator-seller-products-select-all-header');
   const deleteButton=document.getElementById('creator-seller-products-delete-selected');
   const checks=()=>Array.from(tbody.querySelectorAll('.creator-seller-product-select'));
-  const syncSelection=()=>{const boxes=checks(),selected=boxes.filter(box=>box.checked).length,all=boxes.length>0&&selected===boxes.length;[selectAll,selectAllHeader].forEach(box=>{if(box){box.checked=all;box.indeterminate=selected>0&&!all;}});if(deleteButton){deleteButton.disabled=selected===0;deleteButton.setAttribute('aria-disabled',selected===0?'true':'false');}boxes.forEach(box=>box.closest('tr')?.classList.toggle('is-selected',box.checked));};
-  [selectAll,selectAllHeader].forEach(box=>box?.addEventListener('change',()=>{checks().forEach(item=>item.checked=box.checked);syncSelection();}));
+  const syncSelection=()=>{const boxes=checks(),selected=boxes.filter(box=>box.checked).length;if(deleteButton){deleteButton.disabled=selected===0;deleteButton.setAttribute('aria-disabled',selected===0?'true':'false');}boxes.forEach(box=>box.closest('tr')?.classList.toggle('is-selected',box.checked));};
   tbody.addEventListener('change',event=>{if(event.target.classList.contains('creator-seller-product-select'))syncSelection();});
   syncSelection();
   const filter=document.getElementById('creator-seller-products-filter');
