@@ -248,6 +248,11 @@ if ($sellerTableExists) {
 $creatorSellerStatus=(string)($creatorSellerAccount['application_status']??'');
 $creatorSellerProductActionError='';
 $creatorSellerProductAddedSuccess=null;
+$creatorSellerProductsDeletedSuccess=null;
+if(isset($_SESSION['creator_seller_products_deleted_success']) && is_array($_SESSION['creator_seller_products_deleted_success'])){
+    $creatorSellerProductsDeletedSuccess=$_SESSION['creator_seller_products_deleted_success'];
+    unset($_SESSION['creator_seller_products_deleted_success']);
+}
 $creatorSellerProductModalReopen=false;
 if ($_SERVER['REQUEST_METHOD']==='POST' && in_array((string)($_POST['action']??''),['creator_add_marketplace_product','creator_delete_marketplace_products'],true)) {
     verify_csrf();
@@ -308,14 +313,66 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && in_array((string)($_POST['action']??'
             $ids=array_values(array_unique(array_filter(array_map('intval',(array)($_POST['selected_products']??[])),static fn(int $id):bool=>$id>0)));
             if(!$ids)throw new RuntimeException('Select at least one product to delete.');
             $marks=implode(',',array_fill(0,count($ids),'?'));
-            $ownedLookup=$pdo->prepare("SELECT id FROM marketplace_products WHERE seller_account_id=? AND id IN ($marks)");
+            $ownedLookup=$pdo->prepare("SELECT id,product_name,product_code,barcode_value FROM marketplace_products WHERE seller_account_id=? AND id IN ($marks)");
             $ownedLookup->execute(array_merge([(int)$creatorSellerAccount['id']],$ids));
-            $ownedIds=array_map('intval',$ownedLookup->fetchAll(PDO::FETCH_COLUMN));
-            if(!$ownedIds)throw new RuntimeException('No selected products belong to your Seller Account.');
+            $ownedProducts=$ownedLookup->fetchAll(PDO::FETCH_ASSOC);
+            if(!$ownedProducts)throw new RuntimeException('No selected products belong to your Seller Account.');
+            $ownedIds=array_map(static fn(array $row):int=>(int)$row['id'],$ownedProducts);
             $ownedMarks=implode(',',array_fill(0,count($ownedIds),'?'));
+            $variationStmt=$pdo->prepare("SELECT variation_label,attributes_json FROM marketplace_product_variations WHERE product_id=? ORDER BY sort_order ASC,id ASC");
+            $photoStmt=$pdo->prepare("SELECT photo_path FROM marketplace_product_photos WHERE product_id=?");
+            $variationPhotoStmt=$pdo->prepare("SELECT photo_path FROM marketplace_product_variations WHERE product_id=? AND COALESCE(photo_path,'')<>''");
+            $deleteSummary=[];$photoPaths=[];$productCodes=[];
+            foreach($ownedProducts as $ownedProduct){
+                $productId=(int)$ownedProduct['id'];
+                $variationStmt->execute([$productId]);$variationLabels=[];
+                foreach($variationStmt->fetchAll(PDO::FETCH_ASSOC) as $variationRow){
+                    $label=trim((string)($variationRow['variation_label']??''));
+                    if($label===''){
+                        $attrs=json_decode((string)($variationRow['attributes_json']??''),true);
+                        if(is_array($attrs))$label=implode(' / ',array_filter(array_map(static fn($v):string=>is_scalar($v)?trim((string)$v):'',array_values($attrs))));
+                    }
+                    if($label!=='')$variationLabels[]=$label;
+                }
+                $photoStmt->execute([$productId]);foreach($photoStmt->fetchAll(PDO::FETCH_COLUMN) as $path)if(is_string($path)&&$path!=='')$photoPaths[]=$path;
+                $variationPhotoStmt->execute([$productId]);foreach($variationPhotoStmt->fetchAll(PDO::FETCH_COLUMN) as $path)if(is_string($path)&&$path!=='')$photoPaths[]=$path;
+                $productCode=trim((string)($ownedProduct['product_code']??''));if($productCode!=='')$productCodes[]=$productCode;
+                $deleteSummary[]=[
+                    'product_name'=>(string)$ownedProduct['product_name'],
+                    'product_id_barcode'=>trim((string)($ownedProduct['product_code']??'')).(!empty($ownedProduct['barcode_value'])?' / '.trim((string)$ownedProduct['barcode_value']):''),
+                    'variation'=>$variationLabels?implode(', ',$variationLabels):'—'
+                ];
+            }
             $pdo->beginTransaction();
-            try {$purchaseIds=$pdo->prepare("SELECT DISTINCT purchase_id FROM marketplace_purchase_items WHERE product_id IN ($ownedMarks)");$purchaseIds->execute($ownedIds);$related=array_map('intval',$purchaseIds->fetchAll(PDO::FETCH_COLUMN));$pdo->prepare("DELETE FROM marketplace_purchase_items WHERE product_id IN ($ownedMarks)")->execute($ownedIds);if($related){$pm=implode(',',array_fill(0,count($related),'?'));$pdo->prepare("UPDATE marketplace_purchases pu SET net_income=(SELECT COALESCE(SUM(pi.total_price),0) FROM marketplace_purchase_items pi WHERE pi.purchase_id=pu.id) WHERE pu.id IN ($pm)")->execute($related);}$pdo->prepare("DELETE FROM marketplace_products WHERE seller_account_id=? AND id IN ($ownedMarks)")->execute(array_merge([(int)$creatorSellerAccount['id']],$ownedIds));$pdo->commit();}catch(Throwable $deleteError){if($pdo->inTransaction())$pdo->rollBack();throw $deleteError;}
-            header('Location: workspace.php?page=my-seller-page&seller_section=my-products&products_deleted='.count($ownedIds));exit;
+            try {
+                $purchaseIds=$pdo->prepare("SELECT DISTINCT purchase_id FROM marketplace_purchase_items WHERE product_id IN ($ownedMarks)");
+                $purchaseIds->execute($ownedIds);$related=array_map('intval',$purchaseIds->fetchAll(PDO::FETCH_COLUMN));
+                $pdo->prepare("DELETE FROM marketplace_purchase_items WHERE product_id IN ($ownedMarks)")->execute($ownedIds);
+                if($related){$pm=implode(',',array_fill(0,count($related),'?'));$pdo->prepare("UPDATE marketplace_purchases pu SET net_income=(SELECT COALESCE(SUM(pi.total_price),0) FROM marketplace_purchase_items pi WHERE pi.purchase_id=pu.id) WHERE pu.id IN ($pm)")->execute($related);}
+                $pdo->prepare("DELETE FROM marketplace_products WHERE seller_account_id=? AND id IN ($ownedMarks)")->execute(array_merge([(int)$creatorSellerAccount['id']],$ownedIds));
+                $pdo->commit();
+            }catch(Throwable $deleteError){if($pdo->inTransaction())$pdo->rollBack();throw $deleteError;}
+            // Remove only photo files belonging to the deleted products, within this app's seller upload directory.
+            $uploadRoot=realpath(__DIR__.'/products/products/users');
+            $safeUnlink=static function(string $relativePath) use ($uploadRoot):void {
+                if(!$uploadRoot)return;
+                $candidate=realpath(__DIR__.'/'.ltrim(str_replace('\\','/',$relativePath),'/'));
+                if($candidate && is_file($candidate) && str_starts_with($candidate,$uploadRoot.DIRECTORY_SEPARATOR))@unlink($candidate);
+            };
+            foreach(array_unique($photoPaths) as $photoPath)$safeUnlink($photoPath);
+            $removeTree=static function(string $directory) use (&$removeTree,$uploadRoot):void {
+                if(!$uploadRoot)return;
+                $real=realpath($directory);
+                if(!$real || !is_dir($real) || !str_starts_with($real,$uploadRoot.DIRECTORY_SEPARATOR))return;
+                foreach(scandir($real)?:[] as $entry){if($entry==='.'||$entry==='..')continue;$item=$real.DIRECTORY_SEPARATOR.$entry;if(is_dir($item))$removeTree($item);else @unlink($item);}
+                @rmdir($real);
+            };
+            foreach(array_unique($productCodes) as $productCode){
+                $removeTree(__DIR__.'/products/products/users/Main Photos/'.$productCode.'_'.$creatorFolder);
+                $removeTree(__DIR__.'/products/products/users/Variation Photos/'.$productCode.'_'.$creatorFolder);
+            }
+            $_SESSION['creator_seller_products_deleted_success']=$deleteSummary;
+            header('Location: workspace.php?page=my-seller-page&seller_section=my-products');exit;
         }
     } catch(Throwable $error) {$creatorSellerProductActionError=$error->getMessage();}
 }
@@ -710,6 +767,23 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 #creator-seller-add-product-open:hover,#creator-seller-products-delete-selected:not(:disabled):hover{background:linear-gradient(135deg,#b32d49,#7b1d35);}
 #creator-seller-products-delete-selected:disabled{opacity:.48;cursor:not-allowed;}
 .creator-seller-product-alert{margin:10px 0;padding:10px 13px;border:1px solid rgba(214,77,102,.35);border-radius:9px;background:rgba(126,29,51,.16);color:#f2b7c5;font:12px Ubuntu,sans-serif}
+.creator-seller-delete-confirm-overlay,.creator-seller-delete-success-overlay{position:fixed;inset:0;z-index:10080;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(7,3,6,.82);backdrop-filter:blur(6px)}
+.creator-seller-delete-confirm-overlay[hidden],.creator-seller-delete-success-overlay[hidden]{display:none!important}
+.creator-seller-delete-modal,.creator-seller-delete-success-modal{box-sizing:border-box;width:min(100%,650px);max-height:min(86vh,820px);overflow:auto;padding:28px 30px;border:1px solid rgba(191,89,112,.48);border-radius:16px;background:#170f14;color:#f5e9ed;box-shadow:0 24px 80px rgba(0,0,0,.62);font-family:Ubuntu,sans-serif}
+.creator-seller-delete-modal h3,.creator-seller-delete-success-modal h3{margin:0 0 16px;color:#fff0f3;font:800 19px/1.35 Ubuntu,sans-serif}
+.creator-seller-delete-modal>p,.creator-seller-delete-success-modal>p{margin:0 0 16px;color:#f0e4e8;font:400 13px/1.6 Ubuntu,sans-serif}
+.creator-seller-delete-preview-list{display:flex;flex-direction:column;gap:12px;margin:14px 0 22px;padding:0}
+.creator-seller-delete-preview-item{display:flex;gap:8px;padding:11px 12px;border:1px solid rgba(202,160,73,.22);border-radius:8px;background:rgba(255,255,255,.035)}
+.creator-seller-delete-preview-item>div{min-width:0;flex:1}
+.creator-seller-delete-preview-number{color:#f0c84b;font-weight:800}
+.creator-seller-delete-preview-line{margin:3px 0;color:#e9dce1;font:400 12px/1.5 Ubuntu,sans-serif;overflow-wrap:anywhere}
+.creator-seller-delete-highlight{color:#f0c84b!important;font-weight:800!important}
+.creator-seller-delete-modal .creator-seller-product-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.creator-seller-delete-modal .creator-seller-product-modal-actions button{border-radius:7px!important}
+.creator-seller-delete-success-modal .marketplace-category-delete-success-ok{display:inline-flex;align-items:center;justify-content:center;min-width:80px;height:46px;margin-top:14px;padding:0 22px;border:0;border-radius:7px;background:#c52f43;color:#fff;font:700 13px Ubuntu,sans-serif;text-decoration:none}
+.creator-seller-delete-success-modal .marketplace-category-delete-success-ok:hover{background:#dc4055}
+@media(max-width:560px){.creator-seller-delete-modal,.creator-seller-delete-success-modal{padding:22px 18px}.creator-seller-delete-modal h3,.creator-seller-delete-success-modal h3{font-size:17px}}
+
 .creator-seller-product-alert.success{border-color:rgba(70,170,112,.35);background:rgba(35,134,79,.13);color:#a8e6c0}
 .creator-seller-products-bulkbar{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin:16px 0 12px}
 .creator-seller-select-all{display:flex;align-items:center;gap:7px;color:#f0c4cf;font:600 11px Ubuntu,sans-serif;cursor:pointer}
@@ -1074,7 +1148,8 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 <div class="creator-seller-product-modal-overlay" id="creator-product-photo-limit-modal" hidden><section class="creator-seller-product-modal creator-seller-delete-modal creator-product-error-modal" role="alertdialog" aria-modal="true" aria-labelledby="creator-product-photo-limit-title"><div class="creator-product-error-icon" aria-hidden="true">!</div><h3 id="creator-product-photo-limit-title">Error</h3><p>The maximum number of photos uploaded exceeded. Up to 5 photos only.</p><div class="creator-seller-product-modal-actions"><button type="button" class="btn" id="creator-product-photo-limit-ok">OK</button></div></section></div>
 <div class="marketplace-category-delete-success-overlay creator-seller-product-success-overlay" id="creator-seller-product-success-modal" hidden><section class="marketplace-category-delete-success-card marketplace-product-created-card" role="dialog" aria-modal="true" aria-labelledby="creator-product-success-title"><div class="marketplace-category-delete-success-mark" aria-hidden="true">✓</div><h2 id="creator-product-success-title">Add Product Successful</h2><p>You have successfully added a new product.</p><div class="marketplace-product-created-details"><p>Product Name: <strong class="marketplace-product-name-highlight"><?=e((string)($creatorSellerProductAddedSuccess['product_name']??''))?></strong></p><p>Product Code: <strong class="marketplace-product-id-highlight"><?=e((string)($creatorSellerProductAddedSuccess['product_id']??''))?></strong></p><p>Barcode: <strong class="marketplace-product-id-highlight"><?=e((string)($creatorSellerProductAddedSuccess['barcode']??''))?></strong></p><svg class="marketplace-generated-barcode" data-barcode-value="<?=e((string)($creatorSellerProductAddedSuccess['barcode']??''))?>" role="img" aria-label="Barcode for <?=e((string)($creatorSellerProductAddedSuccess['product_name']??''))?>"></svg><p class="marketplace-product-barcode-caption">Barcode for <?=e((string)($creatorSellerProductAddedSuccess['product_name']??''))?></p><p>Brand/Model: <strong class="marketplace-product-brand-model-highlight"><?=e((string)($creatorSellerProductAddedSuccess['brand']??''))?></strong> / <strong class="marketplace-product-brand-model-highlight"><?=e((string)($creatorSellerProductAddedSuccess['model']??''))?></strong></p></div><a class="marketplace-category-delete-success-ok" href="workspace.php?page=my-seller-page&amp;seller_section=my-products">OK</a></section></div>
 
-   <div class="creator-seller-product-modal-overlay" id="creator-seller-delete-confirm-modal" hidden><section class="creator-seller-product-modal creator-seller-delete-modal" role="dialog" aria-modal="true" aria-labelledby="creator-seller-delete-title"><h3 id="creator-seller-delete-title">Delete Selected Products?</h3><p>The selected products will be permanently deleted from your Seller Account catalog.</p><div class="creator-seller-product-modal-actions"><button type="button" class="btn light" id="creator-seller-delete-cancel">Cancel</button><button type="button" class="btn bulk-delete" id="creator-seller-delete-confirm">Delete Selected</button></div></section></div>
+   <div class="creator-seller-product-modal-overlay creator-seller-delete-confirm-overlay" id="creator-seller-delete-confirm-modal" hidden><section class="creator-seller-product-modal creator-seller-delete-modal" role="dialog" aria-modal="true" aria-labelledby="creator-seller-delete-title"><h3 id="creator-seller-delete-title">Delete Confirmation Notice!</h3><p id="creator-seller-delete-question">Are you sure you want to delete the selected products?</p><div class="creator-seller-delete-preview-list" id="creator-seller-delete-preview-list"></div><div class="creator-seller-product-modal-actions"><button type="button" class="btn light" id="creator-seller-delete-cancel">Cancel</button><button type="button" class="btn bulk-delete" id="creator-seller-delete-confirm">Delete</button></div></section></div>
+   <?php if($creatorSellerProductsDeletedSuccess): ?><div class="creator-seller-product-modal-overlay creator-seller-delete-success-overlay" id="creator-seller-delete-success-modal"><section class="creator-seller-product-modal creator-seller-delete-success-modal" role="dialog" aria-modal="true" aria-labelledby="creator-seller-delete-success-title"><h3 id="creator-seller-delete-success-title"><?=count($creatorSellerProductsDeletedSuccess)===1?'Delete Product Successful!':'Delete Products Successful!'?></h3><?php if(count($creatorSellerProductsDeletedSuccess)===1): $deleted=$creatorSellerProductsDeletedSuccess[0]; ?><p>The product <strong class="creator-seller-delete-highlight"><?=e($deleted['product_name'])?></strong> with product ID/Barcode <strong class="creator-seller-delete-highlight"><?=e($deleted['product_id_barcode'])?></strong> and variation of <strong class="creator-seller-delete-highlight"><?=e($deleted['variation'])?></strong> has been successfully deleted.</p><?php else: ?><p>The following products have been successfully deleted:</p><ol class="creator-seller-delete-preview-list"><?php foreach($creatorSellerProductsDeletedSuccess as $deleted): ?><li>Product Name: <strong class="creator-seller-delete-highlight"><?=e($deleted['product_name'])?></strong> / Product ID/Barcode: <strong class="creator-seller-delete-highlight"><?=e($deleted['product_id_barcode'])?></strong> / Variation: <strong class="creator-seller-delete-highlight"><?=e($deleted['variation'])?></strong></li><?php endforeach; ?></ol><?php endif; ?><a class="marketplace-category-delete-success-ok" href="workspace.php?page=my-seller-page&amp;seller_section=my-products">OK</a></section></div><?php endif; ?>
    <?php else: $sellerSectionInfo=$sellerSections[$sellerSection]; ?>
    <div class="creator-seller-content-heading"><div><div class="eyebrow"><?=e($sellerSectionInfo['group'])?></div><h3><?=e($sellerSectionInfo['label'])?></h3><p class="muted"><?=e($sellerSectionInfo['description'])?></p></div></div>
    <div class="creator-seller-empty-state"><span aria-hidden="true">✧</span><strong><?=e($sellerSectionInfo['label'])?></strong><p>This section is ready in your Seller workspace. Its management tools and records can be added here.</p></div>
@@ -1138,7 +1213,27 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
  const productSuccessModal=document.getElementById('creator-seller-product-success-modal');
  if(productSuccessModal)productSuccessModal.hidden=<?= $creatorSellerProductAddedSuccess === null ? 'true' : 'false' ?>;
  if(addModal)addModal.hidden=<?= $creatorSellerProductModalReopen ? 'false' : 'true' ?>;
- document.getElementById('creator-seller-products-delete-selected')?.addEventListener('click',()=>{if(deleteModal)deleteModal.hidden=false;});
+ const deletePreview=document.getElementById('creator-seller-delete-preview-list');
+ const deleteQuestion=document.getElementById('creator-seller-delete-question');
+ const selectedProductDetails=()=>Array.from(document.querySelectorAll('#creator-seller-products-tbody .creator-seller-product-select:checked')).map(box=>{
+  const row=box.closest('tr');if(!row)return null;
+  const productName=row.querySelector('.creator-seller-product-name-details strong')?.textContent?.trim()||'—';
+  const productCode=row.querySelector('.creator-seller-product-code strong')?.textContent?.trim()||'—';
+  const barcodeText=row.querySelector('.creator-seller-product-code small')?.textContent?.replace(/^Barcode:\\s*/i,'').trim()||'';
+  const variation=Array.from(row.querySelectorAll('.creator-seller-product-view p')).find(p=>/^Variation:/i.test(p.textContent.trim()))?.textContent.replace(/^Variation:\\s*/i,'').trim()||'—';
+  return {productName,productCode,barcodeText,variation};
+ }).filter(Boolean);
+ const makeHighlight=(label,value)=>{const line=document.createElement('p');line.className='creator-seller-delete-preview-line';line.append(document.createTextNode(label+' '));const strong=document.createElement('strong');strong.className='creator-seller-delete-highlight';strong.textContent=value||'—';line.append(strong);return line;};
+ document.getElementById('creator-seller-products-delete-selected')?.addEventListener('click',()=>{
+  const selected=selectedProductDetails();if(!selected.length||!deleteModal)return;
+  if(deleteQuestion)deleteQuestion.textContent=selected.length===1?'Are you sure you want to delete the selected product?':'Are you sure you want to delete the selected products?';
+  if(deletePreview){deletePreview.replaceChildren();selected.forEach((item,index)=>{
+   const entry=document.createElement(selected.length===1?'div':'div');entry.className='creator-seller-delete-preview-item';
+   if(selected.length>1){const number=document.createElement('span');number.className='creator-seller-delete-preview-number';number.textContent=(index+1)+'.';entry.append(number);}
+   const details=document.createElement('div');details.append(makeHighlight('Product Name:',item.productName),makeHighlight('Product ID/Barcode:',item.productCode+(item.barcodeText?' / '+item.barcodeText:'')),makeHighlight('Variation:',item.variation));entry.append(details);deletePreview.append(entry);
+  });}
+  deleteModal.hidden=false;
+ });
  document.getElementById('creator-seller-delete-cancel')?.addEventListener('click',()=>{if(deleteModal)deleteModal.hidden=true;});
  document.getElementById('creator-seller-delete-confirm')?.addEventListener('click',()=>{if(bulkForm&&bulkForm.querySelectorAll('.creator-seller-product-select:checked').length)bulkForm.requestSubmit();});
  const tbody=document.getElementById('creator-seller-products-tbody');
