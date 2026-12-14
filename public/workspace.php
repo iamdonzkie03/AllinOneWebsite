@@ -1487,7 +1487,7 @@ document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>open('edit',{i
   if(mainPhotoField){mainPhotoField.required=false;mainPhotoField.value='';}
   const preview=document.getElementById('creator-product-main-photo-preview');if(preview){preview.innerHTML='';existingMainPaths.forEach(renderExistingMainPhoto);}document.getElementById('creator-product-removed-main-photos').value='';renderExistingVariations(data.variations||[]);updatePhotoCount();
   if(productTitle)productTitle.textContent='Edit Product';if(productSubmit)productSubmit.textContent='Save Changes';
-  const action=productForm.querySelector('input[name="action"]');if(action)action.value='creator_update_marketplace_product';
+  const action=productForm.querySelector('input[name="action"]');if(action)action.value='creator_update_marketplace_product';updatePhotoCount();
   addModal.hidden=false;addModal.querySelector('input[name="product_name"]')?.focus();
  };
  editButtons.forEach(button=>button.addEventListener('click',()=>openEdit(button)));
