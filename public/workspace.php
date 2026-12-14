@@ -733,6 +733,8 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 .creator-seller-products-table th:nth-child(10),.creator-seller-products-table td:nth-child(10){width:7%}
 .creator-seller-products-table .marketplace-barcode-sticker{max-width:100%;padding:3px;background:#fff;border-radius:3px}
 .creator-seller-products-table .marketplace-generated-barcode{width:100%;height:30px}
+.creator-seller-products-table .marketplace-generated-barcode{display:block;min-width:105px;max-width:100%;background:#fff;padding:2px;box-sizing:border-box}
+.creator-seller-products-table .marketplace-barcode-render-error{display:block;color:#222;background:#fff;padding:4px;font-size:10px;overflow-wrap:anywhere}
 .creator-seller-product-code small{font-size:8px}
 .creator-seller-products-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;color:#bdaeb4;font:11px Ubuntu,sans-serif}
 .creator-seller-products-pagination>div{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
@@ -1081,8 +1083,14 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
  </div>
 </section>
 <?php endif; ?>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <script>
 (function(){
+ document.querySelectorAll(".creator-seller-products-table .marketplace-generated-barcode, #creator-seller-product-success-modal .marketplace-generated-barcode").forEach(function(svg){
+  const value=String(svg.getAttribute("data-barcode-value")||"").trim();if(!value)return;
+  if(window.JsBarcode){try{window.JsBarcode(svg,value,{format:"CODE128",displayValue:false,height:26,width:1.45,margin:2,lineColor:"#111111",background:"#ffffff"});}catch(error){const fallback=document.createElement("small");fallback.className="marketplace-barcode-render-error";fallback.textContent=value;svg.replaceWith(fallback);}}
+  else{const fallback=document.createElement("small");fallback.className="marketplace-barcode-render-error";fallback.textContent=value;svg.replaceWith(fallback);}
+ });
  const addModal=document.getElementById('creator-seller-add-product-modal');
  const deleteModal=document.getElementById('creator-seller-delete-confirm-modal');
  const bulkForm=document.getElementById('creator-seller-bulk-products');
