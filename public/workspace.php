@@ -352,24 +352,52 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && in_array((string)($_POST['action']??'
                 $pdo->prepare("DELETE FROM marketplace_products WHERE seller_account_id=? AND id IN ($ownedMarks)")->execute(array_merge([(int)$creatorSellerAccount['id']],$ownedIds));
                 $pdo->commit();
             }catch(Throwable $deleteError){if($pdo->inTransaction())$pdo->rollBack();throw $deleteError;}
-            // Remove only photo files belonging to the deleted products, within this app's seller upload directory.
+            // After the database transaction succeeds, remove each deleted product's photo files
+            // and its corresponding product folder under both Main Photos and Variation Photos.
             $uploadRoot=realpath(__DIR__.'/products/products/users');
-            $safeUnlink=static function(string $relativePath) use ($uploadRoot):void {
-                if(!$uploadRoot)return;
-                $candidate=realpath(__DIR__.'/'.ltrim(str_replace('\\','/',$relativePath),'/'));
-                if($candidate && is_file($candidate) && str_starts_with($candidate,$uploadRoot.DIRECTORY_SEPARATOR))@unlink($candidate);
+            $mainPhotosRoot=$uploadRoot?realpath($uploadRoot.'/Main Photos'):false;
+            $variationPhotosRoot=$uploadRoot?realpath($uploadRoot.'/Variation Photos'):false;
+            $safePhotoDirectory=static function(string $relativePath) use ($uploadRoot,$mainPhotosRoot,$variationPhotosRoot):?string {
+                if(!$uploadRoot)return null;
+                $normalized=ltrim(str_replace('\\','/',$relativePath),'/');
+                $absolute=__DIR__.'/'.$normalized;
+                $directory=realpath(dirname($absolute));
+                if(!$directory || !is_dir($directory))return null;
+                $allowed=false;
+                foreach([$mainPhotosRoot,$variationPhotosRoot] as $root){
+                    if($root && ($directory===$root || str_starts_with($directory,$root.DIRECTORY_SEPARATOR))){$allowed=true;break;}
+                }
+                return $allowed?$directory:null;
             };
-            foreach(array_unique($photoPaths) as $photoPath)$safeUnlink($photoPath);
-            $removeTree=static function(string $directory) use (&$removeTree,$uploadRoot):void {
-                if(!$uploadRoot)return;
-                $real=realpath($directory);
-                if(!$real || !is_dir($real) || !str_starts_with($real,$uploadRoot.DIRECTORY_SEPARATOR))return;
-                foreach(scandir($real)?:[] as $entry){if($entry==='.'||$entry==='..')continue;$item=$real.DIRECTORY_SEPARATOR.$entry;if(is_dir($item))$removeTree($item);else @unlink($item);}
+            $removeTree=static function(string $directory,string $allowedRoot) use (&$removeTree):void {
+                $real=realpath($directory);$root=realpath($allowedRoot);
+                if(!$real || !$root || !is_dir($real) || $real===$root || !str_starts_with($real,$root.DIRECTORY_SEPARATOR))return;
+                foreach(scandir($real)?:[] as $entry){
+                    if($entry==='.'||$entry==='..')continue;
+                    $item=$real.DIRECTORY_SEPARATOR.$entry;
+                    if(is_dir($item) && !is_link($item))$removeTree($item,$root);
+                    else @unlink($item);
+                }
                 @rmdir($real);
             };
+            $productPhotoDirectories=[];
+            foreach(array_unique($photoPaths) as $photoPath){
+                $directory=$safePhotoDirectory((string)$photoPath);
+                if($directory)$productPhotoDirectories[$directory]=true;
+            }
             foreach(array_unique($productCodes) as $productCode){
-                $removeTree(__DIR__.'/products/products/users/Main Photos/'.$productCode.'_'.$creatorFolder);
-                $removeTree(__DIR__.'/products/products/users/Variation Photos/'.$productCode.'_'.$creatorFolder);
+                foreach([
+                    [$mainPhotosRoot,'Main Photos'],
+                    [$variationPhotosRoot,'Variation Photos']
+                ] as [$photoRoot,$folderName]){
+                    if(!$photoRoot)continue;
+                    $expected=realpath($photoRoot.'/'.$productCode.'_'.$creatorFolder);
+                    if($expected && is_dir($expected) && str_starts_with($expected,$photoRoot.DIRECTORY_SEPARATOR))$productPhotoDirectories[$expected]=true;
+                }
+            }
+            foreach(array_keys($productPhotoDirectories) as $directory){
+                $root=str_starts_with($directory,(string)$mainPhotosRoot.DIRECTORY_SEPARATOR)?(string)$mainPhotosRoot:(string)$variationPhotosRoot;
+                $removeTree($directory,$root);
             }
             $_SESSION['creator_seller_products_deleted_success']=$deleteSummary;
             header('Location: workspace.php?page=my-seller-page&seller_section=my-products');exit;
