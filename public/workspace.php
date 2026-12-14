@@ -1726,6 +1726,22 @@ body{min-height:100vh;overflow-x:hidden}
   .creator-seller-products-table .creator-seller-product-name-details strong{font-size:11px!important;line-height:1.4!important}
   .creator-seller-products-table .creator-seller-product-name-details small{font-size:10px!important;line-height:1.4!important}
 
+/* Ensure the Add Product confirmation is a true viewport-level modal overlay. */
+#creator-seller-product-success-modal:not([hidden]){
+ position:fixed!important;inset:0!important;width:100vw;height:100vh;box-sizing:border-box;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ overflow-y:auto;z-index:10060;padding:20px;background:rgba(7,3,6,.78);
+ backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+}
+#creator-seller-product-success-modal[hidden]{display:none!important}
+#creator-seller-product-success-modal .marketplace-category-delete-success-ok{
+ align-self:center;margin-left:auto;margin-right:auto;
+}
+@media(max-width:560px){
+ #creator-seller-product-success-modal:not([hidden]){padding:14px}
+ #creator-seller-product-success-modal .marketplace-category-delete-success-card{width:100%;max-height:calc(100vh - 28px);overflow-y:auto}
+}
+
 /* Seller Add Product success dialog matches Administrator Master Catalog success overlay. */
 #creator-seller-product-success-modal{z-index:10060;align-items:center;justify-content:center;padding:20px;background:rgba(7,3,6,.78);backdrop-filter:blur(5px)}
 #creator-seller-product-success-modal[hidden]{display:none!important}
