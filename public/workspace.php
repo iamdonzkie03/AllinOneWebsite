@@ -1510,5 +1510,41 @@ body{min-height:100vh;overflow-x:hidden}
   .creator-seller-products-table .creator-seller-product-variation-photo{width:38px!important;height:38px!important}
  }
  
+
+ 
+ /* Improve readability in the Product Name column while keeping the full table within the viewport. */
+ .creator-seller-products-table th:nth-child(2),.creator-seller-products-table td:nth-child(2){width:10%!important}
+ .creator-seller-products-table th:nth-child(3),.creator-seller-products-table td:nth-child(3){width:9%!important}
+ .creator-seller-products-table th:nth-child(4),.creator-seller-products-table td:nth-child(4){width:23%!important}
+ .creator-seller-products-table th:nth-child(6),.creator-seller-products-table td:nth-child(6){width:7%!important}
+ .creator-seller-products-table th:nth-child(7),.creator-seller-products-table td:nth-child(7){width:17%!important}
+ .creator-seller-products-table th:nth-child(8),.creator-seller-products-table td:nth-child(8){width:7%!important}
+ .creator-seller-products-table th:nth-child(10),.creator-seller-products-table td:nth-child(10){width:12%!important}
+ .creator-seller-products-table .creator-seller-product-name{
+  align-items:flex-start!important;justify-content:flex-start!important;
+  width:100%!important;min-width:0!important;gap:6px!important
+ }
+ .creator-seller-products-table .creator-seller-product-variation-photo{
+  width:56px!important;height:56px!important;max-width:100%!important;
+  object-fit:contain!important;flex:0 0 auto!important
+ }
+ .creator-seller-products-table .creator-seller-product-name-details{
+  width:100%!important;min-width:0!important;overflow-wrap:anywhere!important;
+  word-break:normal!important
+ }
+ .creator-seller-products-table .creator-seller-product-name-details strong{
+  display:block!important;font-size:10px!important;line-height:1.4!important;
+  white-space:normal!important;overflow-wrap:anywhere!important
+ }
+ .creator-seller-products-table .creator-seller-product-name-details small{
+  display:block!important;font-size:9px!important;line-height:1.35!important;
+  white-space:normal!important;overflow-wrap:anywhere!important
+ }
+ @media(max-width:900px){
+  .creator-seller-products-table .creator-seller-product-variation-photo{width:42px!important;height:42px!important}
+  .creator-seller-products-table .creator-seller-product-name-details strong{font-size:8px!important}
+  .creator-seller-products-table .creator-seller-product-name-details small{font-size:7px!important}
+ }
+
 </style>
 </body></html>
