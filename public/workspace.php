@@ -1546,5 +1546,31 @@ body{min-height:100vh;overflow-x:hidden}
   .creator-seller-products-table .creator-seller-product-name-details small{font-size:7px!important}
  }
 
+
+  /* Product identity text must use the full available Product Name column width. */
+  .creator-seller-products-table th:nth-child(2),.creator-seller-products-table td:nth-child(2){width:9%!important}
+  .creator-seller-products-table th:nth-child(3),.creator-seller-products-table td:nth-child(3){width:8%!important}
+  .creator-seller-products-table th:nth-child(4),.creator-seller-products-table td:nth-child(4){width:27%!important}
+  .creator-seller-products-table th:nth-child(7),.creator-seller-products-table td:nth-child(7){width:16%!important}
+  .creator-seller-products-table th:nth-child(9),.creator-seller-products-table td:nth-child(9){width:6%!important}
+  .creator-seller-products-table th:nth-child(10),.creator-seller-products-table td:nth-child(10){width:11%!important}
+  .creator-seller-products-table td.creator-seller-product-name{
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    justify-content:flex-start!important;text-align:left!important;box-sizing:border-box!important;
+    width:100%!important;min-width:0!important;padding-left:10px!important;padding-right:10px!important
+  }
+  .creator-seller-products-table .creator-seller-product-name-details{
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    align-self:stretch!important;flex:1 1 auto!important;width:100%!important;
+    min-width:0!important;max-width:100%!important;box-sizing:border-box!important
+  }
+  .creator-seller-products-table .creator-seller-product-name-details strong,
+  .creator-seller-products-table .creator-seller-product-name-details small{
+    display:block!important;width:100%!important;max-width:100%!important;
+    box-sizing:border-box!important;text-align:left!important;white-space:normal!important;
+    overflow-wrap:anywhere!important;word-break:normal!important
+  }
+  .creator-seller-products-table .creator-seller-product-name-details strong{font-size:11px!important;line-height:1.4!important}
+  .creator-seller-products-table .creator-seller-product-name-details small{font-size:10px!important;line-height:1.4!important}
 </style>
 </body></html>
