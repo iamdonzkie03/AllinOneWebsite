@@ -1471,13 +1471,13 @@ document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>open('edit',{i
  const deleteModal=document.getElementById('creator-seller-delete-confirm-modal');
  const bulkForm=document.getElementById('creator-seller-bulk-products');
  const openAdd=()=>{if(addModal){addModal.hidden=false;addModal.querySelector('input[name="product_name"]')?.focus();}};
- const editButtons=document.querySelectorAll('[data-edit-product]');
+ const productForm=document.getElementById('creator-seller-add-product-form');
  const productEditId=document.getElementById('creator-product-edit-id');
  const productTitle=document.getElementById('creator-seller-add-product-title');
  const productSubmit=document.getElementById('creator-seller-add-product-submit');
  const mainPhotoField=document.getElementById('creator-product-main-photos');
  let existingMainPaths=[],removedMainPaths=[];const renderExistingMainPhoto=path=>{const holder=document.getElementById('creator-product-main-photo-preview');if(!holder)return;const card=document.createElement('div');card.className='creator-product-photo-thumb is-existing';const img=document.createElement('img');img.src=path;img.alt='Current main product photo';const name=document.createElement('span');name.textContent=path.split('/').pop();const x=document.createElement('button');x.type='button';x.className='creator-product-photo-remove';x.textContent='×';x.onclick=()=>{removedMainPaths.push(path);document.getElementById('creator-product-removed-main-photos').value=removedMainPaths.join('|');card.remove();updatePhotoCount();};card.append(img,name,x);holder.append(card);};const updatePhotoCount=()=>{const hint=document.getElementById('creator-product-photo-count-hint');const count=existingMainPaths.filter(p=>!removedMainPaths.includes(p)).length;if(hint){const isEdit=document.querySelector('#creator-seller-add-product-form input[name="action"]')?.value==='creator_update_marketplace_product';hint.textContent=isEdit?count+' current photo(s) retained. '+(5-count)+' new photo(s) available.':'';}};const renderExistingVariations=list=>{const holder=document.getElementById('creator-product-existing-variations');const rows=document.getElementById('creator-product-variation-rows');if(holder)holder.innerHTML='';if(!rows)return;rows.innerHTML='';if(!list.length){if(holder)holder.textContent='No saved variations for this product.';return;}list.forEach(variation=>addVariation(variation));};
- const openEdit=(button)=>{let data={};try{data=JSON.parse(button.getAttribute('data-edit-product')||'{}');}catch(e){return;}existingMainPaths=Array.isArray(data.main_photos)?data.main_photos.slice():[];removedMainPaths=[];
+ const openEdit=(button)=>{let data={};try{data=JSON.parse(button.getAttribute('data-edit-product')||'{}');}catch(e){console.error('Unable to read product details for editing.',e);return;}if(!addModal||!productForm){console.error('Edit Product form or modal is missing.');return;}existingMainPaths=Array.isArray(data.main_photos)?data.main_photos.slice():[];removedMainPaths=[];
   if(!addModal||!productForm)return;
   productForm.reset();const rows=document.getElementById('creator-product-variation-rows');if(rows)rows.innerHTML='';
   Object.entries(data).forEach(([key,value])=>{const field=productForm.elements.namedItem(key);if(field&&key!=='id')field.value=value??'';});
@@ -1490,8 +1490,8 @@ document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>open('edit',{i
   const action=productForm.querySelector('input[name="action"]');if(action)action.value='creator_update_marketplace_product';updatePhotoCount();
   addModal.hidden=false;addModal.querySelector('input[name="product_name"]')?.focus();
  };
- editButtons.forEach(button=>button.addEventListener('click',()=>openEdit(button)));
- const productForm=document.getElementById('creator-seller-add-product-form');
+ const productsTbody=document.getElementById('creator-seller-products-tbody');
+ productsTbody?.addEventListener('click',event=>{const button=event.target.closest('[data-edit-product]');if(button&&productsTbody.contains(button)){event.preventDefault();openEdit(button);}});
  if(productForm){
   const category=document.getElementById('creator-product-category'),subcategory=document.getElementById('creator-product-subcategory');
   const categoryTree=<?=json_encode(array_values(array_map(static fn($c)=>['id'=>(int)$c['id'],'parent_id'=>(int)($c['parent_id']??0),'name'=>(string)$c['name']],$creatorMarketplaceCategories)),JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT)?>;
