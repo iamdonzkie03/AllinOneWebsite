@@ -287,6 +287,14 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && in_array((string)($_POST['action']??'
             $pdo->prepare('UPDATE marketplace_inventory SET retail_price=?,unit_price=?,selling_price=? WHERE product_id=?')->execute([$retail,$selling,$selling,$productId]);
             $mainFiles=$_FILES['main_photos']??null;$photoList=[];$allowedMime=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp','image/avif'=>'avif'];
             if($mainFiles&&isset($mainFiles['name'])&&is_array($mainFiles['name']))foreach($mainFiles['name'] as $idx=>$original){if(trim((string)$original)==='')continue;$file=['name'=>$original,'tmp_name'=>$mainFiles['tmp_name'][$idx]??'','size'=>$mainFiles['size'][$idx]??0,'error'=>$mainFiles['error'][$idx]??UPLOAD_ERR_NO_FILE];if(($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK||(int)$file['size']>5*1024*1024)throw new RuntimeException('Each photo must be no larger than 5 MB.');$mime=(new finfo(FILEINFO_MIME_TYPE))->file((string)$file['tmp_name']);if(!isset($allowedMime[$mime]))throw new RuntimeException('Photos must be JPG, JPEG, PNG, WEBP, or AVIF.');$photoList[]=['file'=>$file,'ext'=>$allowedMime[$mime]];}
+            // Use the Creator's complete name in both photo folder paths.
+            $creatorFolderParts=array_values(array_filter([
+                $creatorPathToken((string)($profile['first_name']??'')),
+                $creatorPathToken((string)($profile['middle_name']??'')),
+                $creatorPathToken((string)($profile['last_name']??'')),
+                $creatorPathToken((string)($profile['name_suffix']??''))
+            ],static fn($part)=>$part!==''));
+            $creatorFolder=implode('_',$creatorFolderParts)?:'creator_'.$user['id'];
             $removedMainPaths=array_values(array_filter(explode('|',(string)($_POST['removed_main_photos']??'')),static fn($v)=>$v!==''));
             $currentPhotoStmt=$pdo->prepare('SELECT photo_path FROM marketplace_product_photos WHERE product_id=? ORDER BY sort_order ASC,id ASC');$currentPhotoStmt->execute([$productId]);$currentMainPaths=array_map('strval',$currentPhotoStmt->fetchAll(PDO::FETCH_COLUMN));if(!$currentMainPaths&&!empty($existing['photo_path']))$currentMainPaths[]=(string)$existing['photo_path'];
             $removedMainPaths=array_values(array_intersect($removedMainPaths,$currentMainPaths));
@@ -297,16 +305,25 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && in_array((string)($_POST['action']??'
             $availablePhotoSlots=$replaceMainPhotos?5:max(0,5-count($keptMainPaths));
             if(count($photoList)>$availablePhotoSlots)throw new RuntimeException('Upload up to '.$availablePhotoSlots.' New Photo(s), based on the available spaces among the 5 Main Photos. Each photo must be no larger than 5 MB.');
             if($removedMainPaths||$photoList){
-                $folder=__DIR__.'/products/products/users/Main Photos/'.(string)$existing['product_code'].'_'.(int)$user['id'];
+                $folder=__DIR__.'/products/products/users/Main Photos/'.(string)$existing['product_code'].'_'.$creatorFolder;
                 if(!is_dir($folder)&&!mkdir($folder,0755,true)&&!is_dir($folder))throw new RuntimeException('Unable to create the Main Photos upload folder.');
                 $oldFolderFiles=[];
-                if($replaceMainPhotos&&is_dir($folder)){foreach(new DirectoryIterator($folder) as $entry){if($entry->isFile()&&!$entry->isLink())$oldFolderFiles[]=$entry->getPathname();}}
+                if($replaceMainPhotos){
+                    $legacyFolder=__DIR__.'/products/products/users/Main Photos/'.(string)$existing['product_code'].'_'.(int)$user['id'];
+                    foreach(array_unique([$folder,$legacyFolder]) as $cleanupFolder){
+                        if(is_dir($cleanupFolder)){
+                            foreach(new DirectoryIterator($cleanupFolder) as $entry){
+                                if($entry->isFile()&&!$entry->isLink())$oldFolderFiles[]=$entry->getPathname();
+                            }
+                        }
+                    }
+                }
                 $newPhotoRows=[];$sort=0;
                 foreach($keptMainPaths as $path)$newPhotoRows[]=$path;
                 foreach($photoList as $photo){
                     $filename='main_'.bin2hex(random_bytes(6)).'.'.$photo['ext'];$absolute=$folder.'/'.$filename;
                     if(!move_uploaded_file($photo['file']['tmp_name'],$absolute))throw new RuntimeException('Unable to save a main product photo.');
-                    $relative='products/products/users/Main Photos/'.(string)$existing['product_code'].'_'.(int)$user['id'].'/'.$filename;
+                    $relative='products/products/users/Main Photos/'.(string)$existing['product_code'].'_'.$creatorFolder.'/'.$filename;
                     $newPhotoRows[]=$relative;
                 }
                 $pdo->prepare('DELETE FROM marketplace_product_photos WHERE product_id=?')->execute([$productId]);
@@ -318,9 +335,7 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && in_array((string)($_POST['action']??'
                 $pdo->prepare('UPDATE marketplace_products SET photo_path=? WHERE id=?')->execute([$firstPhoto->fetchColumn()?:null,$productId]);
             }
             // Update existing variation details and replace variation photo files only when a new photo is uploaded.
-            $creatorFirst=trim((string)($profile['first_name']??''));$creatorMiddle=trim((string)($profile['middle_name']??''));$creatorLast=trim((string)($profile['last_name']??''));$creatorSuffix=trim((string)($profile['name_suffix']??''));
-            $folderToken=static function(string $v):string{$v=function_exists('iconv')?(iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$v)?:$v):$v;return trim(preg_replace('/[^A-Za-z0-9]+/','_',strtolower($v)),'_');};
-            $creatorFolder=implode('_',array_filter([$creatorFirst,$creatorMiddle,$creatorLast,$creatorSuffix],static fn($v)=>$v!==''));$creatorFolder=$folderToken($creatorFolder)?:'creator_'.$user['id'];
+            // Variation photos use the same product-code + Creator-name folder as main photos.
             $variationDirectory=__DIR__.'/products/products/users/Variation Photos/'.(string)$existing['product_code'].'_'.$creatorFolder;
             $variationRelativeDirectory='products/products/users/Variation Photos/'.(string)$existing['product_code'].'_'.$creatorFolder;
             $variationRows=$_POST['variations']??[];$variationUploads=$_FILES['variation_photos']??null;
