@@ -2125,4 +2125,13 @@ body{min-height:100vh;overflow-x:hidden}
 
 .creator-product-variation-current-photo{display:flex;align-items:center;gap:9px;margin-top:7px;padding:7px;border:1px solid rgba(190,150,165,.28);border-radius:7px;background:rgba(35,22,29,.55)}.creator-product-variation-current-photo img{width:68px;height:68px;object-fit:cover;border-radius:5px;border:1px solid rgba(255,255,255,.18)}.creator-product-variation-current-photo span{font-size:11px;color:#d7c4cc}
 </style>
-\n<style>\n/* Dynamic Reorder Status colors in My Seller Page > Products > My Inventory > Add Inventory. */\n#ci-reorder-status.reorder-sufficient{background-color:#22c55e!important;border-color:#16a34a!important;color:#082b15!important;font-weight:700}\n#ci-reorder-status.reorder-low-stock{background-color:#f59e0b!important;border-color:#d97706!important;color:#2b1900!important;font-weight:700}\n#ci-reorder-status.reorder-critical{background-color:#dc2626!important;border-color:#b91c1c!important;color:#fff!important;font-weight:700}\n#ci-reorder-status.reorder-on-order{background-color:#3b82f6!important;border-color:#2563eb!important;color:#fff!important;font-weight:700}\n#ci-reorder-status.reorder-overstocked{background-color:#9ca3af!important;border-color:#6b7280!important;color:#202124!important;font-weight:700}\n</style>\n</body></html>
+
+<style>
+/* Dynamic Reorder Status colors in My Seller Page > Products > My Inventory > Add Inventory. */
+#ci-reorder-status.reorder-sufficient{background-color:#22c55e!important;border-color:#16a34a!important;color:#082b15!important;font-weight:700;appearance:none;-webkit-appearance:none}
+#ci-reorder-status.reorder-low-stock{background-color:#f59e0b!important;border-color:#d97706!important;color:#2b1900!important;font-weight:700;appearance:none;-webkit-appearance:none}
+#ci-reorder-status.reorder-critical{background-color:#dc2626!important;border-color:#b91c1c!important;color:#fff!important;font-weight:700;appearance:none;-webkit-appearance:none}
+#ci-reorder-status.reorder-on-order{background-color:#3b82f6!important;border-color:#2563eb!important;color:#fff!important;font-weight:700;appearance:none;-webkit-appearance:none}
+#ci-reorder-status.reorder-overstocked{background-color:#9ca3af!important;border-color:#6b7280!important;color:#202124!important;font-weight:700;appearance:none;-webkit-appearance:none}
+</style>
+</body></html>
