@@ -3768,3 +3768,30 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 .marketplace-inventory-table tbody tr:last-child td{border-bottom:0}
 </style>
 <style id="marketplace-total-stock-column">.marketplace-inventory-table .marketplace-inventory-total-stock{vertical-align:top!important;text-align:left!important;font:11px Ubuntu,sans-serif!important;overflow-wrap:anywhere!important}.marketplace-inventory-table .marketplace-inventory-total-stock strong{display:block!important;font:700 11px Ubuntu,sans-serif!important}.marketplace-inventory-table .marketplace-inventory-total-stock b{display:block!important;margin-top:5px!important;color:#f0c94a!important;font:700 11px Ubuntu,sans-serif!important}.marketplace-inventory-table th:nth-child(6){width:14%!important}.marketplace-inventory-table th:nth-child(7){width:130px!important}</style>
+
+<style id="marketplace-my-inventory-checkbox-style">
+.marketplace-table input[type="checkbox"],
+.marketplace-inventory-table input[type="checkbox"],
+#marketplace-sellers-select-all,#marketplace-category-select-all,#marketplace-products-select-all,#marketplace-inventory-select-all{
+ appearance:none!important;-webkit-appearance:none!important;
+ width:19px!important;height:19px!important;min-width:19px!important;min-height:19px!important;
+ margin:0!important;border:1.5px solid #a72d48!important;border-radius:5px!important;
+ background:linear-gradient(145deg,#35131f,#1b1016)!important;cursor:pointer;
+ display:inline-grid!important;place-content:center!important;vertical-align:middle;box-sizing:border-box!important;
+}
+.marketplace-table input[type="checkbox"]:checked,
+.marketplace-inventory-table input[type="checkbox"]:checked,
+#marketplace-sellers-select-all:checked,#marketplace-category-select-all:checked,#marketplace-products-select-all:checked,#marketplace-inventory-select-all:checked{
+ background:linear-gradient(135deg,#8f243b,#c43d57)!important;border-color:#ed8498!important;
+ box-shadow:0 0 0 2px rgba(190,52,75,.14)!important;
+}
+.marketplace-table input[type="checkbox"]:checked:after,
+.marketplace-inventory-table input[type="checkbox"]:checked:after,
+#marketplace-sellers-select-all:checked:after,#marketplace-category-select-all:checked:after,#marketplace-products-select-all:checked:after,#marketplace-inventory-select-all:checked:after{
+ content:"✓";font:700 13px Ubuntu,sans-serif;color:#fff;
+}
+.marketplace-table input[type="checkbox"]:indeterminate,
+.marketplace-inventory-table input[type="checkbox"]:indeterminate,
+#marketplace-sellers-select-all:indeterminate,#marketplace-category-select-all:indeterminate,#marketplace-products-select-all:indeterminate,#marketplace-inventory-select-all:indeterminate{background:#a72d48!important}
+.marketplace-table input[type="checkbox"]:focus-visible,.marketplace-inventory-table input[type="checkbox"]:focus-visible{outline:2px solid #ed8498!important;outline-offset:2px!important}
+</style>
