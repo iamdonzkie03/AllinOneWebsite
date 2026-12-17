@@ -6897,3 +6897,37 @@ body input[type="checkbox"]:not(.forum-status-toggle input):indeterminate{backgr
 body input[type="checkbox"]:not(.forum-status-toggle input):focus-visible{outline:2px solid #ed8498!important;outline-offset:2px!important}
 .gallery-folder-select-all,.gallery-folder-select,.gallery-photo-select,.slideshow-photo-list-toolbar label,.content-manager label{display:inline-flex;align-items:center;gap:7px}
 </style>
+
+
+<style id="admin-my-inventory-selected-row-highlight">
+/* Selection styling mirrors My Inventory across all requested admin lists. */
+.admin-main table tbody tr:has(input[type="checkbox"]:checked) > td,
+.content-manager table tbody tr:has(input[type="checkbox"]:checked) > td,
+#forum-panel-view table tbody tr:has(input[type="checkbox"]:checked) > td{
+ background:linear-gradient(90deg,rgba(151,35,61,.28),rgba(151,35,61,.16))!important;
+ border-top:1px solid rgba(237,132,152,.38)!important;
+ border-bottom:1px solid rgba(237,132,152,.38)!important;
+}
+.admin-main table tbody tr:has(input[type="checkbox"]:checked) > td:first-child,
+.content-manager table tbody tr:has(input[type="checkbox"]:checked) > td:first-child,
+#forum-panel-view table tbody tr:has(input[type="checkbox"]:checked) > td:first-child{
+ box-shadow:inset 3px 0 0 #c43d57!important;
+}
+.gallery-photo-card:has(input[type="checkbox"]:checked),
+.gallery-folder-tile:has(input[type="checkbox"]:checked),
+.mega-panel-record:has(input[type="checkbox"]:checked){
+ background:linear-gradient(145deg,rgba(151,35,61,.28),rgba(45,18,29,.72))!important;
+ border-color:#ed8498!important;
+ box-shadow:0 0 0 2px rgba(190,52,75,.22),0 8px 22px rgba(0,0,0,.22)!important;
+}
+.gallery-photo-card:has(input[type="checkbox"]:checked) .gallery-photo-image,
+.gallery-folder-tile:has(input[type="checkbox"]:checked) .gallery-folder-cover,
+.mega-panel-record:has(input[type="checkbox"]:checked) .mega-panel-record-art{
+ outline:1px solid rgba(237,132,152,.5);
+ outline-offset:-1px;
+}
+.gallery-photo-select,.gallery-folder-select,.gallery-folder-select-all,
+.slideshow-photo-list-toolbar label,.mega-panel-bulk-toolbar label{
+ display:inline-flex!important;align-items:center!important;gap:7px!important;
+}
+</style>
