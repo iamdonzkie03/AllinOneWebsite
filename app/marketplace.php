@@ -4044,3 +4044,30 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 <style id="marketplace-inventory-delete-modal-button-spacing">
 #marketplace-inventory-delete-confirm-modal .users-delete-modal-actions{display:flex!important;justify-content:center!important;gap:16px!important}
 </style>
+
+
+<style id="marketplace-inventory-delete-confirm-larger-text">
+/* Improve readability for both single-record and multi-record confirmations. */
+#marketplace-inventory-delete-confirm-modal #marketplace-inventory-delete-confirm-copy,
+#marketplace-inventory-delete-confirm-modal #marketplace-inventory-delete-confirm-copy p{
+ font-size:15px!important;
+ line-height:1.7!important;
+}
+#marketplace-inventory-delete-confirm-modal #marketplace-inventory-delete-confirm-list,
+#marketplace-inventory-delete-confirm-modal #marketplace-inventory-delete-confirm-list .marketplace-product-delete-detail{
+ font-size:15px!important;
+ line-height:1.7!important;
+}
+#marketplace-inventory-delete-confirm-modal #marketplace-inventory-delete-confirm-list .marketplace-delete-name,
+#marketplace-inventory-delete-confirm-modal #marketplace-inventory-delete-confirm-list .marketplace-delete-code{
+ font-size:15px!important;
+}
+#marketplace-inventory-delete-confirm-modal .marketplace-product-delete-table th,
+#marketplace-inventory-delete-confirm-modal .marketplace-product-delete-table td,
+#marketplace-inventory-delete-confirm-modal .marketplace-product-delete-table .marketplace-delete-row-number,
+#marketplace-inventory-delete-confirm-modal .marketplace-product-delete-table .marketplace-delete-product-id-cell,
+#marketplace-inventory-delete-confirm-modal .marketplace-product-delete-table .marketplace-delete-product-name-cell{
+ font-size:14px!important;
+ line-height:1.65!important;
+}
+</style>
