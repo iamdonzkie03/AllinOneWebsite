@@ -3878,3 +3878,16 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  .marketplace-seller-overview .marketplace-seller-table td{padding:6px 3px!important}
 }
 </style>
+
+
+<style id="marketplace-seller-accounts-my-inventory-header-format">
+/* Seller Accounts column headers exactly follow My Inventory typography and header treatment. */
+.marketplace-seller-overview .marketplace-seller-table thead th,
+.marketplace-seller-overview .marketplace-seller-table thead th *{
+ font-family:Ubuntu,sans-serif!important;font-size:11px!important;font-weight:700!important;
+ line-height:1.35!important;letter-spacing:normal!important;text-transform:none!important;
+ color:#f1dce3!important;
+}
+.marketplace-seller-overview .marketplace-seller-table thead th{background:#241820!important;padding:7px 4px!important;text-align:left!important;vertical-align:top!important}
+.marketplace-seller-overview .marketplace-seller-table thead th:first-child{text-align:center!important}
+</style>
