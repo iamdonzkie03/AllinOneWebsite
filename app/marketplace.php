@@ -2656,6 +2656,24 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
  max-width:54px!important;
 }
 
+/* Match Stock Levels & Locations record typography and wrapping to My Inventory.
+   Column headings retain their existing typography. */
+.marketplace-inventory-table tbody td,
+.marketplace-inventory-table tbody td *,
+.marketplace-inventory-table tbody td small,
+.marketplace-inventory-table tbody td strong,
+.marketplace-inventory-table tbody td button{
+ font-size:11px!important;
+}
+.marketplace-inventory-table tbody td{
+ overflow-wrap:anywhere!important;
+ word-break:normal!important;
+ white-space:normal!important;
+}
+.marketplace-inventory-table tbody td small{
+ white-space:normal!important;
+}
+
 /* The inline !important declarations on the five inventory header cells are
    intentional: they override the admin theme and responsive table typography. */
 </style>
