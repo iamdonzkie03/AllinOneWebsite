@@ -1555,7 +1555,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 /* Products bulk selection reuses the Registered User Accounts button and modal theme. */
 .marketplace-products-bulk-toolbar{display:flex;align-items:center;width:100%}
 .marketplace-product-select-cell{width:38px;text-align:center!important}.marketplace-product-select-cell input{width:15px;height:15px;accent-color:#bd344b;cursor:pointer}
-.marketplace-products-table tr.is-selected{background:rgba(139,31,48,.09)}
+.marketplace-products-table tr.is-selected{background:#8b1f3024!important;background-image:none!important;border:0!important;box-shadow:none!important;outline:0!important}
 .marketplace-products-delete-confirm-modal button:focus-visible,.marketplace-products-delete-success-modal button:focus-visible,.marketplace-product-select-cell input:focus-visible{outline:2px solid #e17a8d;outline-offset:2px}
 /* Products filter and pagination mirror Registered User Accounts controls. */
 .marketplace-products-controls{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:0 0 12px}
@@ -4170,9 +4170,24 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  min-width:200px!important;max-width:min(320px,80vw)!important;white-space:normal!important;
 }
 .marketplace-products-table tbody tr:last-child td{border-bottom:0!important}
-.marketplace-products-table tbody tr.is-selected>td{
+/* Selected Master Catalog rows use a plain solid tint only:
+   no side bar, accent stripe, gradient, outline, shadow, or separator highlight. */
+.marketplace-products-table tbody tr.is-selected,
+.marketplace-products-table tbody tr.is-selected>td,
+.marketplace-products-table tbody tr.is-selected:hover,
+.marketplace-products-table tbody tr.is-selected:hover>td{
  background:#8b1f3024!important;
- border-bottom-color:transparent!important;
+ background-image:none!important;
+ border-top:0!important;
+ border-bottom:0!important;
+ border-left:0!important;
+ border-right:0!important;
+ box-shadow:none!important;
+ outline:0!important;
+}
+.marketplace-products-table tbody tr.is-selected>td::before,
+.marketplace-products-table tbody tr.is-selected>td::after{
+ content:none!important;display:none!important;
 }
 .marketplace-products-table input[type="checkbox"]{vertical-align:top!important}
 .marketplace-products-table thead th:not(:first-child){font-weight:800!important}
@@ -4180,5 +4195,22 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 @media(max-width:900px){
  .marketplace-products-table-wrap{overflow-x:auto!important}
  .marketplace-products-table{min-width:980px!important}
+}
+</style>
+
+<style id="marketplace-master-catalog-selection-no-bars-or-lines">
+/* Ensure selection never draws a vertical bar or horizontal highlight line. */
+.marketplace-products-table tr.is-selected,
+.marketplace-products-table tr.is-selected td{
+ background:#8b1f3024!important;background-image:none!important;
+ border-color:transparent!important;box-shadow:none!important;outline:0!important;
+}
+.marketplace-products-table tr.is-selected td:first-child,
+.marketplace-products-table tr.is-selected td:last-child{
+ border-left:0!important;border-right:0!important;
+}
+.marketplace-products-table tr.is-selected td::before,
+.marketplace-products-table tr.is-selected td::after{
+ content:none!important;display:none!important;
 }
 </style>
