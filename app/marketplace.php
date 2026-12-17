@@ -4047,11 +4047,15 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 
 
 <style id="marketplace-inventory-delete-confirm-larger-text">
-/* Confirmation message is 25px; record identifiers/details remain 15px. */
+/* Confirmation title is 25px; message and record details retain requested sizes. */
+#marketplace-inventory-delete-confirm-modal #marketplace-inventory-delete-confirm-title{
+ font-size:25px!important;
+ line-height:1.35!important;
+}
 #marketplace-inventory-delete-confirm-modal #marketplace-inventory-delete-confirm-copy,
 #marketplace-inventory-delete-confirm-modal #marketplace-inventory-delete-confirm-copy p{
- font-size:25px!important;
- line-height:1.5!important;
+ font-size:15px!important;
+ line-height:1.7!important;
 }
 #marketplace-inventory-delete-confirm-modal #marketplace-inventory-delete-confirm-list,
 #marketplace-inventory-delete-confirm-modal #marketplace-inventory-delete-confirm-list .marketplace-product-delete-detail{
