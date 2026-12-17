@@ -4198,6 +4198,48 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 }
 </style>
 
+
+<style id="marketplace-master-catalog-checked-row-override">
+/* Master Catalog also carries the shared .marketplace-table class.
+   Override its generic selected-row decorations at the actual table/tbody level. */
+#marketplace-products-tbody > tr.is-selected,
+#marketplace-products-tbody > tr:has(> td .marketplace-product-select:checked){
+ background:#8b1f3024!important;
+ background-image:none!important;
+ border:0!important;
+ outline:0!important;
+ box-shadow:none!important;
+}
+#marketplace-products-tbody > tr.is-selected > td,
+#marketplace-products-tbody > tr:has(> td .marketplace-product-select:checked) > td{
+ background:#8b1f3024!important;
+ background-image:none!important;
+ border-top:0!important;
+ border-bottom:0!important;
+ border-left:0!important;
+ border-right:0!important;
+ border-color:transparent!important;
+ outline:0!important;
+ box-shadow:none!important;
+}
+#marketplace-products-tbody > tr.is-selected > td:first-child,
+#marketplace-products-tbody > tr:has(> td .marketplace-product-select:checked) > td:first-child{
+ border-left:0!important;
+ box-shadow:none!important;
+}
+#marketplace-products-tbody > tr.is-selected > td::before,
+#marketplace-products-tbody > tr.is-selected > td::after,
+#marketplace-products-tbody > tr:has(> td .marketplace-product-select:checked) > td::before,
+#marketplace-products-tbody > tr:has(> td .marketplace-product-select:checked) > td::after{
+ content:none!important;
+ display:none!important;
+}
+#marketplace-products-tbody .marketplace-product-select:checked{
+ outline:0!important;
+ box-shadow:none!important;
+}
+</style>
+
 <style id="marketplace-master-catalog-selection-no-bars-or-lines">
 /* Ensure selection never draws a vertical bar or horizontal highlight line. */
 .marketplace-products-table tr.is-selected,
