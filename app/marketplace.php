@@ -3152,7 +3152,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
   </td>
   <td class="marketplace-inventory-batch-cell">
    <?php if(!$itemBatches): ?><small class="marketplace-inventory-no-batches">No batches created</small><?php else: ?>
-    <div class="marketplace-inventory-batch-metrics"><?php foreach($itemBatches as $batchItem): ?><div class="marketplace-inventory-batch-entry marketplace-inventory-record"><strong><?=e((string)($batchItem['batch_number']??'') ?: '—')?></strong><a class="btn light marketplace-edit-batch-lot" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;edit_inventory=<?=(int)$batchItem['id']?>">Edit Batch/Lot</a></div><?php endforeach; ?></div>
+    <div class="marketplace-inventory-batch-metrics"><?php foreach($itemBatches as $batchItem): ?><div class="marketplace-inventory-batch-entry marketplace-inventory-record"><strong><?=e((string)($batchItem['batch_number']??'') ?: '—')?></strong><small>Added: <?=$quantityFormat($batchItem['added_quantity']??0)?></small><a class="btn light marketplace-edit-batch-lot" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;edit_inventory=<?=(int)$batchItem['id']?>">Edit Batch/Lot</a></div><?php endforeach; ?></div>
    <?php endif; ?>
   </td>
   <td class="marketplace-inventory-stock-info">
@@ -3610,3 +3610,31 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 <?php foreach($marketplaceInvoiceRows as $invoice): ?><tr id="invoice-record-<?=e(rawurlencode((string)$invoice['invoice_no']))?>"><td><strong><?=e($invoice['invoice_no'])?></strong></td><td><strong><?=e($invoice['product_name_snapshot'])?></strong><small><?=e((string)$invoice['category_snapshot'])?> · <?=e((string)$invoice['brand_snapshot'])?> · <?=e((string)$invoice['model_snapshot'])?></small><small><?=e((string)$invoice['description_snapshot'])?></small></td><td><?=e($invoice['buyer_name'])?></td><td><?=(int)$invoice['quantity']?></td><td><?=$money($invoice['unit_price'])?></td><td><?=number_format((float)$invoice['tax_rate'],3)?>%</td><td><?=$money($invoice['total_price'])?></td><td><div class="marketplace-actions"><a class="btn light" href="#invoice-record-<?=e(rawurlencode((string)$invoice['invoice_no']))?>">View</a><button class="btn" type="button" onclick="window.print()">Print</button></div></td></tr><?php endforeach; ?>
 </tbody></table></div><?php endif; ?></section>
 <?php endif; ?>
+
+
+<style id="marketplace-inventory-match-my-inventory">
+.marketplace-inventory-table-wrap{width:100%!important;max-width:100%!important;overflow-x:hidden!important;box-sizing:border-box!important}
+.marketplace-inventory-table{width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;color:#f2e8ec!important;font:11px Ubuntu,sans-serif!important}
+.marketplace-inventory-table th,.marketplace-inventory-table td{box-sizing:border-box!important;padding:7px 4px!important;border-bottom:1px solid #49313a!important;text-align:left!important;vertical-align:top!important;overflow-wrap:anywhere!important;word-break:normal!important;font-family:Ubuntu,sans-serif!important;font-size:11px!important;line-height:normal!important}
+.marketplace-inventory-table th{background:#241820!important;color:#f1dce3!important;letter-spacing:0!important;white-space:normal!important}
+.marketplace-inventory-table th:first-child,.marketplace-inventory-table td:first-child{width:40px!important;min-width:40px!important;max-width:40px!important;text-align:center!important}
+.marketplace-inventory-table th:nth-child(2),.marketplace-inventory-table td:nth-child(2){width:24%!important}
+.marketplace-inventory-table th:nth-child(3),.marketplace-inventory-table td:nth-child(3){width:13%!important}
+.marketplace-inventory-table th:nth-child(4),.marketplace-inventory-table td:nth-child(4){width:23%!important}
+.marketplace-inventory-table th:nth-child(5),.marketplace-inventory-table td:nth-child(5){width:17%!important}
+.marketplace-inventory-table th:nth-child(6),.marketplace-inventory-table td:nth-child(6){width:160px!important}
+.marketplace-inventory-product{min-width:0!important;max-width:none!important;overflow-wrap:anywhere!important;word-break:normal!important}
+.marketplace-inventory-product strong{display:block!important;margin:0 0 5px!important;color:var(--text)!important;font:700 11px Ubuntu,sans-serif!important}
+.marketplace-inventory-product small,.marketplace-inventory-table td small{display:block!important;margin-top:4px!important;white-space:normal!important;line-height:normal!important;font:11px Ubuntu,sans-serif!important;overflow-wrap:anywhere!important;word-break:normal!important}
+.marketplace-inventory-batch-cell{min-width:0!important;overflow-wrap:anywhere!important;word-break:normal!important}
+.marketplace-inventory-batch-entry,.marketplace-inventory-batch-metrics{display:grid!important;gap:5px!important;padding:0 0 7px!important;margin:0!important;border-bottom:1px solid rgba(255,255,255,.10)!important}
+.marketplace-inventory-record,.marketplace-inventory-checkbox-record{min-height:0!important;gap:5px!important;padding:0 0 7px!important;margin:0!important;align-content:start!important}
+.marketplace-inventory-status{display:inline-block!important;max-width:100%!important;padding:4px 6px!important;border-radius:5px!important;font:700 11px/1.3 Ubuntu,sans-serif!important;white-space:normal!important;overflow-wrap:anywhere!important}
+.marketplace-inventory-table .marketplace-edit-batch-lot{display:inline-flex!important;justify-self:start!important;width:max-content!important;min-width:0!important;max-width:100%!important;margin-top:2px!important;padding:5px 8px!important;border:1px solid rgba(104,196,235,.7)!important;border-radius:6px!important;background:#add8e6!important;color:#17242b!important;font:700 11px Ubuntu,sans-serif!important;line-height:normal!important;white-space:normal!important;overflow-wrap:anywhere!important;text-decoration:none!important}
+.marketplace-inventory-table .marketplace-inventory-actions{min-width:0!important;display:flex!important;flex-direction:row!important;align-items:flex-start!important;justify-content:flex-start!important;gap:7px!important;white-space:normal!important}
+.marketplace-inventory-table .marketplace-inventory-actions .btn,.marketplace-inventory-table .marketplace-inventory-action-button{width:auto!important;min-width:54px!important;max-width:100%!important;flex:0 1 auto!important;height:auto!important;min-height:28px!important;padding:5px 8px!important;font:700 11px Ubuntu,sans-serif!important;line-height:normal!important;white-space:normal!important}
+.marketplace-inventory-checkbox-record{display:flex!important;align-items:flex-start!important;justify-content:center!important}
+.marketplace-inventory-checkbox-record input{margin:0 auto!important}
+.marketplace-inventory-table .marketplace-inventory-variation-highlight{display:block!important;margin-top:4px!important;padding:4px 7px!important;border:1px solid #68c4eb!important;border-radius:5px!important;background:#4bb4e129!important;color:#c7efff!important}
+.marketplace-inventory-table .marketplace-inventory-variation-highlight strong,.marketplace-inventory-table .marketplace-inventory-variation-highlight span{font:11px Ubuntu,sans-serif!important}
+</style>
