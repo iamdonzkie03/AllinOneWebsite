@@ -3177,7 +3177,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <?php else: ?>—<?php endif; ?>
   </td>
   <?php if($batchFirst): $totalVariationStock=array_sum(array_map(static fn($stockBatch)=>(float)($stockBatch['stock_on_hand']??0),$itemBatches)); ?>
-  <td class="marketplace-inventory-total-stock" rowspan="<?=$batchRowspan?>"><strong>Total Stock on Hand:</strong><b><?=$quantityFormat($totalVariationStock)?></b></td>
+  <td class="marketplace-inventory-total-stock" rowspan="<?=$batchRowspan?>"><b><?=$quantityFormat($totalVariationStock)?></b></td>
   <?php endif; ?>
   <td class="marketplace-inventory-actions-cell">
    <div class="marketplace-inventory-actions">
