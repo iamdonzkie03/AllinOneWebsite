@@ -4094,3 +4094,10 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
   line-height:1!important;
 }
 </style>
+
+<style id="marketplace-inventory-delete-success-heading-size">
+/* Set the Delete Inventory Successful confirmation header to 25px. */
+#marketplace-inventory-delete-success-modal #marketplace-inventory-delete-success-title{
+  font-size:25px!important;
+}
+</style>
