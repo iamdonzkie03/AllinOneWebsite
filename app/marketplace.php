@@ -3638,3 +3638,50 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 .marketplace-inventory-table .marketplace-inventory-variation-highlight{display:block!important;margin-top:4px!important;padding:4px 7px!important;border:1px solid #68c4eb!important;border-radius:5px!important;background:#4bb4e129!important;color:#c7efff!important}
 .marketplace-inventory-table .marketplace-inventory-variation-highlight strong,.marketplace-inventory-table .marketplace-inventory-variation-highlight span{font:11px Ubuntu,sans-serif!important}
 </style>
+
+
+<style id="marketplace-batch-row-dividers">
+/* One continuous divider for each batch/lot across the aligned inventory columns. */
+.marketplace-inventory-table .marketplace-inventory-batch-metrics{border-bottom:0!important}
+.marketplace-inventory-table .marketplace-inventory-batch-entry,
+.marketplace-inventory-table .marketplace-inventory-record,
+.marketplace-inventory-table .marketplace-inventory-checkbox-record{
+ box-sizing:border-box!important;
+ border-bottom:1px solid rgba(255,255,255,.18)!important;
+ padding-bottom:7px!important;
+ margin-bottom:0!important;
+}
+.marketplace-inventory-table .marketplace-inventory-batch-entry:last-child,
+.marketplace-inventory-table .marketplace-inventory-record:last-child,
+.marketplace-inventory-table .marketplace-inventory-checkbox-record:last-child{border-bottom:0!important}
+</style>
+<script id="marketplace-batch-row-divider-alignment">
+(function(){
+ const table=document.querySelector('.marketplace-inventory-table');
+ if(!table)return;
+ const alignBatchDividers=()=>{
+  table.querySelectorAll('tbody tr').forEach(row=>{
+   const columns=[
+    row.querySelector('.marketplace-product-select-cell .marketplace-inventory-batch-metrics'),
+    row.querySelector('.marketplace-inventory-batch-cell > .marketplace-inventory-batch-metrics'),
+    row.querySelector('.marketplace-inventory-stock-info > .marketplace-inventory-batch-metrics'),
+    row.querySelector('.marketplace-inventory-reorder-info > .marketplace-inventory-batch-metrics')
+   ].filter(Boolean);
+   columns.forEach(group=>group.querySelectorAll(':scope > .marketplace-inventory-batch-entry,:scope > .marketplace-inventory-record,:scope > .marketplace-inventory-checkbox-record').forEach(entry=>{entry.style.minHeight='0px';}));
+   const entries=columns.map(group=>Array.from(group.children).filter(el=>el.matches('.marketplace-inventory-batch-entry,.marketplace-inventory-record,.marketplace-inventory-checkbox-record')));
+   const count=Math.max(0,...entries.map(list=>list.length));
+   for(let i=0;i<count;i++){
+    const batchEntries=entries.map(list=>list[i]).filter(Boolean);
+    const height=Math.max(0,...batchEntries.map(el=>el.getBoundingClientRect().height));
+    batchEntries.forEach(el=>{el.style.minHeight=Math.ceil(height)+'px';});
+   }
+  });
+ };
+ alignBatchDividers();
+ window.addEventListener('load',alignBatchDividers,{once:true});
+ window.addEventListener('resize',alignBatchDividers);
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(alignBatchDividers);
+ const observer=new MutationObserver(alignBatchDividers);
+ observer.observe(table,{childList:true,subtree:true,characterData:true});
+})();
+</script>
