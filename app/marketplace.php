@@ -3694,3 +3694,30 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 .marketplace-inventory-table .marketplace-inventory-actions-metrics .marketplace-inventory-record{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:6px!important;min-width:0!important}
 .marketplace-inventory-table .marketplace-inventory-actions-metrics .marketplace-inventory-action-button{display:inline-flex!important;flex:0 1 auto!important;width:auto!important;min-width:54px!important;max-width:100%!important;height:auto!important;min-height:28px!important;padding:5px 8px!important;font:700 11px Ubuntu,sans-serif!important;white-space:normal!important}
 </style>
+
+
+<style id="marketplace-batch-record-horizontal-separators">
+/* The horizontal rule is the batch/lot row separator: one aligned rule beneath
+   the same batch record in Batch/Lot, Stock, Reorder and Actions columns. */
+.marketplace-inventory-table td.marketplace-inventory-batch-cell > .marketplace-inventory-batch-metrics,
+.marketplace-inventory-table td.marketplace-inventory-stock-info > .marketplace-inventory-batch-metrics,
+.marketplace-inventory-table td.marketplace-inventory-reorder-info > .marketplace-inventory-batch-metrics,
+.marketplace-inventory-table td.marketplace-inventory-actions-cell > .marketplace-inventory-actions-metrics,
+.marketplace-inventory-table td.marketplace-product-select-cell > .marketplace-inventory-batch-metrics{border:0!important}
+.marketplace-inventory-table .marketplace-inventory-batch-entry.marketplace-inventory-record,
+.marketplace-inventory-table .marketplace-inventory-checkbox-record{
+ display:flex!important;
+ box-sizing:border-box!important;
+ border-bottom:1px solid rgba(255,255,255,.22)!important;
+ padding-bottom:8px!important;
+ margin:0!important;
+}
+.marketplace-inventory-table .marketplace-inventory-stock-info .marketplace-inventory-record,
+.marketplace-inventory-table .marketplace-inventory-reorder-info .marketplace-inventory-record{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:flex-start!important;
+}
+.marketplace-inventory-table .marketplace-inventory-batch-entry:last-child,
+.marketplace-inventory-table .marketplace-inventory-checkbox-record:last-child{border-bottom:0!important}
+</style>
