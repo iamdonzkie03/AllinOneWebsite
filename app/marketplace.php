@@ -3176,9 +3176,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
     <small><strong>Reorder Point:</strong> <?=$quantityFormat($batchItem['reorder_point']??0)?></small>
    <?php else: ?>—<?php endif; ?>
   </td>
-  <?php if($batchFirst): $totalVariationStock=array_sum(array_map(static fn($stockBatch)=>(float)($stockBatch['stock_on_hand']??0),$itemBatches)); ?>
-  <td class="marketplace-inventory-total-stock" rowspan="<?=$batchRowspan?>"><b><?=$quantityFormat($totalVariationStock)?></b></td>
-  <?php endif; ?>
+
   <td class="marketplace-inventory-actions-cell">
    <div class="marketplace-inventory-actions">
     <?php if($batchFirst): ?><a class="btn light marketplace-inventory-action-button marketplace-add-batch-lot" title="Add Batch/Lot" aria-label="Add Batch/Lot for <?=e((string)$item['product_name'])?> <?=e((string)($item['variation_label']??''))?>" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;add_inventory_product=<?=(int)$item['linked_product_id']?><?php if(!empty($item['linked_variation_id'])): ?>&amp;add_inventory_variation=<?=(int)$item['linked_variation_id']?><?php endif; ?>">Add Batch/Lot</a><?php endif; ?>
