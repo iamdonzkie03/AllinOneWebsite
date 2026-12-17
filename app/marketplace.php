@@ -4031,8 +4031,9 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  font-weight:800!important;
 }
 .marketplace-inventory-table thead th:nth-child(2){
- position:relative!important;
- left:-65px!important;
+ position:static!important;
+ left:auto!important;
+ text-indent:-65px!important;
  font-weight:800!important;
 }
 .marketplace-inventory-table thead th:not(:nth-child(2)){
