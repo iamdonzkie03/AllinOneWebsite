@@ -3827,3 +3827,54 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 <script id="marketplace-exact-my-inventory-selection-sync">
 (()=>{const sync=box=>{if(!(box instanceof HTMLInputElement)||box.type!=='checkbox')return;const row=box.closest('.marketplace-table tbody tr,.marketplace-inventory-table tbody tr');if(row)row.classList.toggle('is-selected',!!row.querySelector('input[type="checkbox"]:checked'));};document.addEventListener('change',event=>sync(event.target));document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('.marketplace-table tbody tr,.marketplace-inventory-table tbody tr').forEach(row=>{const box=row.querySelector('input[type="checkbox"]');if(box)sync(box);}));})();
 </script>
+
+<style id="marketplace-seller-accounts-my-inventory-table-design">
+/* Seller Accounts: mirror My Inventory's compact fixed-width table presentation. */
+.marketplace-seller-overview .table-wrap{
+ width:100%;max-width:100%;overflow-x:hidden;border:1px solid #4b303b;border-radius:9px
+}
+.marketplace-seller-overview .marketplace-seller-table{
+ width:100%!important;min-width:0!important;max-width:100%;table-layout:fixed!important;
+ border-collapse:collapse!important;color:#f2e8ec;font:11px Ubuntu,sans-serif!important
+}
+.marketplace-seller-overview .marketplace-seller-table th,
+.marketplace-seller-overview .marketplace-seller-table td{
+ box-sizing:border-box;padding:7px 4px!important;border-bottom:1px solid #49313a!important;
+ text-align:left;vertical-align:top!important;overflow-wrap:anywhere;word-break:normal;
+ font:11px Ubuntu,sans-serif!important;line-height:1.35
+}
+.marketplace-seller-overview .marketplace-seller-table th{
+ background:#241820!important;color:#f1dce3!important;font-size:11px!important;
+ font-weight:700;text-transform:none;letter-spacing:normal
+}
+.marketplace-seller-overview .marketplace-seller-table td strong,
+.marketplace-seller-overview .marketplace-seller-table td small{font-size:11px!important;line-height:1.35}
+.marketplace-seller-overview .marketplace-seller-table th:first-child,
+.marketplace-seller-overview .marketplace-seller-table td:first-child{
+ width:5%!important;text-align:center
+}
+.marketplace-seller-overview .marketplace-seller-table th:nth-child(2){width:19%}
+.marketplace-seller-overview .marketplace-seller-table th:nth-child(3){width:18%}
+.marketplace-seller-overview .marketplace-seller-table th:nth-child(4){width:12%}
+.marketplace-seller-overview .marketplace-seller-table th:nth-child(5){width:13%}
+.marketplace-seller-overview .marketplace-seller-table th:nth-child(6){width:12%}
+.marketplace-seller-overview .marketplace-seller-table th:nth-child(7){width:21%}
+.marketplace-seller-overview .marketplace-seller-actions{
+ min-height:0!important;gap:5px!important;align-items:flex-start!important;flex-wrap:wrap
+}
+.marketplace-seller-overview .marketplace-seller-actions .marketplace-seller-view-open{
+ min-width:48px!important;padding:5px 7px!important;font:11px Ubuntu,sans-serif!important
+}
+.marketplace-seller-overview .marketplace-seller-actions .user-toggle{
+ min-width:88px!important;height:28px!important;padding:3px 7px!important;font:11px Ubuntu,sans-serif!important
+}
+.marketplace-seller-overview .marketplace-seller-actions .user-toggle .toggle-knob{
+ width:20px!important;height:20px!important;flex-basis:20px!important
+}
+.marketplace-seller-overview .marketplace-seller-table tr.is-selected{background:#8b1f3024!important}
+.marketplace-seller-overview .marketplace-seller-table tr.is-selected>td{background:transparent!important}
+@media(max-width:760px){
+ .marketplace-seller-overview .marketplace-seller-table th,
+ .marketplace-seller-overview .marketplace-seller-table td{padding:6px 3px!important}
+}
+</style>
