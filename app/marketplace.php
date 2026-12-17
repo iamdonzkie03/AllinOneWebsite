@@ -3899,3 +3899,33 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 .marketplace-seller-overview .marketplace-seller-table thead th{text-transform:uppercase!important}
 .marketplace-seller-overview .marketplace-seller-table thead th *{text-transform:uppercase!important}
 </style>
+
+<style id="marketplace-stock-levels-checkbox-alignment-and-clean-selection">
+/* Stock Levels & Locations: keep selection clean and align row checkboxes to the left. */
+.marketplace-inventory-table th:first-child,
+.marketplace-inventory-table td:first-child{
+ text-align:left!important;
+ padding-left:8px!important;
+ padding-right:4px!important;
+}
+#marketplace-inventory-tbody tr:has(.marketplace-inventory-select:checked)>td{
+ background:#8b1f3024!important;
+ border-top:0!important;
+ border-bottom:1px solid #49313a!important;
+ box-shadow:none!important;
+}
+#marketplace-inventory-tbody tr.is-selected>td{
+ background:#8b1f3024!important;
+ border-top:0!important;
+ border-bottom:1px solid #49313a!important;
+ box-shadow:none!important;
+}
+#marketplace-inventory-tbody tr:has(.marketplace-inventory-select:checked)>td:first-child,
+#marketplace-inventory-tbody tr.is-selected>td:first-child{
+ box-shadow:none!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-select{
+ margin-left:0!important;
+ margin-right:auto!important;
+}
+</style>
