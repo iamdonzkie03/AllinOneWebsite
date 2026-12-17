@@ -2160,6 +2160,27 @@ body{min-height:100vh;overflow-x:hidden}
 .creator-seller-products-table .creator-seller-product-actions .creator-seller-product-view{flex:0 0 58px!important;width:58px!important;min-width:58px!important;margin:0!important}
 </style>
 
+<style id="creator-products-name-records-fill-column">
+/* Let every Product Name record use the complete available column width. */
+.creator-seller-products-table td.creator-seller-product-name{
+ box-sizing:border-box!important;width:100%!important;max-width:100%!important;
+ min-width:0!important;align-items:stretch!important;justify-content:flex-start!important;
+ padding-left:7px!important;padding-right:7px!important;overflow:visible!important
+}
+.creator-seller-products-table td.creator-seller-product-name .creator-seller-product-name-details{
+ display:flex!important;flex:1 1 100%!important;align-self:stretch!important;
+ width:100%!important;min-width:0!important;max-width:100%!important;
+ box-sizing:border-box!important;align-items:stretch!important
+}
+.creator-seller-products-table td.creator-seller-product-name .creator-seller-product-name-details strong,
+.creator-seller-products-table td.creator-seller-product-name .creator-seller-product-name-details small{
+ display:block!important;flex:0 0 auto!important;width:100%!important;
+ min-width:0!important;max-width:100%!important;box-sizing:border-box!important;
+ text-align:left!important;white-space:normal!important;overflow:visible!important;
+ overflow-wrap:anywhere!important;word-break:normal!important
+}
+</style>
+
 <style>
 /* Dynamic Reorder Status colors in My Seller Page > Products > My Inventory > Add Inventory. */
 #ci-reorder-status.reorder-sufficient{background-color:#22c55e!important;border-color:#16a34a!important;color:#082b15!important;font-weight:700;appearance:none;-webkit-appearance:none}
