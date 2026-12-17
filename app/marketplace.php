@@ -1066,6 +1066,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                     if ($sourceStockValue !== false) $currentStockOnHand = max(0.0,(float)$sourceStockValue);
                 }
                 $stock = $currentStockOnHand + $quantityToAdd;
+            } else {
+                $additionalQuantity = $number('add_quantity');
+                $existingInventoryStock = $pdo->prepare('SELECT stock_on_hand FROM marketplace_inventory WHERE id=? AND product_id=? AND (variation_id <=> ?) LIMIT 1');
+                $existingInventoryStock->execute([$inventoryId,$productId,$variationId ?: null]);
+                $existingStockValue = $existingInventoryStock->fetchColumn();
+                if ($existingStockValue === false) throw new RuntimeException('The selected inventory record could not be verified.');
+                $stock = max(0.0,(float)$existingStockValue) + $additionalQuantity;
             }
             $averageDailyUsage = $number('average_daily_usage');
             $maxDailyUsage = $number('max_daily_usage');
@@ -3200,8 +3207,8 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    // Always read the current raw values (not formatted display strings) before recalculating.
 
    const safetyInputsEntered=['average_daily_usage','max_daily_usage','average_lead_time','max_lead_time'].some(name=>raw(name)!=='');
-   const reorderInputsEntered=['quantity_to_add','target_stock_level','on_order_stock','backorders'].some(name=>raw(name)!=='');
-   const quantity=num('quantity_to_add');
+   const reorderInputsEntered=['add_quantity','target_stock_level','on_order_stock','backorders'].some(name=>raw(name)!=='');
+   const quantity=num('add_quantity');
    const stock=originalStock+quantity;
    const averageDemand=num('average_daily_usage');
    const maximumDemand=num('max_daily_usage');
@@ -3246,7 +3253,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  });
  // Explicitly recalculate whenever any formula input changes. This also covers
  // keyboard, paste, autofill, and native input/change interactions.
- ['quantity_to_add','average_daily_usage','max_daily_usage','average_lead_time','max_lead_time','target_stock_level','on_order_stock','backorders'].forEach(name=>{
+ ['add_quantity','average_daily_usage','max_daily_usage','average_lead_time','max_lead_time','target_stock_level','on_order_stock','backorders'].forEach(name=>{
    const field=$(name);
    if(!field)return;
    field.addEventListener('input',refresh);
@@ -3300,6 +3307,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
     <input type="text" name="batch_number" id="marketplace-edit-batch-number" value="<?=e((string)($marketplaceInventoryForm['batch_number']??''))?>" readonly aria-readonly="true" style="background:#e5e7eb!important;color:#6b7280!important;border-color:#cbd5e1!important;cursor:not-allowed!important">
    </div>
    <label>Added Quantity (Latest Update)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" readonly value="<?=e($quantityFormat($marketplaceInventoryForm['added_quantity']??0))?>"></label>
+   <label>Add Quantity<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="add_quantity" id="marketplace-add-quantity" value="" placeholder="Enter additional quantity"></label>
    <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03" value="<?=e((string)($marketplaceInventoryForm['storage_location']??''))?>"></label>
    <label>Stock Value<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-stock-value" readonly value="<?=e($quantityFormat((float)($marketplaceInventoryForm['stock_on_hand']??0)*(float)($marketplaceInventoryForm['selling_price']??$marketplaceInventoryForm['unit_price']??0)))?>"></label>
    <fieldset class="wide marketplace-inventory-formula-fieldset">
@@ -3357,7 +3365,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  const originalStock=<?=json_encode((float)($marketplaceInventoryForm['stock_on_hand']??0))?>;
  const refresh=()=>{
    // Always read the current raw values (not formatted display strings) before recalculating.
-   const quantityEntered=raw('quantity_to_add')!=='';
+   const quantityEntered=raw('add_quantity')!=='';
    const safetyInputsEntered=['average_daily_usage','max_daily_usage','average_lead_time','max_lead_time'].some(name=>raw(name)!=='');
    const reorderInputsEntered=['quantity_to_add','target_stock_level','on_order_stock','backorders'].some(name=>raw(name)!=='');
    const quantity=num('quantity_to_add');
