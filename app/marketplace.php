@@ -4022,3 +4022,20 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  left:-65px!important;
 }
 </style>
+
+
+<style id="marketplace-stock-levels-header-alignment-and-bold-weight">
+/* Align Product Information heading with the visibly shifted product records.
+   Keep the table columns themselves and all other header positions unchanged. */
+.marketplace-inventory-table thead th.marketplace-inventory-column-header:first-of-type{
+ font-weight:800!important;
+}
+.marketplace-inventory-table thead th:nth-child(2){
+ position:relative!important;
+ left:-65px!important;
+ font-weight:800!important;
+}
+.marketplace-inventory-table thead th:not(:nth-child(2)){
+ font-weight:800!important;
+}
+</style>
