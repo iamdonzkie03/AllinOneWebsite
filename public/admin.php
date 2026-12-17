@@ -6874,3 +6874,26 @@ document.addEventListener('click',event=>{
 .content-manager .content-manager-pagination button {border-radius:8px!important}
 </style>
 </body></html>
+
+
+<style id="admin-my-inventory-checkbox-style">
+/* Bulk-selection checkboxes across User Accounts, Page Management and Photo Gallery.
+   The Forum publication toggle is intentionally excluded. */
+body input[type="checkbox"]:not(.forum-status-toggle input){
+ appearance:none!important;-webkit-appearance:none!important;
+ width:19px!important;height:19px!important;min-width:19px!important;min-height:19px!important;
+ margin:0!important;border:1.5px solid #a72d48!important;border-radius:5px!important;
+ background:linear-gradient(145deg,#35131f,#1b1016)!important;cursor:pointer;
+ display:inline-grid!important;place-content:center!important;vertical-align:middle;box-sizing:border-box!important;
+}
+body input[type="checkbox"]:not(.forum-status-toggle input):checked{
+ background:linear-gradient(135deg,#8f243b,#c43d57)!important;border-color:#ed8498!important;
+ box-shadow:0 0 0 2px rgba(190,52,75,.14)!important;
+}
+body input[type="checkbox"]:not(.forum-status-toggle input):checked:after{
+ content:"✓";font:700 13px Ubuntu,sans-serif;color:#fff;
+}
+body input[type="checkbox"]:not(.forum-status-toggle input):indeterminate{background:#a72d48!important}
+body input[type="checkbox"]:not(.forum-status-toggle input):focus-visible{outline:2px solid #ed8498!important;outline-offset:2px!important}
+.gallery-folder-select-all,.gallery-folder-select,.gallery-photo-select,.slideshow-photo-list-toolbar label,.content-manager label{display:inline-flex;align-items:center;gap:7px}
+</style>
