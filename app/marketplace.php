@@ -1060,7 +1060,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 $sourceInventoryId = max(0, (int)($_POST['source_inventory_id'] ?? 0));
                 $currentStockOnHand = 0.0;
                 if ($sourceInventoryId > 0) {
-                    $sourceStockQuery = $pdo->prepare('SELECT stock_on_hand FROM marketplace_inventory WHERE id=? AND product_id=? AND (variation_id <=> ?) LIMIT 1');
+                    $sourceStockQuery = $pdo->prepare('SELECT stock_on_hand,storage_location FROM marketplace_inventory WHERE id=? AND product_id=? AND (variation_id <=> ?) LIMIT 1');
                     $sourceStockQuery->execute([$sourceInventoryId,$productId,$variationId ?: null]);
                     $sourceStockValue = $sourceStockQuery->fetchColumn();
                     if ($sourceStockValue !== false) $currentStockOnHand = max(0.0,(float)$sourceStockValue);
@@ -1070,9 +1070,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 $additionalQuantity = $number('add_quantity');
                 $existingInventoryStock = $pdo->prepare('SELECT stock_on_hand FROM marketplace_inventory WHERE id=? AND product_id=? AND (variation_id <=> ?) LIMIT 1');
                 $existingInventoryStock->execute([$inventoryId,$productId,$variationId ?: null]);
-                $existingStockValue = $existingInventoryStock->fetchColumn();
-                if ($existingStockValue === false) throw new RuntimeException('The selected inventory record could not be verified.');
-                $stock = max(0.0,(float)$existingStockValue) + $additionalQuantity;
+                $existingStockRow = $existingInventoryStock->fetch(PDO::FETCH_ASSOC);
+                if (!$existingStockRow) throw new RuntimeException('The selected inventory record could not be verified.');
+                $stock = max(0.0,(float)$existingStockRow['stock_on_hand']) + $additionalQuantity;
+                $storageLocation = (string)($existingStockRow['storage_location'] ?? '');
             }
             $averageDailyUsage = $number('average_daily_usage');
             $maxDailyUsage = $number('max_daily_usage');
@@ -3147,7 +3148,6 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
     <input name="batch_number" required maxlength="100" placeholder="Enter batch/lot number" autofocus>
    </div>
    <label>Quantity to Add *<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" required value=""></label>
-   <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03"></label>
    <label>Current Stock on Hand<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-current-stock-on-hand" readonly value="<?=e(number_format($marketplaceAddInventoryCurrentStock,2,'.',','))?>"></label>
    <label>Stock Value<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-stock-value" readonly value=""></label>
    <fieldset class="wide marketplace-inventory-formula-fieldset">
@@ -3165,7 +3165,6 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
     <legend>B. Reorder Quantity</legend>
     <p class="marketplace-inventory-formula-note">Calculated automatically from target stock, stock on hand, incoming stock, and backorders.</p>
     <p class="marketplace-inventory-formula-equation">Reorder Quantity = Target Stock Level - (Stock on Hand + On Order Stock - Backorders)</p>
-    <label>Stock on Hand<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="stock_on_hand" id="marketplace-stock-on-hand" readonly value=""></label>
     <label>Target Stock Level<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="target_stock_level" id="marketplace-target-stock-level" value=""></label>
     <label>On Order Stock<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="on_order_stock" id="marketplace-on-order-stock" value=""></label>
     <label>Backorders<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="backorders" id="marketplace-backorders" value=""></label>
@@ -3308,7 +3307,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    </div>
    <label>Added Quantity (Latest Update)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" readonly value="<?=e($quantityFormat($marketplaceInventoryForm['added_quantity']??0))?>"></label>
    <label>Add Quantity<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="add_quantity" id="marketplace-add-quantity" value="" placeholder="Enter additional quantity"></label>
-   <label>Storage Location<input type="text" name="storage_location" maxlength="180" placeholder="e.g. Warehouse A - Rack 03" value="<?=e((string)($marketplaceInventoryForm['storage_location']??''))?>"></label>
+   <label>Current Stock on Hand<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="stock_on_hand" id="marketplace-stock-on-hand" readonly value="<?=e($quantityFormat($marketplaceInventoryForm['stock_on_hand']??0))?>"></label>
    <label>Stock Value<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-stock-value" readonly value="<?=e($quantityFormat((float)($marketplaceInventoryForm['stock_on_hand']??0)*(float)($marketplaceInventoryForm['selling_price']??$marketplaceInventoryForm['unit_price']??0)))?>"></label>
    <fieldset class="wide marketplace-inventory-formula-fieldset">
     <legend>A. Safety Stock Level</legend>
