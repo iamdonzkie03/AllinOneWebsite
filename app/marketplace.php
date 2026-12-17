@@ -4011,3 +4011,14 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  text-align:left!important;
 }
 </style>
+
+
+<style id="marketplace-stock-levels-product-cell-horizontal-offset-fix">
+/* Pull the Product Information content left toward its checkbox.
+   The column's existing width is preserved so the remaining columns do not shift. */
+#marketplace-inventory-tbody > tr > td.marketplace-inventory-product > *,
+#marketplace-inventory-tbody > tr > td.marketplace-inventory-product-search-clone > *{
+ position:relative!important;
+ left:-76px!important;
+}
+</style>
