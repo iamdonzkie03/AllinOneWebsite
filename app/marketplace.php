@@ -1779,6 +1779,29 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
  white-space:normal!important;
  overflow-wrap:anywhere!important;
 }
+
+/* Match Marketplace Stock Levels & Locations records to My Inventory dimensions and typography. */
+.marketplace-inventory-table-wrap{width:100%!important;max-width:100%!important;overflow-x:hidden!important}
+.marketplace-inventory-table{width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;color:#f2e8ec!important;font:11px Ubuntu,sans-serif!important}
+.marketplace-inventory-table th,.marketplace-inventory-table td{box-sizing:border-box!important;padding:7px 4px!important;border-bottom:1px solid #49313a!important;text-align:left!important;vertical-align:top!important;overflow-wrap:anywhere!important;word-break:normal!important;font:11px Ubuntu,sans-serif!important;line-height:normal!important}
+.marketplace-inventory-table th,.marketplace-inventory-table td,.marketplace-inventory-table td small,.marketplace-inventory-table td strong,.marketplace-inventory-table td span,.marketplace-inventory-table td a,.marketplace-inventory-table td button{font-family:Ubuntu,sans-serif!important;font-size:11px!important}
+.marketplace-inventory-table th{background:#241820!important;color:#f1dce3!important;line-height:normal!important}
+.marketplace-inventory-table th:first-child,.marketplace-inventory-table td:first-child{width:40px!important;text-align:center!important}
+.marketplace-inventory-table th:nth-child(2){width:24%!important}
+.marketplace-inventory-table th:nth-child(3){width:13%!important}
+.marketplace-inventory-table th:nth-child(4){width:23%!important}
+.marketplace-inventory-table th:nth-child(5){width:17%!important}
+.marketplace-inventory-table th:nth-child(6){width:160px!important}
+.marketplace-inventory-product{min-width:0!important;max-width:none!important;overflow-wrap:anywhere!important;word-break:normal!important}
+.marketplace-inventory-product strong{display:block!important;margin:0 0 5px!important;color:var(--text)!important;font-size:11px!important}
+.marketplace-inventory-product small,.marketplace-inventory-table td small{display:block!important;white-space:normal!important;line-height:normal!important;margin-top:4px!important;font-size:11px!important;overflow-wrap:anywhere!important;word-break:normal!important}
+.marketplace-inventory-batch-cell{min-width:0!important;overflow-wrap:anywhere!important;word-break:normal!important}
+.marketplace-inventory-batch-entry,.marketplace-inventory-batch-metrics{gap:5px!important;padding:0 0 7px!important;margin:0!important}
+.marketplace-inventory-record,.marketplace-inventory-checkbox-record{min-height:0!important;gap:5px!important;padding:0 0 7px!important;margin:0!important;align-content:start!important}
+.marketplace-inventory-status{display:inline-block!important;padding:4px 6px!important;border-radius:5px!important;font:700 11px/1.3 Ubuntu,sans-serif!important;white-space:normal!important;overflow-wrap:anywhere!important}
+.marketplace-inventory-table .marketplace-edit-batch-lot{display:inline-flex!important;width:max-content!important;max-width:100%!important;margin-top:7px!important;padding:5px 8px!important;border-radius:6px!important;font:700 11px Ubuntu,sans-serif!important;line-height:normal!important;white-space:normal!important;overflow-wrap:anywhere!important}
+.marketplace-inventory-table .marketplace-inventory-variation-highlight strong{font-size:11px!important}
+.marketplace-inventory-table .marketplace-inventory-variation-highlight span{font-size:11px!important}
 </style>
 <nav class="marketplace-tabs" aria-label="Marketplace sections">
 <?php foreach (['overview'=>'Overview','products'=>'Products','inventory'=>'Inventory','purchases'=>'Purchases','invoices'=>'Invoices'] as $key=>$label): ?>
