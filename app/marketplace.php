@@ -2022,7 +2022,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
  <div class="admin-panel-head"><h2>Master Catalog</h2></div>
  <div class="marketplace-toolbar"><span class="muted">Manage product details and photos.</span><div class="marketplace-product-page-actions"><a class="btn light" href="admin.php?section=marketplace&amp;marketplace_tab=category">View Category</a><button class="btn" type="button" id="marketplace-product-add-open">+ Add Product</button></div></div>
  <?php if(!$marketplaceProducts): ?><div class="marketplace-empty">No products have been added yet.</div><?php else: ?><form id="marketplace-bulk-products" method="post" action="admin.php?section=marketplace&amp;marketplace_tab=products"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="marketplace_delete_products">
- <div class="marketplace-products-controls"><label class="marketplace-products-filter">Filter products<input type="search" id="marketplace-products-filter" placeholder="Search product details..." aria-label="Search products"></label><label class="marketplace-products-page-size">Show<select id="marketplace-products-page-size" aria-label="Products per page"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select> entries</label></div><div class="marketplace-products-pagination marketplace-products-pagination-top"><span class="muted" id="marketplace-products-page-info-top" aria-live="polite"></span><div class="gallery-page-controls"><button type="button" class="btn light" id="marketplace-products-first-top">First</button><button type="button" class="btn light" id="marketplace-products-prev-top">Previous</button><span id="marketplace-products-page-numbers-top" class="gallery-page-numbers" aria-label="Page numbers"></span><button type="button" class="btn light" id="marketplace-products-next-top">Next</button><button type="button" class="btn light" id="marketplace-products-last-top">Last</button></div><div class="admin-panel-head marketplace-products-bulk-toolbar" style="margin:0 0 14px;justify-content:flex-end"><button class="btn bulk-delete" type="button" id="marketplace-products-delete-selected" disabled aria-disabled="true">Delete Selected</button></div><div class="table-wrap"><table class="marketplace-table marketplace-products-table"><thead><tr><th class="marketplace-product-select-cell"><input type="checkbox" id="marketplace-products-select-all" aria-label="Select all products"></th><th>Product Code / Barcode</th><th>Category</th><th>Product Name</th><th>UOM</th><th>Retail Price</th><th>All Taxes / Discounts</th><th>Selling Price</th><th>Status</th><th>Actions</th></tr></thead><tbody id="marketplace-products-tbody">
+ <div class="marketplace-products-controls"><label class="marketplace-products-filter">Filter products<input type="search" id="marketplace-products-filter" placeholder="Search product details..." aria-label="Search products"></label><label class="marketplace-products-page-size">Show<select id="marketplace-products-page-size" aria-label="Products per page"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select> entries</label></div><div class="marketplace-products-pagination marketplace-products-pagination-top"><span class="muted" id="marketplace-products-page-info-top" aria-live="polite"></span><div class="gallery-page-controls"><button type="button" class="btn light" id="marketplace-products-first-top">First</button><button type="button" class="btn light" id="marketplace-products-prev-top">Previous</button><span id="marketplace-products-page-numbers-top" class="gallery-page-numbers" aria-label="Page numbers"></span><button type="button" class="btn light" id="marketplace-products-next-top">Next</button><button type="button" class="btn light" id="marketplace-products-last-top">Last</button></div><div class="admin-panel-head marketplace-products-bulk-toolbar" style="margin:0 0 14px;justify-content:flex-end"><button class="btn bulk-delete" type="button" id="marketplace-products-delete-selected" disabled aria-disabled="true">Delete Selected</button></div><div class="table-wrap marketplace-products-table-wrap"><table class="marketplace-table marketplace-products-table"><thead><tr><th class="marketplace-product-select-cell"><input type="checkbox" id="marketplace-products-select-all" aria-label="Select all products"></th><th class="marketplace-inventory-column-header">Product Code / Barcode</th><th class="marketplace-inventory-column-header">Category</th><th class="marketplace-inventory-column-header">Product Name</th><th class="marketplace-inventory-column-header">UOM</th><th class="marketplace-inventory-column-header">Retail Price</th><th class="marketplace-inventory-column-header">All Taxes / Discounts</th><th class="marketplace-inventory-column-header">Selling Price</th><th class="marketplace-inventory-column-header">Status</th><th class="marketplace-inventory-column-header">Actions</th></tr></thead><tbody id="marketplace-products-tbody">
   <?php foreach($marketplaceProducts as $product): ?><tr data-product-id="<?=(int)$product['id']?>" data-product-seller-account-id="<?=(int)($product['seller_account_id']??0)?>" data-product-name="<?=e($product['product_name'])?>" data-product-code="<?=e((string)($product['product_code']??''))?>" data-product-has-inventory="<?=!empty($product['inventory_id'])?'1':'0'?>">
   <td class="marketplace-inventory-product-select-cell"><input type="checkbox" class="marketplace-product-select" name="selected_products[]" value="<?=(int)$product['id']?>" aria-label="Select <?=e($product['product_name'])?>"></td>
   <td class="marketplace-product-code-barcode-cell">
@@ -4104,5 +4104,81 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 /* Set the Delete Inventory Successful confirmation header to 25px. */
 #marketplace-inventory-delete-success-modal #marketplace-inventory-delete-success-title{
   font-size:25px!important;
+}
+</style>
+
+<style id="marketplace-master-catalog-stock-levels-table-layout">
+/* Match the Stock Levels & Locations table's compact layout and visual treatment,
+   while keeping Master Catalog's ten product-specific columns. */
+.marketplace-products-table-wrap{
+ width:100%!important;max-width:100%!important;overflow-x:hidden!important;
+ border:1px solid #4b303b!important;border-radius:9px!important;
+}
+.marketplace-products-table{
+ width:100%!important;min-width:0!important;max-width:100%!important;
+ table-layout:fixed!important;border-collapse:collapse!important;
+ color:#f2e8ec!important;font:11px Ubuntu,sans-serif!important;
+}
+.marketplace-products-table th,.marketplace-products-table td{
+ box-sizing:border-box!important;padding:7px 4px!important;
+ border-bottom:1px solid #49313a!important;text-align:left!important;
+ vertical-align:top!important;overflow-wrap:anywhere!important;word-break:normal!important;
+ font:11px Ubuntu,sans-serif!important;
+}
+.marketplace-products-table th{
+ background:#241820!important;color:#f1dce3!important;
+ font-size:11px!important;font-weight:800!important;line-height:1.3!important;
+}
+.marketplace-products-table td small{
+ display:block!important;margin-top:4px!important;color:#c8b4bc!important;
+ font:11px Ubuntu,sans-serif!important;line-height:1.4!important;
+}
+.marketplace-products-table th:first-child,.marketplace-products-table td:first-child{
+ width:40px!important;text-align:left!important;padding-left:8px!important;padding-right:4px!important;
+}
+.marketplace-products-table th:nth-child(2),.marketplace-products-table td:nth-child(2){width:12%!important}
+.marketplace-products-table th:nth-child(3),.marketplace-products-table td:nth-child(3){width:11%!important}
+.marketplace-products-table th:nth-child(4),.marketplace-products-table td:nth-child(4){width:13%!important}
+.marketplace-products-table th:nth-child(5),.marketplace-products-table td:nth-child(5){width:5%!important}
+.marketplace-products-table th:nth-child(6),.marketplace-products-table td:nth-child(6){width:9%!important}
+.marketplace-products-table th:nth-child(7),.marketplace-products-table td:nth-child(7){width:18%!important}
+.marketplace-products-table th:nth-child(8),.marketplace-products-table td:nth-child(8){width:9%!important}
+.marketplace-products-table th:nth-child(9),.marketplace-products-table td:nth-child(9){width:7%!important}
+.marketplace-products-table th:nth-child(10),.marketplace-products-table td:nth-child(10){width:11%!important}
+.marketplace-products-table .marketplace-product-code-barcode-cell,
+.marketplace-products-table .marketplace-product-taxes-discounts-cell{vertical-align:top!important}
+.marketplace-products-table .marketplace-product-code-barcode-cell strong,
+.marketplace-products-table td>strong{display:block!important;font:700 11px Ubuntu,sans-serif!important}
+.marketplace-products-table .marketplace-product-barcode-value{font-size:10px!important}
+.marketplace-products-table .marketplace-barcode-sticker{max-width:100%!important;overflow:hidden!important}
+.marketplace-products-table .marketplace-product-master-status{
+ display:inline-block!important;max-width:100%!important;padding:4px 6px!important;
+ border-radius:5px!important;font:700 10px Ubuntu,sans-serif!important;
+ white-space:normal!important;line-height:1.3!important;
+}
+.marketplace-products-table .marketplace-actions{
+ display:flex!important;align-items:flex-start!important;justify-content:flex-start!important;
+ gap:5px!important;flex-wrap:wrap!important;min-width:0!important;
+}
+.marketplace-products-table .marketplace-actions .btn{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ min-height:28px!important;padding:6px 8px!important;
+ font:600 10px Ubuntu,sans-serif!important;white-space:normal!important;
+}
+.marketplace-products-table .marketplace-product-row-view summary{list-style:none!important;cursor:pointer!important}
+.marketplace-products-table .marketplace-product-row-view>div{
+ min-width:200px!important;max-width:min(320px,80vw)!important;white-space:normal!important;
+}
+.marketplace-products-table tbody tr:last-child td{border-bottom:0!important}
+.marketplace-products-table tbody tr.is-selected>td{
+ background:#8b1f3024!important;
+ border-bottom-color:transparent!important;
+}
+.marketplace-products-table input[type="checkbox"]{vertical-align:top!important}
+.marketplace-products-table thead th:not(:first-child){font-weight:800!important}
+.marketplace-products-table-wrap+.marketplace-products-pagination{margin-top:14px!important}
+@media(max-width:900px){
+ .marketplace-products-table-wrap{overflow-x:auto!important}
+ .marketplace-products-table{min-width:980px!important}
 }
 </style>
