@@ -3891,3 +3891,10 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 .marketplace-seller-overview .marketplace-seller-table thead th{background:#241820!important;padding:7px 4px!important;text-align:left!important;vertical-align:top!important}
 .marketplace-seller-overview .marketplace-seller-table thead th:first-child{text-align:center!important}
 </style>
+
+
+<style id="marketplace-seller-accounts-uppercase-column-headers">
+/* Capitalize every Seller Accounts column heading. */
+.marketplace-seller-overview .marketplace-seller-table thead th{text-transform:uppercase!important}
+.marketplace-seller-overview .marketplace-seller-table thead th *{text-transform:uppercase!important}
+</style>
