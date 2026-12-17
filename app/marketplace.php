@@ -3929,3 +3929,62 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  margin-right:auto!important;
 }
 </style>
+
+<style id="marketplace-stock-levels-product-column-and-actions-layout">
+/* Bring Product Information closer to the selection checkbox without changing
+   the shared product/variation cell or the batch-row structure. */
+.marketplace-inventory-table th:first-child,
+.marketplace-inventory-table td:first-child{
+ width:32px!important;
+ min-width:32px!important;
+ max-width:32px!important;
+ padding-left:5px!important;
+ padding-right:2px!important;
+}
+.marketplace-inventory-table th:nth-child(2),
+.marketplace-inventory-table td:nth-child(2){
+ padding-left:2px!important;
+}
+/* Keep Add Batch/Lot and View on one horizontal line in the Actions column. */
+.marketplace-inventory-table td.marketplace-inventory-actions-cell .marketplace-inventory-actions{
+ display:flex!important;
+ flex-direction:row!important;
+ flex-wrap:nowrap!important;
+ align-items:flex-start!important;
+ justify-content:flex-start!important;
+ gap:4px!important;
+ min-width:0!important;
+ width:100%!important;
+ white-space:nowrap!important;
+}
+.marketplace-inventory-table td.marketplace-inventory-actions-cell .marketplace-add-batch-lot{
+ display:inline-flex!important;
+ flex:0 0 90px!important;
+ width:90px!important;
+ min-width:90px!important;
+ max-width:90px!important;
+ height:28px!important;
+ min-height:28px!important;
+ padding:0 4px!important;
+ box-sizing:border-box!important;
+ justify-content:center!important;
+ align-items:center!important;
+ white-space:nowrap!important;
+ font:700 9px Ubuntu,sans-serif!important;
+}
+.marketplace-inventory-table td.marketplace-inventory-actions-cell .marketplace-inventory-view-open{
+ display:inline-flex!important;
+ flex:0 0 48px!important;
+ width:48px!important;
+ min-width:48px!important;
+ max-width:48px!important;
+ height:28px!important;
+ min-height:28px!important;
+ padding:0 4px!important;
+ box-sizing:border-box!important;
+ justify-content:center!important;
+ align-items:center!important;
+ white-space:nowrap!important;
+ font:700 10px Ubuntu,sans-serif!important;
+}
+</style>
