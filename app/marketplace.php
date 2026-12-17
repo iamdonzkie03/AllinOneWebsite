@@ -3814,3 +3814,16 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  background:linear-gradient(90deg,rgba(177,43,72,.36),rgba(177,43,72,.22))!important;
 }
 </style>
+
+<style id="marketplace-exact-my-inventory-row-highlight">
+/* Exact My Inventory selection treatment: a single subtle background on the row. */
+.marketplace-table tbody tr.is-selected,
+.marketplace-inventory-table tbody tr.is-selected{background:#8b1f3024!important}
+.marketplace-table tbody tr.is-selected>td,
+.marketplace-inventory-table tbody tr.is-selected>td{
+ background:transparent!important;border-top-color:inherit!important;border-bottom-color:inherit!important;box-shadow:none!important
+}
+</style>
+<script id="marketplace-exact-my-inventory-selection-sync">
+(()=>{const sync=box=>{if(!(box instanceof HTMLInputElement)||box.type!=='checkbox')return;const row=box.closest('.marketplace-table tbody tr,.marketplace-inventory-table tbody tr');if(row)row.classList.toggle('is-selected',!!row.querySelector('input[type="checkbox"]:checked'));};document.addEventListener('change',event=>sync(event.target));document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('.marketplace-table tbody tr,.marketplace-inventory-table tbody tr').forEach(row=>{const box=row.querySelector('input[type="checkbox"]');if(box)sync(box);}));})();
+</script>
