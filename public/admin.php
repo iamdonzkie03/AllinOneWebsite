@@ -6931,3 +6931,25 @@ body input[type="checkbox"]:not(.forum-status-toggle input):focus-visible{outlin
  display:inline-flex!important;align-items:center!important;gap:7px!important;
 }
 </style>
+
+<style id="admin-exact-my-inventory-row-highlight">
+/* Exact My Inventory selection treatment: no gradient, outline, or accent stripe. */
+.admin-main table tbody tr.is-selected,
+.content-manager table tbody tr.is-selected,
+#forum-panel-view table tbody tr.is-selected{background:#8b1f3024!important}
+.admin-main table tbody tr.is-selected>td,
+.content-manager table tbody tr.is-selected>td,
+#forum-panel-view table tbody tr.is-selected>td{
+ background:transparent!important;border-top-color:inherit!important;border-bottom-color:inherit!important;box-shadow:none!important
+}
+/* Gallery and panel records use the same restrained tint without extra borders or shadows. */
+.gallery-photo-card.is-selected,.gallery-folder-tile.is-selected,.mega-panel-record.is-selected{
+ background:#8b1f3024!important;border-color:inherit!important;box-shadow:none!important
+}
+.gallery-photo-card.is-selected .gallery-photo-image,
+.gallery-folder-tile.is-selected .gallery-folder-cover,
+.mega-panel-record.is-selected .mega-panel-record-art{outline:none!important;outline-offset:0!important}
+</style>
+<script id="admin-exact-my-inventory-selection-sync">
+(()=>{const sync=box=>{if(!(box instanceof HTMLInputElement)||box.type!=='checkbox'||box.closest('.forum-status-toggle'))return;const record=box.closest('tbody tr,.gallery-photo-card,.gallery-folder-tile,.mega-panel-record');if(record)record.classList.toggle('is-selected',!!record.querySelector('input[type="checkbox"]:checked'));};document.addEventListener('change',event=>sync(event.target));document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('tbody tr,.gallery-photo-card,.gallery-folder-tile,.mega-panel-record').forEach(record=>{const box=record.querySelector('input[type="checkbox"]');if(box)sync(box);}));})();
+</script>
