@@ -2162,3 +2162,24 @@ body{min-height:100vh;overflow-x:hidden}
 .creator-inventory-table th:nth-child(5){width:19%!important}
 .creator-inventory-table th:nth-child(6){width:18%!important}
 </style>
+
+
+<style id="creator-inventory-edit-batch-marketplace-match">
+/* Match the Edit Batch/Lot control in Marketplace > Stock Levels & Locations. */
+.creator-inventory-table .creator-inventory-edit-batch{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ flex:0 0 112px!important;width:112px!important;min-width:112px!important;max-width:112px!important;
+ min-height:28px!important;height:28px!important;max-height:28px!important;box-sizing:border-box!important;
+ margin-top:7px!important;padding:5px 8px!important;border:1px solid rgba(234,190,77,.55)!important;border-radius:999px!important;
+ background:rgba(234,190,77,.16)!important;color:#ffe29a!important;
+ font:600 10px Ubuntu,sans-serif!important;letter-spacing:.02em!important;line-height:1!important;
+ text-decoration:none!important;white-space:nowrap!important;cursor:pointer!important;
+ transition:background .18s ease,border-color .18s ease,transform .18s ease!important;
+}
+.creator-inventory-table .creator-inventory-edit-batch:hover{
+ border-color:rgba(255,213,91,.85)!important;background:rgba(234,190,77,.30)!important;color:#fff0bd!important;transform:translateY(-1px)!important;
+}
+.creator-inventory-table .creator-inventory-edit-batch:focus-visible{
+ outline:2px solid #e17a8d!important;outline-offset:2px!important;
+}
+</style>
