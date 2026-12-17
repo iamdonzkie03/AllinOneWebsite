@@ -3992,3 +3992,22 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  font:700 10px Ubuntu,sans-serif!important;
 }
 </style>
+
+
+<style id="marketplace-stock-levels-product-information-left-alignment">
+/* Keep Product Information text immediately beside the checkbox column.
+   The cell was inheriting centered text alignment, creating a large visual gap. */
+.marketplace-inventory-table td.marketplace-inventory-product,
+.marketplace-inventory-table td.marketplace-inventory-product-search-clone{
+ text-align:left!important;
+ padding-left:4px!important;
+ padding-right:4px!important;
+}
+.marketplace-inventory-table td.marketplace-inventory-product > strong,
+.marketplace-inventory-table td.marketplace-inventory-product > small,
+.marketplace-inventory-table td.marketplace-inventory-product-search-clone > strong,
+.marketplace-inventory-table td.marketplace-inventory-product-search-clone > small{
+ margin-left:0!important;
+ text-align:left!important;
+}
+</style>
