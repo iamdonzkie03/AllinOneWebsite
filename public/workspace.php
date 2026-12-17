@@ -2206,3 +2206,26 @@ body{min-height:100vh;overflow-x:hidden}
  line-height:1.35!important;
 }
 </style>
+
+<style id="creator-products-actions-status-sizing">
+/* My Products: View matches the rectangular Edit button; status badges use the same footprint but remain pill-shaped. */
+.creator-seller-products-table .creator-seller-product-actions .creator-seller-product-edit,
+.creator-seller-products-table .creator-seller-product-actions .creator-seller-product-view summary{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ box-sizing:border-box!important;width:58px!important;min-width:58px!important;max-width:58px!important;
+ height:28px!important;min-height:28px!important;padding:0!important;
+ border-radius:7px!important;font:600 11px Ubuntu,sans-serif!important;line-height:1!important;
+ white-space:nowrap!important;
+}
+.creator-seller-products-table .creator-seller-product-actions .creator-seller-product-view summary{
+ border-radius:7px!important;border:1px solid rgba(208,139,158,.38)!important;
+ background:rgba(125,45,67,.16)!important;color:#f0c4cf!important;
+}
+.creator-seller-products-table .creator-seller-product-status{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ box-sizing:border-box!important;width:58px!important;min-width:58px!important;max-width:58px!important;
+ height:28px!important;min-height:28px!important;padding:0!important;
+ border-radius:999px!important;font:700 11px Ubuntu,sans-serif!important;line-height:1!important;
+ white-space:nowrap!important;
+}
+</style>
