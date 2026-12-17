@@ -6954,3 +6954,29 @@ body input[type="checkbox"]:not(.forum-status-toggle input):focus-visible{outlin
 <script id="admin-exact-my-inventory-selection-sync">
 (()=>{const sync=box=>{if(!(box instanceof HTMLInputElement)||box.type!=='checkbox'||box.closest('.forum-status-toggle'))return;const record=box.closest('tbody tr,.gallery-photo-card,.gallery-folder-tile,.mega-panel-record');if(record)record.classList.toggle('is-selected',!!record.querySelector('input[type="checkbox"]:checked'));};document.addEventListener('change',event=>sync(event.target));document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('tbody tr,.gallery-photo-card,.gallery-folder-tile,.mega-panel-record').forEach(record=>{const box=record.querySelector('input[type="checkbox"]');if(box)sync(box);}));})();
 </script>
+
+<style id="admin-selected-record-no-white-divider">
+/* Remove the white separator directly beneath every selected/highlighted record. */
+.admin-main table tbody tr.is-selected,
+.content-manager table tbody tr.is-selected,
+#forum-panel-view table tbody tr.is-selected,
+.admin-main table tbody tr:has(input[type="checkbox"]:checked),
+.content-manager table tbody tr:has(input[type="checkbox"]:checked),
+#forum-panel-view table tbody tr:has(input[type="checkbox"]:checked){
+ border-bottom:0!important;
+ box-shadow:none!important;
+}
+.admin-main table tbody tr.is-selected>td,
+.content-manager table tbody tr.is-selected>td,
+#forum-panel-view table tbody tr.is-selected>td,
+.admin-main table tbody tr:has(input[type="checkbox"]:checked)>td,
+.content-manager table tbody tr:has(input[type="checkbox"]:checked)>td,
+#forum-panel-view table tbody tr:has(input[type="checkbox"]:checked)>td{
+ border-bottom:0!important;
+ border-bottom-color:transparent!important;
+ box-shadow:none!important;
+}
+.gallery-photo-card.is-selected,.gallery-folder-tile.is-selected,.mega-panel-record.is-selected{
+ border-bottom:0!important;
+}
+</style>
