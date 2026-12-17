@@ -1746,6 +1746,39 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
 .marketplace-inventory-table .marketplace-inventory-actions{display:flex!important;flex-flow:row wrap!important;gap:5px!important;min-width:0!important;width:100%!important;max-width:100%!important}
 .marketplace-inventory-table .marketplace-inventory-actions>a,.marketplace-inventory-table .marketplace-inventory-actions>form{max-width:100%!important}
 @media(max-width:1100px){.marketplace-inventory-table th,.marketplace-inventory-table td{padding:6px 4px!important}.marketplace-inventory-table th{font-size:8px!important}.marketplace-inventory-table .marketplace-inventory-product small,.marketplace-inventory-table .marketplace-inventory-stock-info small,.marketplace-inventory-table .marketplace-inventory-reorder-info small{font-size:8px!important}}
+/* Match My Inventory record typography and cell formatting exactly:
+   11px Ubuntu, compact cell padding, top alignment and natural wrapping. */
+.marketplace-inventory-table tbody td{
+ box-sizing:border-box!important;
+ padding:7px 4px!important;
+ text-align:left!important;
+ vertical-align:top!important;
+ font:11px Ubuntu,sans-serif!important;
+ overflow-wrap:anywhere!important;
+ word-break:normal!important;
+ white-space:normal!important;
+}
+.marketplace-inventory-table tbody td :not(input):not(svg):not(path):not(button){
+ font-family:Ubuntu,sans-serif!important;
+ font-size:11px!important;
+}
+.marketplace-inventory-table tbody td small{
+ display:block!important;
+ margin-top:4px!important;
+ color:#c8b4bc!important;
+ font:11px Ubuntu,sans-serif!important;
+ line-height:normal!important;
+ white-space:normal!important;
+ overflow-wrap:anywhere!important;
+}
+.marketplace-inventory-table tbody td strong{
+ font:700 11px Ubuntu,sans-serif!important;
+}
+.marketplace-inventory-table tbody td .marketplace-inventory-status{
+ font:700 11px Ubuntu,sans-serif!important;
+ white-space:normal!important;
+ overflow-wrap:anywhere!important;
+}
 </style>
 <nav class="marketplace-tabs" aria-label="Marketplace sections">
 <?php foreach (['overview'=>'Overview','products'=>'Products','inventory'=>'Inventory','purchases'=>'Purchases','invoices'=>'Invoices'] as $key=>$label): ?>
