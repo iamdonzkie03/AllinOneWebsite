@@ -2341,6 +2341,20 @@ body{min-height:100vh;overflow-x:hidden}
 }
 </style>
 
+<style id="creator-inventory-delete-modal-width-and-rectangular-buttons">
+#creator-inventory-delete-confirm-modal .creator-seller-delete-modal{
+ width:800px!important;
+ max-width:calc(100vw - 32px)!important;
+ box-sizing:border-box!important;
+}
+#creator-inventory-delete-confirm-modal .creator-seller-delete-modal-actions button,
+#creator-inventory-delete-confirm-modal .creator-seller-delete-modal-actions .btn,
+#creator-inventory-delete-confirm-modal .users-delete-modal-actions button,
+#creator-inventory-delete-confirm-modal .users-delete-modal-actions .btn{
+ border-radius:4px!important;
+}
+</style>
+
 <script id="creator-inventory-delete-confirm-workflow">
 (()=>{const table=document.querySelector('.creator-inventory-table');if(!table)return;
 const all=document.getElementById('creator-inventory-all'),button=document.getElementById('creator-inventory-delete-selected'),form=document.getElementById('creator-inventory-delete-form'),modal=document.getElementById('creator-inventory-delete-confirm-modal'),copy=document.getElementById('creator-inventory-delete-confirm-copy'),list=document.getElementById('creator-inventory-delete-confirm-list'),confirm=document.getElementById('creator-inventory-delete-confirm'),cancel=document.getElementById('creator-inventory-delete-cancel');
