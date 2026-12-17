@@ -3133,16 +3133,18 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  <div class="marketplace-products-controls"><label class="marketplace-products-filter">Filter inventory<input type="search" id="marketplace-inventory-filter" placeholder="Search inventory details..." aria-label="Search inventory"></label><label class="marketplace-products-page-size">Show<select id="marketplace-inventory-page-size" aria-label="Inventory records per page"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select> entries</label></div>
  <div class="marketplace-products-pagination marketplace-products-pagination-top"><span class="muted" id="marketplace-inventory-page-info-top" aria-live="polite"></span><div class="gallery-page-controls"><button type="button" class="btn light" id="marketplace-inventory-first-top">First</button><button type="button" class="btn light" id="marketplace-inventory-prev-top">Previous</button><span id="marketplace-inventory-page-numbers-top" class="gallery-page-numbers" aria-label="Inventory page numbers"></span><button type="button" class="btn light" id="marketplace-inventory-next-top">Next</button><button type="button" class="btn light" id="marketplace-inventory-last-top">Last</button></div><div class="admin-panel-head marketplace-products-bulk-toolbar" style="margin:0 0 14px;justify-content:flex-end"><button class="btn bulk-delete" type="button" id="marketplace-inventory-delete-selected" disabled aria-disabled="true">Delete Selected</button></div></div>
  <div class="table-wrap marketplace-inventory-table-wrap"><table class="marketplace-table marketplace-inventory-table"><thead><tr><th class="marketplace-inventory-select-all-cell"><input type="checkbox" id="marketplace-inventory-select-all" aria-label="Select all inventory records"></th><th class="marketplace-inventory-column-header" style="font-size:12px!important;line-height:1.25!important">Product Information</th><th class="marketplace-inventory-column-header" style="font-size:12px!important;line-height:1.25!important">Batch No./Lot No.</th><th class="marketplace-inventory-column-header" style="font-size:12px!important;line-height:1.25!important">Stock Information</th><th class="marketplace-inventory-column-header" style="font-size:12px!important;line-height:1.25!important">Reorder Information</th><th class="marketplace-inventory-column-header" style="font-size:12px!important;line-height:1.25!important">Actions</th></tr></thead><tbody id="marketplace-inventory-tbody">
- <?php foreach($marketplaceInventory as $item): $itemBatches=$item['batches']??[]; ?>
+ <?php foreach($marketplaceInventory as $item): $itemBatches=$item['batches']??[]; $rowBatches=$itemBatches?:[null]; $batchRowspan=count($rowBatches); $batchFirst=true; ?>
+ <?php foreach($rowBatches as $batchItem): ?>
  <?php
- $firstBatch=$itemBatches[0]??null;
- $firstBatchId=$firstBatch?(int)$firstBatch['id']:0;
+ $batchId=$batchItem?(int)$batchItem['id']:0;
+ $batchStatuses=$batchItem?$deriveMarketplaceInventoryStatuses($batchItem):['stock_status'=>'Out of Stock','reorder_status'=>'Sufficient'];
+ $batchStockClass=['Available'=>'available','On Hand'=>'on-hand','Reserved'=>'reserved','In Transit'=>'in-transit','Expired'=>'expired','Damaged'=>'damaged','Quarantined'=>'quarantined','Out of Stock'=>'out-of-stock'][$batchStatuses['stock_status']]??'';
+ $batchReorderClass=['Low Stock'=>'low-stock','Critical'=>'critical','Sufficient'=>'sufficient','On Order'=>'on-order','Overstocked'=>'overstocked'][$batchStatuses['reorder_status']]??'';
  ?>
- <tr data-inventory-name="<?=e((string)$item['product_name'])?>" data-inventory-code="<?=e((string)($item['product_code']??''))?>" data-inventory-batch="<?=e(implode(' ',array_map(static fn($b)=>(string)($b['batch_number']??''),$itemBatches)))?>">
-  <td class="marketplace-product-select-cell">
-   <?php if($itemBatches): ?><div class="marketplace-inventory-batch-metrics"><?php foreach($itemBatches as $batchItem): ?><label class="marketplace-inventory-batch-entry marketplace-inventory-checkbox-record"><input type="checkbox" class="marketplace-inventory-select" name="selected_inventory[]" value="<?=(int)$batchItem['id']?>" aria-label="Select <?=e((string)$item['product_name'])?> batch <?=e((string)($batchItem['batch_number']??''))?>"></label><?php endforeach; ?></div><?php endif; ?>
-  </td>
-  <td class="marketplace-inventory-product">
+ <tr data-inventory-name="<?=e((string)$item['product_name'])?>" data-inventory-code="<?=e((string)($item['product_code']??''))?>" data-inventory-batch="<?=e((string)($batchItem['batch_number']??''))?>">
+  <td class="marketplace-product-select-cell"><?php if($batchItem): ?><input type="checkbox" class="marketplace-inventory-select" name="selected_inventory[]" value="<?=$batchId?>" aria-label="Select <?=e((string)$item['product_name'])?> batch <?=e((string)($batchItem['batch_number']??''))?>"><?php else: ?>—<?php endif; ?></td>
+  <?php if($batchFirst): ?>
+  <td class="marketplace-inventory-product" rowspan="<?=$batchRowspan?>">
    <strong><?=e((string)$item['product_name'])?></strong>
    <small>Product ID: <?=e((string)($item['product_code']??'—'))?> / Barcode: <?=e((string)($item['barcode_value']??'—'))?></small>
    <small>Brand / Model: <?=e(trim((string)($item['brand']??'') . ' / ' . (string)($item['model']??''),' /') ?: '—')?></small>
@@ -3150,21 +3152,39 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <small>Retail Price: <?=$money($item['product_retail_price']??0)?></small>
    <small>Selling Price: <?=$money($item['product_selling_price']??0)?></small>
   </td>
+  <?php endif; ?>
   <td class="marketplace-inventory-batch-cell">
-   <?php if(!$itemBatches): ?><small class="marketplace-inventory-no-batches">No batches created</small><?php else: ?>
-    <div class="marketplace-inventory-batch-metrics"><?php foreach($itemBatches as $batchItem): ?><div class="marketplace-inventory-batch-entry marketplace-inventory-record"><strong><?=e((string)($batchItem['batch_number']??'') ?: '—')?></strong><small>Added: <?=$quantityFormat($batchItem['added_quantity']??0)?></small><a class="btn light marketplace-edit-batch-lot" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;edit_inventory=<?=(int)$batchItem['id']?>">Edit Batch/Lot</a></div><?php endforeach; ?></div>
-   <?php endif; ?>
+   <?php if($batchItem): ?>
+    <strong><?=e((string)($batchItem['batch_number']??'') ?: '—')?></strong>
+    <small>Added: <?=$quantityFormat($batchItem['added_quantity']??0)?></small>
+    <a class="btn light marketplace-edit-batch-lot" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;edit_inventory=<?=$batchId?>">Edit Batch/Lot</a>
+   <?php else: ?><small class="marketplace-inventory-no-batches">No batches created</small><?php endif; ?>
   </td>
   <td class="marketplace-inventory-stock-info">
-   <?php if(!$itemBatches): ?>—<?php else: ?><div class="marketplace-inventory-batch-metrics"><?php foreach($itemBatches as $batchItem): $batchStatuses=$deriveMarketplaceInventoryStatuses($batchItem); $batchStockClass=['Available'=>'available','On Hand'=>'on-hand','Reserved'=>'reserved','In Transit'=>'in-transit','Expired'=>'expired','Damaged'=>'damaged','Quarantined'=>'quarantined','Out of Stock'=>'out-of-stock'][$batchStatuses['stock_status']]??''; ?><div class="marketplace-inventory-batch-metrics marketplace-inventory-record"><small><strong>Stock Status:</strong> <span class="marketplace-inventory-status marketplace-stock-status-<?=e($batchStockClass)?>"><?=e($batchStatuses['stock_status'])?></span></small><small><strong>Added Quantity:</strong> <?=$quantityFormat($batchItem['added_quantity']??0)?></small><small><strong>Safety Stock Level:</strong> <?=$quantityFormat($batchItem['safety_stock_level']??0)?></small><small><strong>Stock on Hand:</strong> <?=$quantityFormat($batchItem['stock_on_hand']??0)?></small><small><strong>On Order Stock:</strong> <?=$quantityFormat($batchItem['on_order_stock']??0)?></small></div><?php endforeach; ?></div><?php endif; ?>
+   <?php if($batchItem): ?>
+    <div><strong>Stock Status:</strong> <span class="marketplace-inventory-status marketplace-stock-status-<?=e($batchStockClass)?>"><?=e($batchStatuses['stock_status'])?></span></div>
+    <small><strong>Added Quantity:</strong> <?=$quantityFormat($batchItem['added_quantity']??0)?></small>
+    <small><strong>Safety Stock Level:</strong> <?=$quantityFormat($batchItem['safety_stock_level']??0)?></small>
+    <small><strong>Stock on Hand:</strong> <?=$quantityFormat($batchItem['stock_on_hand']??0)?></small>
+    <small><strong>On Order Stock:</strong> <?=$quantityFormat($batchItem['on_order_stock']??0)?></small>
+   <?php else: ?>—<?php endif; ?>
   </td>
   <td class="marketplace-inventory-reorder-info">
-   <?php if(!$itemBatches): ?>—<?php else: ?><div class="marketplace-inventory-batch-metrics"><?php foreach($itemBatches as $batchItem): $batchStatuses=$deriveMarketplaceInventoryStatuses($batchItem); $batchReorderClass=['Low Stock'=>'low-stock','Critical'=>'critical','Sufficient'=>'sufficient','On Order'=>'on-order','Overstocked'=>'overstocked'][$batchStatuses['reorder_status']]??''; ?><div class="marketplace-inventory-batch-metrics marketplace-inventory-record"><small><strong>Reorder Status:</strong> <span class="marketplace-inventory-status marketplace-reorder-status-<?=e($batchReorderClass)?>"><?=e($batchStatuses['reorder_status'])?></span></small><small><strong>Reorder Quantity:</strong> <?=$quantityFormat($batchItem['reorder_quantity']??0)?></small><small><strong>Reorder Point:</strong> <?=$quantityFormat($batchItem['reorder_point']??0)?></small></div><?php endforeach; ?></div><?php endif; ?>
+   <?php if($batchItem): ?>
+    <small><strong>Reorder Status:</strong> <span class="marketplace-inventory-status marketplace-reorder-status-<?=e($batchReorderClass)?>"><?=e($batchStatuses['reorder_status'])?></span></small>
+    <small><strong>Reorder Quantity:</strong> <?=$quantityFormat($batchItem['reorder_quantity']??0)?></small>
+    <small><strong>Reorder Point:</strong> <?=$quantityFormat($batchItem['reorder_point']??0)?></small>
+   <?php else: ?>—<?php endif; ?>
   </td>
-  <td class="marketplace-inventory-actions-cell"><div class="marketplace-inventory-batch-metrics marketplace-inventory-actions-metrics"><?php if(!$itemBatches): ?><div class="marketplace-inventory-batch-entry marketplace-inventory-record"><a class="btn light marketplace-inventory-action-button marketplace-add-batch-lot" title="Add Batch/Lot" aria-label="Add Batch/Lot for <?=e((string)$item['product_name'])?> <?=e((string)($item['variation_label']??''))?>" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;add_inventory_product=<?=(int)$item['linked_product_id']?><?php if(!empty($item['linked_variation_id'])): ?>&amp;add_inventory_variation=<?=(int)$item['linked_variation_id']?><?php endif; ?>">Add Batch/Lot</a></div><?php else: ?><?php foreach($itemBatches as $batchIndex=>$batchItem): ?><div class="marketplace-inventory-batch-entry marketplace-inventory-record"><?php if($batchIndex===0): ?><a class="btn light marketplace-inventory-action-button marketplace-add-batch-lot" title="Add Batch/Lot" aria-label="Add Batch/Lot for <?=e((string)$item['product_name'])?> <?=e((string)($item['variation_label']??''))?>" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;add_inventory_product=<?=(int)$item['linked_product_id']?><?php if(!empty($item['linked_variation_id'])): ?>&amp;add_inventory_variation=<?=(int)$item['linked_variation_id']?><?php endif; ?>">Add Batch/Lot</a><?php endif; ?><a class="btn light marketplace-inventory-action-button marketplace-inventory-view-open" title="View this batch/lot inventory record" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;view_inventory=<?=(int)$batchItem['id']?>">View</a></div><?php endforeach; ?><?php endif; ?></div></td>
+  <td class="marketplace-inventory-actions-cell">
+   <div class="marketplace-inventory-actions">
+    <?php if($batchFirst): ?><a class="btn light marketplace-inventory-action-button marketplace-add-batch-lot" title="Add Batch/Lot" aria-label="Add Batch/Lot for <?=e((string)$item['product_name'])?> <?=e((string)($item['variation_label']??''))?>" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;add_inventory_product=<?=(int)$item['linked_product_id']?><?php if(!empty($item['linked_variation_id'])): ?>&amp;add_inventory_variation=<?=(int)$item['linked_variation_id']?><?php endif; ?>">Add Batch/Lot</a><?php endif; ?>
+    <?php if($batchItem): ?><a class="btn light marketplace-inventory-action-button marketplace-inventory-view-open" title="View this batch/lot inventory record" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;view_inventory=<?=$batchId?>">View</a><?php endif; ?>
+   </div>
+  </td>
  </tr>
- <?php endforeach; ?>
- </tbody></table></div>
+ <?php $batchFirst=false; endforeach; endforeach; ?>
+</tbody></table></div>
  <div class="marketplace-products-pagination marketplace-products-pagination-bottom><span class="muted" id="marketplace-inventory-page-info-bottom" aria-live="polite"></span><div class="gallery-page-controls"><button type="button" class="btn light" id="marketplace-inventory-first-bottom">First</button><button type="button" class="btn light" id="marketplace-inventory-prev-bottom">Previous</button><span id="marketplace-inventory-page-numbers-bottom" class="gallery-page-numbers" aria-label="Inventory page numbers"></span><button type="button" class="btn light" id="marketplace-inventory-next-bottom">Next</button><button type="button" class="btn light" id="marketplace-inventory-last-bottom">Last</button></div></div>
  <script>
  (function(){
@@ -3720,4 +3740,29 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 }
 .marketplace-inventory-table .marketplace-inventory-batch-entry:last-child,
 .marketplace-inventory-table .marketplace-inventory-checkbox-record:last-child{border-bottom:0!important}
+</style>
+
+
+<style id="marketplace-inventory-exact-my-inventory-layout">
+.marketplace-inventory-table-wrap{width:100%;max-width:100%;overflow-x:hidden;border:1px solid #4b303b;border-radius:9px}
+.marketplace-inventory-table{width:100%;min-width:0;max-width:100%;table-layout:fixed;border-collapse:collapse;color:#f2e8ec;font:11px Ubuntu,sans-serif}
+.marketplace-inventory-table th,.marketplace-inventory-table td{box-sizing:border-box;padding:7px 4px;border-bottom:1px solid #49313a;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:normal;font:11px Ubuntu,sans-serif}
+.marketplace-inventory-table th,.marketplace-inventory-table td,.marketplace-inventory-table td small,.marketplace-inventory-table td strong,.marketplace-inventory-table td button{font-size:11px}
+.marketplace-inventory-table td small{display:block;margin-top:4px;color:#c8b4bc;font-size:11px}
+.marketplace-inventory-table th{background:#241820;color:#f1dce3}
+.marketplace-inventory-table th:first-child,.marketplace-inventory-table td:first-child{width:40px;text-align:center}
+.marketplace-inventory-table th:nth-child(2){width:24%}
+.marketplace-inventory-table th:nth-child(3){width:13%}
+.marketplace-inventory-table th:nth-child(4){width:23%}
+.marketplace-inventory-table th:nth-child(5){width:17%}
+.marketplace-inventory-table th:nth-child(6){width:160px}
+.marketplace-inventory-table .marketplace-inventory-product{vertical-align:top;text-align:left}
+.marketplace-inventory-table .marketplace-inventory-variation-highlight{display:inline-block;padding:4px 7px;border:1px solid #68c4eb;border-radius:5px;background:#4bb4e129;color:#c7efff}
+.marketplace-inventory-table .marketplace-edit-batch-lot{display:flex;width:max-content;max-width:100%;margin-top:7px;padding:5px 8px;border:1px solid rgba(226,174,111,.45);border-radius:6px;background:#add8e6;color:#17242b;font:700 11px Ubuntu,sans-serif;cursor:pointer;text-decoration:none}
+.marketplace-inventory-table .marketplace-inventory-status{display:inline-block;padding:4px 6px;border-radius:5px;font-weight:700;line-height:1.3;white-space:normal}
+.marketplace-inventory-table .marketplace-inventory-actions{display:flex;gap:5px;flex-wrap:wrap;align-items:flex-start}
+.marketplace-inventory-table .marketplace-inventory-actions .btn,.marketplace-inventory-table .marketplace-inventory-action-button{display:inline-flex;width:auto;max-width:100%;min-height:28px;padding:6px 8px;font:600 11px Ubuntu,sans-serif;white-space:normal}
+.marketplace-inventory-table .marketplace-inventory-actions .marketplace-add-batch-lot{background:#185b39;color:#c8f0d7}
+.marketplace-inventory-table .marketplace-inventory-actions .marketplace-inventory-view-open{background:#21171d;color:#f0c4cf}
+.marketplace-inventory-table tbody tr:last-child td{border-bottom:0}
 </style>
