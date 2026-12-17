@@ -2368,6 +2368,11 @@ body{min-height:100vh;overflow-x:hidden}
 
 <style id="creator-inventory-delete-success-ok-rectangular">
 #creator-inventory-delete-success .marketplace-category-delete-success-ok{
+ min-width:68px!important;
+ height:36px!important;
+ padding:0 16px!important;
+ font-size:12px!important;
+ line-height:1!important;
  border-radius:4px!important;
 }
 </style>
