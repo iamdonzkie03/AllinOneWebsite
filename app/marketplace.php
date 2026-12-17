@@ -3935,10 +3935,10 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    Product Information column immediately beside the checkbox column. */
 .marketplace-inventory-table th:first-child,
 .marketplace-inventory-table td:first-child{
- width:40px!important;
- min-width:40px!important;
- max-width:40px!important;
- padding-left:5px!important;
+ width:44px!important;
+ min-width:44px!important;
+ max-width:44px!important;
+ padding-left:8px!important;
  padding-right:0!important;
 }
 .marketplace-inventory-table th:nth-child(2),
