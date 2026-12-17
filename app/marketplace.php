@@ -4075,3 +4075,22 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  line-height:1.65!important;
 }
 </style>
+
+<style id="marketplace-inventory-success-ok-sizing">
+/* Keep Add/Delete Inventory success actions compact and rectangular. */
+#marketplace-inventory-create-success-modal .marketplace-category-delete-success-ok,
+#marketplace-inventory-delete-success-modal #marketplace-inventory-delete-success-close{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  height:36px!important;
+  min-height:36px!important;
+  max-height:36px!important;
+  min-width:68px!important;
+  padding:0 16px!important;
+  box-sizing:border-box!important;
+  border-radius:4px!important;
+  font-size:12px!important;
+  line-height:1!important;
+}
+</style>
