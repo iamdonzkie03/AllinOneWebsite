@@ -4040,3 +4040,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  font-weight:800!important;
 }
 </style>
+
+<style id="marketplace-inventory-delete-modal-button-spacing">
+#marketplace-inventory-delete-confirm-modal .users-delete-modal-actions{display:flex!important;justify-content:center!important;gap:16px!important}
+</style>
