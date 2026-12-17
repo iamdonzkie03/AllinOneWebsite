@@ -3365,7 +3365,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  const originalStock=<?=json_encode((float)($marketplaceInventoryForm['stock_on_hand']??0))?>;
  const refresh=()=>{
    // Always read the current raw values (not formatted display strings) before recalculating.
-   const quantityEntered=raw('add_quantity')!=='';
+   const quantityEntered=true;
    const safetyInputsEntered=['average_daily_usage','max_daily_usage','average_lead_time','max_lead_time'].some(name=>raw(name)!=='');
    const reorderInputsEntered=['quantity_to_add','target_stock_level','on_order_stock','backorders'].some(name=>raw(name)!=='');
    const quantity=num('quantity_to_add');
