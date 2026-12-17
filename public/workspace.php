@@ -1394,7 +1394,7 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 <div class="creator-inventory-pagination"><span id="creator-inventory-info-top"></span><div><button data-page="first" type="button">First</button><button data-page="prev" type="button">Previous</button><span id="creator-inventory-pages-top"></span><button data-page="next" type="button">Next</button><button data-page="last" type="button">Last</button></div></div>
 <div class="creator-inventory-bulk"><button type="button" id="creator-inventory-delete-selected" disabled>Delete Selected</button></div>
 <form id="creator-inventory-delete-form" method="post" action="workspace.php?page=my-seller-page&amp;seller_section=my-inventory"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="creator_inventory_delete"></form>
-<div class="creator-seller-delete-confirm-overlay" id="creator-inventory-delete-confirm-modal" hidden><section class="creator-seller-delete-modal" role="dialog" aria-modal="true" aria-labelledby="creator-inventory-delete-confirm-title"><div class="creator-seller-delete-notice-icon" aria-hidden="true">!</div><h3 id="creator-inventory-delete-confirm-title">Delete Confirmation Notice</h3><p id="creator-inventory-delete-confirm-copy"></p><div id="creator-inventory-delete-confirm-list" class="creator-inventory-delete-preview-list"></div><div class="creator-seller-delete-modal-actions"><button type="button" id="creator-inventory-delete-cancel">Cancel</button><button type="button" id="creator-inventory-delete-confirm">Delete</button></div></section></div>
+<div class="creator-seller-delete-confirm-overlay" id="creator-inventory-delete-confirm-modal" hidden><section class="creator-seller-delete-modal" role="dialog" aria-modal="true" aria-labelledby="creator-inventory-delete-confirm-title"><div class="creator-seller-delete-notice-icon" aria-hidden="true">!</div><h3 id="creator-inventory-delete-confirm-title">Delete Confirmation Notice</h3><p id="creator-inventory-delete-confirm-copy"></p><div id="creator-inventory-delete-confirm-list" class="creator-inventory-delete-preview-list"></div><div class="creator-seller-delete-modal-actions users-delete-modal-actions"><button type="button" class="btn light" id="creator-inventory-delete-cancel">Cancel</button><button type="button" class="btn bulk-delete" id="creator-inventory-delete-confirm">Delete</button></div></section></div>
 <div class="creator-inventory-table-wrap"><table class="creator-inventory-table"><thead><tr><th><input type="checkbox" id="creator-inventory-all"></th><th>PRODUCT INFORMATION</th><th>BATCH NO. / LOT NO.</th><th>STOCK INFORMATION</th><th>REORDER INFORMATION</th><th>ACTIONS</th></tr></thead><tbody>
 <?php foreach($creatorSellerInventoryGroups as $g): $groupBatches=$g['batches']?:[null]; $groupRowspan=count($groupBatches); $groupFirst=true; foreach($groupBatches as $b): $sc=$b?strtolower(str_replace(' ','-',(string)$b['stock_status'])):'out-of-stock'; $rs=$b?strtolower(str_replace(' ','-',(string)($b['status']??'Sufficient'))):'sufficient'; ?><tr data-inventory-group="<?=e((string)$g['pid'].'|'.(string)($g['vid']??0))?>" data-search="<?=e(strtolower((string)$g['product_name'].' '.(string)$g['product_code'].' '.(string)($g['variation_label']??'').' '.(string)($b['batch_number']??'')))?>" data-name="<?=e((string)$g['product_name'])?>" data-code="<?=e((string)$g['product_code'])?>" data-batch="<?=e((string)($b['batch_number']??''))?>">
 <td><?php if($b): ?><input class="creator-inventory-check" type="checkbox" value="<?=(int)$b['iid']?>"><?php else: ?>—<?php endif; ?></td>
@@ -2322,6 +2322,22 @@ body{min-height:100vh;overflow-x:hidden}
 #creator-inventory-delete-confirm-modal .creator-seller-delete-modal-actions{
  gap:18px!important;
  margin-top:24px!important;
+}
+</style>
+
+<style id="creator-inventory-delete-buttons-match-stock-levels">
+/* Reuse the exact button variants and horizontal action layout from Stock Levels & Locations. */
+#creator-inventory-delete-confirm-modal .creator-seller-delete-modal-actions,
+#creator-inventory-delete-confirm-modal .users-delete-modal-actions{
+ display:flex!important;justify-content:center!important;align-items:center!important;gap:16px!important;
+}
+#creator-inventory-delete-confirm-modal .creator-seller-delete-modal-actions .btn.light,
+#creator-inventory-delete-confirm-modal .users-delete-modal-actions .btn.light{
+ /* Cancel uses the shared Marketplace light button treatment. */
+}
+#creator-inventory-delete-confirm-modal .creator-seller-delete-modal-actions .btn.bulk-delete,
+#creator-inventory-delete-confirm-modal .users-delete-modal-actions .btn.bulk-delete{
+ /* Delete uses the shared Marketplace destructive button treatment. */
 }
 </style>
 
