@@ -577,10 +577,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
             $selectedInventoryIds = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['selected_inventory'] ?? [])), static fn(int $id): bool => $id > 0)));
             if (!$selectedInventoryIds) throw new RuntimeException('Select at least one inventory record to delete.');
             $placeholders = implode(',', array_fill(0, count($selectedInventoryIds), '?'));
-            $lookup = $pdo->prepare("SELECT i.id, i.product_id, p.product_name, p.product_code FROM marketplace_inventory i INNER JOIN marketplace_products p ON p.id=i.product_id WHERE i.id IN ($placeholders) ORDER BY p.product_name, i.id");
+            $lookup = $pdo->prepare("SELECT i.id, i.product_id, p.product_name, p.product_code FROM marketplace_inventory i INNER JOIN marketplace_products p ON p.id=i.product_id WHERE i.id IN ($placeholders) AND p.seller_account_id IS NULL ORDER BY p.product_name, i.id");
             $lookup->execute($selectedInventoryIds);
             $marketplaceDeletedInventoryDetails = $lookup->fetchAll(PDO::FETCH_ASSOC);
-            if (!$marketplaceDeletedInventoryDetails) throw new RuntimeException('The selected inventory records could not be found.');
+            if (!$marketplaceDeletedInventoryDetails) throw new RuntimeException('Only inventory records created by the administrator can be deleted. Creator and seller inventory records are view-only.');
             $actualIds = array_map(static fn(array $item): int => (int)$item['id'], $marketplaceDeletedInventoryDetails);
             $actualPlaceholders = implode(',', array_fill(0, count($actualIds), '?'));
             $deleteInventory = $pdo->prepare("DELETE FROM marketplace_inventory WHERE id IN ($actualPlaceholders)");
@@ -1046,6 +1046,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
             $inventoryId = max(0, (int)($_POST['inventory_id'] ?? 0));
             $productId = max(0, (int)($_POST['inventory_product_id'] ?? 0));
             $variationId = max(0, (int)($_POST['inventory_variation_id'] ?? 0));
+            $ownershipCheck = $pdo->prepare('SELECT seller_account_id FROM marketplace_products WHERE id=? LIMIT 1');
+            $ownershipCheck->execute([$productId]);
+            $inventoryOwner = $ownershipCheck->fetchColumn();
+            if ($inventoryOwner === false) throw new RuntimeException('The selected product could not be verified.');
+            if ($inventoryOwner !== null && $inventoryOwner !== false) throw new RuntimeException('Creator and seller inventory records are view-only for administrators.');
             $batchNumber = trim((string)($_POST['batch_number'] ?? ''));
             $submittedBatchNumbers = [$batchNumber];
             // SKU is an internal unique row key; the user-facing Batch/Lot No. identifies each inventory batch.
@@ -1305,7 +1310,7 @@ if ($marketplaceAddInventoryProductId > 0) {
         if ($sourceStock !== false) $marketplaceAddInventoryCurrentStock = max(0.0,(float)$sourceStock);
     }
 }
-$marketplaceInventory = $pdo->query("SELECT p.id AS linked_product_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.manufacturer,p.supply_chain_entity,p.country_of_origin,c.name AS category_name,sc.name AS subcategory_name,v.id AS linked_variation_id,v.variation_label,v.photo_path AS variation_photo_path,i.id,i.product_id,i.variation_id,i.sku,i.batch_number,i.supply_chain_type,i.stock_on_hand,i.added_quantity,i.safety_stock_level,i.on_order_stock,i.stock_status,i.sold,i.tax_rate,i.vat_rate,i.percentage_tax_rate,i.income_tax_rate,i.withholding_tax_rate,i.other_tax_rate,i.unit_price,i.retail_price,i.selling_price,i.status,i.storage_location,i.reorder_point,i.reorder_quantity,i.last_updated_details,i.latest_loaded,i.created_at,i.updated_at,p.barcode_value,p.retail_price AS product_retail_price,p.selling_price AS product_selling_price FROM marketplace_products p LEFT JOIN marketplace_product_variations v ON v.product_id=p.id LEFT JOIN marketplace_inventory i ON i.product_id=p.id AND ((v.id IS NOT NULL AND i.variation_id=v.id) OR (v.id IS NULL AND i.variation_id IS NULL)) LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id ORDER BY COALESCE(i.created_at,p.created_at) DESC,COALESCE(v.sort_order,0),COALESCE(i.id,p.id) DESC")->fetchAll(PDO::FETCH_ASSOC);
+$marketplaceInventory = $pdo->query("SELECT p.id AS linked_product_id,p.seller_account_id AS linked_seller_account_id,p.product_name,p.product_code,p.brand,p.model,p.description,p.photo_path,p.manufacturer,p.supply_chain_entity,p.country_of_origin,c.name AS category_name,sc.name AS subcategory_name,v.id AS linked_variation_id,v.variation_label,v.photo_path AS variation_photo_path,i.id,i.product_id,i.variation_id,i.sku,i.batch_number,i.supply_chain_type,i.stock_on_hand,i.added_quantity,i.safety_stock_level,i.on_order_stock,i.stock_status,i.sold,i.tax_rate,i.vat_rate,i.percentage_tax_rate,i.income_tax_rate,i.withholding_tax_rate,i.other_tax_rate,i.unit_price,i.retail_price,i.selling_price,i.status,i.storage_location,i.reorder_point,i.reorder_quantity,i.last_updated_details,i.latest_loaded,i.created_at,i.updated_at,p.barcode_value,p.retail_price AS product_retail_price,p.selling_price AS product_selling_price FROM marketplace_products p LEFT JOIN marketplace_product_variations v ON v.product_id=p.id LEFT JOIN marketplace_inventory i ON i.product_id=p.id AND ((v.id IS NOT NULL AND i.variation_id=v.id) OR (v.id IS NULL AND i.variation_id IS NULL)) LEFT JOIN marketplace_categories c ON c.id=p.category_id LEFT JOIN marketplace_categories sc ON sc.id=p.subcategory_id ORDER BY COALESCE(i.created_at,p.created_at) DESC,COALESCE(v.sort_order,0),COALESCE(i.id,p.id) DESC")->fetchAll(PDO::FETCH_ASSOC);
 $marketplaceInventoryGroups = [];
 foreach ($marketplaceInventory as $inventoryItem) {
     $groupKey = (int)$inventoryItem['linked_product_id'] . ':' . (int)($inventoryItem['linked_variation_id'] ?? 0);
@@ -3142,7 +3147,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
  $batchReorderClass=['Low Stock'=>'low-stock','Critical'=>'critical','Sufficient'=>'sufficient','On Order'=>'on-order','Overstocked'=>'overstocked'][$batchStatuses['reorder_status']]??'';
  ?>
  <tr data-inventory-group="<?=e((string)($item['product_code']??$item['product_name']).'|'.(string)($item['variation_label']??''))?>" data-inventory-name="<?=e((string)$item['product_name'])?>" data-inventory-code="<?=e((string)($item['product_code']??''))?>" data-inventory-batch="<?=e((string)($batchItem['batch_number']??''))?>">
-  <td class="marketplace-product-select-cell"><?php if($batchItem): ?><input type="checkbox" class="marketplace-inventory-select" name="selected_inventory[]" value="<?=$batchId?>" aria-label="Select <?=e((string)$item['product_name'])?> batch <?=e((string)($batchItem['batch_number']??''))?>"><?php else: ?>—<?php endif; ?></td>
+  <td class="marketplace-product-select-cell"><?php if($batchItem && ($item['linked_seller_account_id'] ?? null) === null): ?><input type="checkbox" class="marketplace-inventory-select" name="selected_inventory[]" value="<?=$batchId?>" aria-label="Select <?=e((string)$item['product_name'])?> batch <?=e((string)($batchItem['batch_number']??''))?>"><?php else: ?>—<?php endif; ?></td>
   <?php if($batchFirst): ?>
   <td class="marketplace-inventory-product" rowspan="<?=$batchRowspan?>">
    <strong><?=e((string)$item['product_name'])?></strong>
@@ -3157,7 +3162,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    <?php if($batchItem): ?>
     <strong><?=e((string)($batchItem['batch_number']??'') ?: '—')?></strong>
     <small>Added: <?=$quantityFormat($batchItem['added_quantity']??0)?></small>
-    <a class="btn light marketplace-edit-batch-lot" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;edit_inventory=<?=$batchId?>">Edit Batch/Lot</a>
+    <?php if(($item['linked_seller_account_id'] ?? null) === null): ?><a class="btn light marketplace-edit-batch-lot" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;edit_inventory=<?=$batchId?>">Edit Batch/Lot</a><?php endif; ?>
    <?php else: ?><small class="marketplace-inventory-no-batches">No batches created</small><?php endif; ?>
   </td>
   <td class="marketplace-inventory-stock-info">
@@ -3179,7 +3184,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 
   <td class="marketplace-inventory-actions-cell">
    <div class="marketplace-inventory-actions">
-    <?php if($batchFirst): ?><a class="btn light marketplace-inventory-action-button marketplace-add-batch-lot" title="Add Batch/Lot" aria-label="Add Batch/Lot for <?=e((string)$item['product_name'])?> <?=e((string)($item['variation_label']??''))?>" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;add_inventory_product=<?=(int)$item['linked_product_id']?><?php if(!empty($item['linked_variation_id'])): ?>&amp;add_inventory_variation=<?=(int)$item['linked_variation_id']?><?php endif; ?>">Add Batch/Lot</a><?php endif; ?>
+    <?php if($batchFirst && ($item['linked_seller_account_id'] ?? null) === null): ?><a class="btn light marketplace-inventory-action-button marketplace-add-batch-lot" title="Add Batch/Lot" aria-label="Add Batch/Lot for <?=e((string)$item['product_name'])?> <?=e((string)($item['variation_label']??''))?>" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;add_inventory_product=<?=(int)$item['linked_product_id']?><?php if(!empty($item['linked_variation_id'])): ?>&amp;add_inventory_variation=<?=(int)$item['linked_variation_id']?><?php endif; ?>">Add Batch/Lot</a><?php endif; ?>
     <?php if($batchItem): ?><a class="btn light marketplace-inventory-action-button marketplace-inventory-view-open" title="View this batch/lot inventory record" href="admin.php?section=marketplace&amp;marketplace_tab=inventory&amp;view_inventory=<?=$batchId?>">View</a><?php endif; ?>
    </div>
   </td>
