@@ -3931,19 +3931,23 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 </style>
 
 <style id="marketplace-stock-levels-product-column-and-actions-layout">
-/* Bring Product Information closer to the selection checkbox without changing
-   the shared product/variation cell or the batch-row structure. */
+/* Give each checkbox at least 15px of breathing room while keeping the
+   Product Information column immediately beside the checkbox column. */
 .marketplace-inventory-table th:first-child,
 .marketplace-inventory-table td:first-child{
- width:32px!important;
- min-width:32px!important;
- max-width:32px!important;
+ width:40px!important;
+ min-width:40px!important;
+ max-width:40px!important;
  padding-left:5px!important;
- padding-right:2px!important;
+ padding-right:0!important;
 }
 .marketplace-inventory-table th:nth-child(2),
 .marketplace-inventory-table td:nth-child(2){
  padding-left:2px!important;
+}
+#marketplace-inventory-tbody .marketplace-inventory-select{
+ margin-left:0!important;
+ margin-right:15px!important;
 }
 /* Keep Add Batch/Lot and View on one horizontal line in the Actions column. */
 .marketplace-inventory-table td.marketplace-inventory-actions-cell .marketplace-inventory-actions{
