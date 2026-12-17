@@ -7023,3 +7023,10 @@ body input[type="checkbox"]:not(.forum-status-toggle input):focus-visible{outlin
 #bulk-users .users-table thead th{background:#241820!important;padding:7px 4px!important;text-align:left!important;vertical-align:top!important}
 #bulk-users .users-table thead th:first-child{text-align:center!important}
 </style>
+
+
+<style id="admin-user-accounts-uppercase-column-headers">
+/* Capitalize every Registered User Accounts column heading. */
+#bulk-users .users-table thead th{text-transform:uppercase!important}
+#bulk-users .users-table thead th *{text-transform:uppercase!important}
+</style>
