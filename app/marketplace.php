@@ -1179,7 +1179,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && str_starts_with((string)($_
                 ];
                 foreach ($inventoryComparisons as $fieldLabel => [$oldValue,$newValue]) if ($oldValue !== $newValue) $changedInventoryFields[] = $fieldLabel;
                 $lastUpdatedDetails = $changedInventoryFields ? 'Updated: ' . implode(', ', $changedInventoryFields) : 'Inventory record details reviewed; no tracked fields changed.';
-                $stockValue = round($stock * $sellingPrice, 2);
+                $stockValue = round($stock * $retailPrice, 2);
                 if (!in_array($stockStatus, $stockStatuses, true)) throw new RuntimeException('Choose a valid Stock Status.');
                 $stmt = $pdo->prepare('UPDATE marketplace_inventory SET product_id=?,batch_number=?,supply_chain_type=?,stock_on_hand=?,sold=?,tax_rate=?,vat_rate=?,percentage_tax_rate=?,income_tax_rate=?,withholding_tax_rate=?,other_tax_rate=?,unit_price=?,retail_price=?,selling_price=?,stock_value=?,status=?,storage_location=?,reorder_point=?,reorder_quantity=?,average_daily_usage=?,max_daily_usage=?,average_lead_time=?,max_lead_time=?,safety_stock_level=?,target_stock_level=?,on_order_stock=?,backorders=?,expiration_date=?,stock_status=?,last_updated_details=? WHERE id=?');
                 $stmt->execute([$productId,$batchNumber,$supplyEntity,$stock,$sold,$tax,$vatRate,$percentageTaxRate,$incomeTaxRate,$withholdingTaxRate,$otherTaxRate,$unitPrice,$retailPrice,$sellingPrice,$stockValue,$status,$storageLocation ?: null,$reorderPoint,$reorderQuantity,$averageDailyUsage,$maxDailyUsage,$averageLeadTime,$maxLeadTime,$safetyStockLevel,$targetStockLevel,$onOrderStock,$backorders,$expirationDate ?: null,$stockStatus,$lastUpdatedDetails,$inventoryId]);
@@ -3307,7 +3307,7 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    </div>
    <label>Added Quantity (Latest Update)<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="quantity_to_add" id="marketplace-quantity-to-add" readonly value="<?=e($quantityFormat($marketplaceInventoryForm['added_quantity']??0))?>"></label>
    <label>Add Quantity<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="add_quantity" id="marketplace-add-quantity" value="" placeholder="Enter additional quantity"></label>
-   <label>Current Stock on Hand<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" name="stock_on_hand" id="marketplace-stock-on-hand" readonly value="<?=e($quantityFormat($marketplaceInventoryForm['stock_on_hand']??0))?>"></label>
+   <label>Current Stock on Hand<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-current-stock-on-hand-edit" readonly value="<?=e($quantityFormat($marketplaceInventoryForm['stock_on_hand']??0))?>"></label>
    <label>Stock Value<input type="text" inputmode="decimal" class="marketplace-formatted-number" data-decimals="2" id="marketplace-stock-value" readonly value="<?=e($quantityFormat((float)($marketplaceInventoryForm['stock_on_hand']??0)*(float)($marketplaceInventoryForm['selling_price']??$marketplaceInventoryForm['unit_price']??0)))?>"></label>
    <fieldset class="wide marketplace-inventory-formula-fieldset">
     <legend>A. Safety Stock Level</legend>
@@ -3360,14 +3360,14 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    reorderStatusDisplay.style.setProperty('border-color',statusColors[status],'important');
    reorderStatusDisplay.style.setProperty('color','#fff','important');
  };
- const productPrice=<?=json_encode((float)($marketplaceInventoryForm['selling_price']??$marketplaceInventoryForm['unit_price']??$marketplaceInventoryForm['retail_price']??0))?>;
+ const productPrice=<?=json_encode((float)($marketplaceInventoryForm['retail_price']??0))?>;
  const originalStock=<?=json_encode((float)($marketplaceInventoryForm['stock_on_hand']??0))?>;
  const refresh=()=>{
    // Always read the current raw values (not formatted display strings) before recalculating.
    const quantityEntered=true;
    const safetyInputsEntered=['average_daily_usage','max_daily_usage','average_lead_time','max_lead_time'].some(name=>raw(name)!=='');
    const reorderInputsEntered=['quantity_to_add','target_stock_level','on_order_stock','backorders'].some(name=>raw(name)!=='');
-   const quantity=num('quantity_to_add');
+   const quantity=num('add_quantity');
    const stock=originalStock+quantity;
    const averageDemand=num('average_daily_usage');
    const maximumDemand=num('max_daily_usage');
@@ -3380,8 +3380,8 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
    const reorderPoint=(averageDemand*averageLeadDays)+safety;
    // Reorder Quantity = Target Stock - (Stock on Hand + On Order - Backorders).
    const reorderQty=Math.max(0,num('target_stock_level')-(stock+num('on_order_stock')-num('backorders')));
-   $('#marketplace-stock-on-hand').value=quantityEntered?fmt(stock):'';
-   $('#marketplace-stock-value').value=quantityEntered?fmt(stock*productPrice):'';
+   $('#marketplace-current-stock-on-hand-edit').value=fmt(stock);$('#marketplace-stock-on-hand').value=fmt(stock);
+   $('#marketplace-stock-value').value=fmt(stock*productPrice);
    $('#marketplace-safety-stock-level').value=safetyInputsEntered?fmt(safety):'';
    $('#marketplace-reorder-point').value=safetyInputsEntered?fmt(reorderPoint):'';
    $('#marketplace-reorder-quantity').value=reorderInputsEntered?fmt(reorderQty):'';
