@@ -1887,7 +1887,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
    </div>
   <div class="marketplace-category-pagination marketplace-category-pagination-top"><span class="muted" id="marketplace-category-page-info-top" aria-live="polite"></span><div class="gallery-page-controls"><button type="button" class="btn light" id="marketplace-category-first-top">First</button><button type="button" class="btn light" id="marketplace-category-prev-top">Previous</button><span id="marketplace-category-page-numbers-top" class="gallery-page-numbers"></span><button type="button" class="btn light" id="marketplace-category-next-top">Next</button><button type="button" class="btn light" id="marketplace-category-last-top">Last</button></div></div>
   <div class="marketplace-category-bulk-toolbar"><button class="btn bulk-delete" type="button" id="marketplace-category-delete-selected" disabled aria-disabled="true">Delete Selected</button></div>
-  <div class="table-wrap"><table class="marketplace-table marketplace-category-table"><thead><tr><th class="marketplace-category-select-cell"><input type="checkbox" id="marketplace-category-select-all" aria-label="Select all categories"></th><th>Category Name</th><th>Description</th><th>Date Created</th><th>Actions</th></tr></thead><tbody id="marketplace-category-table-body">
+  <div class="table-wrap marketplace-category-table-wrap"><table class="marketplace-table marketplace-category-table"><thead><tr><th class="marketplace-category-select-cell"><input type="checkbox" id="marketplace-category-select-all" aria-label="Select all categories"></th><th>Category Name</th><th>Description</th><th>Date Created</th><th>Actions</th></tr></thead><tbody id="marketplace-category-table-body">
   <?php foreach($marketplaceCategories as $category): $categorySearch=mb_strtolower((string)$category['name'].' '.(string)$category['description']); $categoryIconName=(string)($category['icon']??'tabler:category'); $categoryIconHash=0; foreach(str_split(preg_replace('/^tabler:/','',$categoryIconName)) as $categoryIconChar){$categoryIconHash=(($categoryIconHash*31)+ord($categoryIconChar)) & 0xFFFFFFFF;} $categoryIconHue=$categoryIconHash%360; ?><tr data-marketplace-category-row data-category-search="<?=e($categorySearch)?>"><td class="marketplace-category-select-cell"><input type="checkbox" class="marketplace-category-select" name="selected_categories[]" value="<?=(int)$category['id']?>" aria-label="Select <?=e($category['name'])?>"></td><td class="marketplace-category-name-cell<?=!empty($category['parent_id'])?' is-subcategory':''?>"><?php if(!empty($category['parent_id'])): ?><span class="marketplace-category-tree-arrow" aria-hidden="true"></span><?php else: $categoryIconSafe=preg_match('/^tabler:([a-z0-9-]{1,80})$/',$categoryIconName,$categoryIconMatch)?$categoryIconMatch[1]:'category'; ?><span class="marketplace-category-row-icon" style="--icon-hue:<?=$categoryIconHue?>" title="<?=e($categoryIconName)?>" aria-hidden="true"><img src="https://api.iconify.design/tabler/<?=e($categoryIconSafe)?>.svg?color=%23ffffff" alt="" width="21" height="21" loading="eager" decoding="async"></span><?php endif; ?><strong><?=e($category['name'])?></strong></td><td><?=e((string)$category['description'])?></td><td><?=$date($category['created_at'])?></td><td class="marketplace-category-actions"><a href="#" class="content-manager-action marketplace-category-edit-open" data-category-id="<?=(int)$category['id']?>" data-category-name="<?=e($category['name'])?>" data-category-description="<?=e((string)$category['description'])?>" data-category-icon="<?=e((string)($category['icon']??'tabler:category'))?>" data-parent-category-id="<?=e((string)($category['parent_id'] ?? ''))?>">Edit</a></td></tr><?php endforeach; ?>
   </tbody></table></div>
   <div class="marketplace-category-pagination marketplace-category-pagination-bottom"><span class="muted" id="marketplace-category-page-info-bottom" aria-live="polite"></span><div class="gallery-page-controls"><button type="button" class="btn light" id="marketplace-category-first-bottom">First</button><button type="button" class="btn light" id="marketplace-category-prev-bottom">Previous</button><span id="marketplace-category-page-numbers-bottom" class="gallery-page-numbers"></span><button type="button" class="btn light" id="marketplace-category-next-bottom">Next</button><button type="button" class="btn light" id="marketplace-category-last-bottom">Last</button></div></div>
@@ -2007,7 +2007,7 @@ table.marketplace-table .marketplace-actions{display:flex!important;align-items:
  const pageButtons=(container,total,current,go)=>{if(!container)return;container.replaceChildren();const maxVisible=7;let first=Math.max(1,current-Math.floor(maxVisible/2)),last=Math.min(total,first+maxVisible-1);first=Math.max(1,last-maxVisible+1);const add=n=>{const b=document.createElement('button');b.type='button';b.className='btn light gallery-page-number'+(n===current?' is-active':'');b.textContent=String(n);b.setAttribute('aria-label','Page '+n);if(n===current)b.setAttribute('aria-current','page');b.addEventListener('click',()=>go(n));container.append(b);};if(first>1){add(1);if(first>2){const dots=document.createElement('span');dots.className='muted';dots.textContent='…';container.append(dots);}}for(let n=first;n<=last;n++)add(n);if(last<total){if(last<total-1){const dots=document.createElement('span');dots.className='muted';dots.textContent='…';container.append(dots);}add(total);}};
  const update=()=>{const matched=visibleGroups(),perPage=Math.max(1,Number(size?.value||10)),total=Math.max(1,Math.ceil(matched.length/perPage));page=Math.min(page,total);const from=(page-1)*perPage;rows.forEach(row=>row.hidden=true);matched.forEach((group,index)=>{const onPage=index>=from&&index<from+perPage;if(onPage){group.category.hidden=false;group.subcategories.forEach(row=>{row.hidden=!(group.categoryMatches!==false||row.dataset.categorySearch.includes((filter?.value||'').trim().toLocaleLowerCase()));});}});const start=matched.length?from+1:0,end=Math.min(from+perPage,matched.length),info=matched.length?'Showing '+start+'–'+end+' of '+matched.length+' categories':'Showing 0 to 0 of 0 categories';['top','bottom'].forEach(position=>{const infoElement=document.getElementById('marketplace-category-page-info-'+position);if(infoElement)infoElement.textContent=info;pageButtons(document.getElementById('marketplace-category-page-numbers-'+position),total,page,n=>{page=n;update();});});['first','prev','next','last'].forEach(action=>{['top','bottom'].forEach(position=>{const button=document.getElementById('marketplace-category-'+action+'-'+position);if(button){button.disabled=action==='first'||action==='prev'?page===1:page===total;button.onclick=()=>{page=action==='first'?1:action==='prev'?page-1:action==='next'?page+1:total;update();};}});});if(empty){empty.hidden=matched.length>0;}syncSelection();};
  const checkboxes=()=>[...root.querySelectorAll('.marketplace-category-select')];
- const syncSelection=()=>{const boxes=checkboxes(),checked=boxes.filter(box=>box.checked);if(deleteButton){deleteButton.disabled=checked.length===0;deleteButton.setAttribute('aria-disabled',String(checked.length===0));}if(selectAll){const selected=boxes.filter(box=>box.checked).length;selectAll.checked=boxes.length>0&&selected===boxes.length;selectAll.indeterminate=selected>0&&selected<boxes.length;}};
+ const syncSelection=()=>{const boxes=checkboxes(),checked=boxes.filter(box=>box.checked);boxes.forEach(box=>box.closest('tr')?.classList.toggle('is-selected',box.checked));if(deleteButton){deleteButton.disabled=checked.length===0;deleteButton.setAttribute('aria-disabled',String(checked.length===0));}if(selectAll){const selected=boxes.filter(box=>box.checked).length;selectAll.checked=boxes.length>0&&selected===boxes.length;selectAll.indeterminate=selected>0&&selected<boxes.length;}};
  filter?.addEventListener('input',()=>{page=1;update();});size?.addEventListener('change',()=>{page=1;update();});checkboxes().forEach(box=>box.addEventListener('change',()=>{const row=box.closest('tr');const isSubcategory=row?.querySelector('.marketplace-category-name-cell.is-subcategory');const group=categoryGroups.find(item=>item.category===row||item.subcategories.includes(row));if(isSubcategory&&box.checked&&group){const parentBox=group.category.querySelector('.marketplace-category-select');if(parentBox)parentBox.checked=true;group.subcategories.forEach(child=>{const childBox=child.querySelector('.marketplace-category-select');if(childBox)childBox.checked=true;});}else if(!isSubcategory){group?.subcategories.forEach(child=>{const childBox=child.querySelector('.marketplace-category-select');if(childBox)childBox.checked=box.checked;});}syncSelection();}));selectAll?.addEventListener('change',()=>{checkboxes().forEach(box=>{box.checked=selectAll.checked;});syncSelection();});
  const subcategoryModal=document.getElementById('marketplace-subcategory-add-modal');const subcategoryDuplicateModal=document.getElementById('marketplace-subcategory-duplicate-modal');document.getElementById('marketplace-subcategory-duplicate-close')?.addEventListener('click',()=>{if(subcategoryDuplicateModal)subcategoryDuplicateModal.hidden=true;if(subcategoryModal){subcategoryModal.hidden=false;subcategoryModal.querySelector('input[name="subcategory_name"]')?.focus();subcategoryModal.querySelector('input[name="subcategory_name"]')?.select();}});document.getElementById('marketplace-category-add-subcategory-page-open')?.addEventListener('click',()=>{if(subcategoryModal){subcategoryModal.hidden=false;subcategoryModal.querySelector('select[name="parent_category_id"]')?.focus();}});document.getElementById('marketplace-subcategory-add-cancel')?.addEventListener('click',()=>{if(subcategoryModal){subcategoryModal.querySelector('form')?.reset();subcategoryModal.hidden=true;}});document.getElementById('marketplace-subcategory-success-close')?.addEventListener('click',()=>{window.location.href='admin.php?section=marketplace&marketplace_tab=category';});
  const editModal=document.getElementById('marketplace-category-edit-modal');const editId=document.getElementById('marketplace-category-edit-id');const editName=document.getElementById('marketplace-category-edit-name');const editDescription=document.getElementById('marketplace-category-edit-description');const editIconPicker=document.getElementById('marketplace-category-edit-icon-picker');const subEditModal=document.getElementById('marketplace-subcategory-edit-modal');const subEditId=document.getElementById('marketplace-subcategory-edit-id');const subEditParent=document.getElementById('marketplace-subcategory-edit-parent');const subEditName=document.getElementById('marketplace-subcategory-edit-name');const subEditDescription=document.getElementById('marketplace-subcategory-edit-description');root.querySelectorAll('.marketplace-category-edit-open').forEach(button=>button.addEventListener('click',()=>{const isSubcategory=button.closest('tr')?.querySelector('.marketplace-category-name-cell')?.classList.contains('is-subcategory');if(isSubcategory){if(!subEditModal)return;subEditId.value=button.dataset.categoryId||'';subEditParent.value=button.dataset.parentCategoryId||'';subEditName.value=button.dataset.categoryName||'';subEditDescription.value=button.dataset.categoryDescription||'';subEditModal.hidden=false;subEditName.focus();return;}if(!editModal)return;editId.value=button.dataset.categoryId||'';editName.value=button.dataset.categoryName||'';editDescription.value=button.dataset.categoryDescription||'';window.setMarketplaceCategoryIcon?.(editIconPicker,button.dataset.categoryIcon||'tabler:category');editModal.hidden=false;editName.focus();}));document.getElementById('marketplace-category-edit-cancel')?.addEventListener('click',()=>{if(editModal)editModal.hidden=true;});document.getElementById('marketplace-subcategory-edit-cancel')?.addEventListener('click',()=>{if(subEditModal)subEditModal.hidden=true;});document.getElementById('marketplace-category-update-success-close')?.addEventListener('click',()=>{window.location.href='admin.php?section=marketplace&marketplace_tab=category';});document.getElementById('marketplace-subcategory-update-success-close')?.addEventListener('click',()=>{window.location.href='admin.php?section=marketplace&marketplace_tab=category';});
@@ -4254,5 +4254,86 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 .marketplace-products-table tr.is-selected td::before,
 .marketplace-products-table tr.is-selected td::after{
  content:none!important;display:none!important;
+}
+</style>
+
+
+<style id="marketplace-category-master-catalog-table-layout">
+/* Match the Master Catalog table's compact sizing, dark header, spacing and responsive behavior. */
+.marketplace-category-table-wrap{
+ width:100%!important;max-width:100%!important;overflow-x:hidden!important;
+ border:1px solid #4b303b!important;border-radius:9px!important;box-sizing:border-box!important;
+}
+.marketplace-category-table{
+ width:100%!important;min-width:0!important;max-width:100%!important;
+ table-layout:fixed!important;border-collapse:collapse!important;
+ color:#f2e8ec!important;font:11px Ubuntu,sans-serif!important;
+}
+.marketplace-category-table th,.marketplace-category-table td{
+ box-sizing:border-box!important;padding:7px 4px!important;
+ border-bottom:1px solid #49313a!important;text-align:left!important;
+ vertical-align:middle!important;overflow-wrap:anywhere!important;word-break:normal!important;
+ white-space:normal!important;font:11px Ubuntu,sans-serif!important;
+}
+.marketplace-category-table th{
+ background:#241820!important;color:#f1dce3!important;
+ font-size:11px!important;font-weight:800!important;line-height:1.3!important;
+}
+.marketplace-category-table th:first-child,.marketplace-category-table td:first-child{
+ width:40px!important;text-align:left!important;padding-left:8px!important;padding-right:4px!important;
+}
+.marketplace-category-table th:nth-child(2),.marketplace-category-table td:nth-child(2){width:29%!important;min-width:0!important}
+.marketplace-category-table th:nth-child(3),.marketplace-category-table td:nth-child(3){width:35%!important;min-width:0!important}
+.marketplace-category-table th:nth-child(4),.marketplace-category-table td:nth-child(4){width:19%!important}
+.marketplace-category-table th:nth-child(5),.marketplace-category-table td:nth-child(5){width:12%!important}
+.marketplace-category-table td small{
+ display:block!important;margin-top:4px!important;color:#c8b4bc!important;
+ font:11px Ubuntu,sans-serif!important;line-height:1.4!important;
+}
+.marketplace-category-table .marketplace-category-actions{white-space:nowrap!important}
+.marketplace-category-table .marketplace-category-edit-open{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ min-width:58px!important;min-height:28px!important;padding:5px 13px!important;
+ border:1px solid rgba(208,139,158,.38)!important;border-radius:4px!important;
+ background:rgba(125,45,67,.16)!important;color:#f0c4cf!important;
+ font:600 10px Ubuntu,sans-serif!important;line-height:1!important;
+ text-decoration:none!important;cursor:pointer!important;box-sizing:border-box!important;
+}
+.marketplace-category-table .marketplace-category-edit-open:hover{
+ background:rgba(154,55,81,.28)!important;border-color:rgba(226,157,175,.7)!important;
+ color:#f0c4cf!important;transform:translateY(-1px)!important;
+}
+.marketplace-category-table .marketplace-category-edit-open:focus-visible{
+ outline:2px solid #e17a8d!important;outline-offset:2px!important;
+}
+.marketplace-category-table input[type="checkbox"]{vertical-align:middle!important}
+#marketplace-category-table-body>tr.is-selected,
+#marketplace-category-table-body>tr:has(>td .marketplace-category-select:checked){
+ background:#8b1f3024!important;background-image:none!important;
+ border:0!important;outline:0!important;box-shadow:none!important;
+}
+#marketplace-category-table-body>tr.is-selected>td,
+#marketplace-category-table-body>tr:has(>td .marketplace-category-select:checked)>td{
+ background:#8b1f3024!important;background-image:none!important;
+ border:0!important;border-color:transparent!important;
+ outline:0!important;box-shadow:none!important;
+}
+#marketplace-category-table-body>tr.is-selected>td:first-child,
+#marketplace-category-table-body>tr:has(>td .marketplace-category-select:checked)>td:first-child{
+ border-left:0!important;box-shadow:none!important;
+}
+#marketplace-category-table-body>tr.is-selected>td::before,
+#marketplace-category-table-body>tr.is-selected>td::after,
+#marketplace-category-table-body>tr:has(>td .marketplace-category-select:checked)>td::before,
+#marketplace-category-table-body>tr:has(>td .marketplace-category-select:checked)>td::after{
+ content:none!important;display:none!important;
+}
+#marketplace-category-table-body .marketplace-category-select:checked{
+ outline:0!important;box-shadow:none!important;
+}
+.marketplace-category-table-wrap+.marketplace-category-pagination{margin-top:14px!important}
+@media(max-width:900px){
+ .marketplace-category-table-wrap{overflow-x:auto!important}
+ .marketplace-category-table{min-width:760px!important}
 }
 </style>
