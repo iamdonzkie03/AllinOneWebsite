@@ -1349,8 +1349,9 @@ $sellerRegisteredName=trim(implode(' ',array_filter([(string)($creatorSellerAcco
 .creator-inventory-add-overlay[hidden]{display:none!important}
 .creator-inventory-add-card{width:min(1050px,96vw)!important;max-width:1050px!important;max-height:88vh!important;overflow:auto!important;box-sizing:border-box!important;padding:22px!important}
 .creator-inventory-add-card h3{margin:0 0 14px!important;color:#fff!important;font:800 19px Ubuntu,sans-serif!important}
-.creator-inventory-product-summary{margin:0 0 16px!important;padding:10px 12px!important;border:1px solid rgba(225,185,55,.28)!important;border-radius:9px!important;background:rgba(225,185,55,.07)!important;color:#f2e8ec!important;font:12px/1.6 Ubuntu,sans-serif!important}
-.creator-inventory-product-summary strong{color:#f0c94a!important}
+.creator-inventory-product-summary{margin:0 0 16px!important;padding:10px 12px!important;border:1px solid rgba(225,185,55,.38)!important;border-radius:9px!important;background:rgba(225,185,55,.09)!important;color:#f0c94a!important;font:800 12px/1.6 Ubuntu,sans-serif!important}
+.creator-inventory-product-summary strong{color:#f0c94a!important;font-weight:800!important}
+#ci-product{color:#f0c94a!important;font-weight:800!important}
 .creator-inventory-add-form{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;margin:0!important;padding:16px!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:13px!important;background:rgba(255,255,255,.025)!important}
 .creator-inventory-add-form>label{display:flex!important;flex-direction:column!important;gap:6px!important;min-width:0!important;color:#d7cbd0!important;font:12px Ubuntu,sans-serif!important}
 .creator-inventory-add-form>label>input,.creator-inventory-add-form>label>select{width:100%!important;min-width:0!important;box-sizing:border-box!important;padding:10px 11px!important;border:1px solid #684553!important;border-radius:8px!important;background:#171317!important;color:#fff!important;font:12px Ubuntu,sans-serif!important}
