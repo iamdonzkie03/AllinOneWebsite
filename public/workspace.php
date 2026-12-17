@@ -2143,6 +2143,23 @@ body{min-height:100vh;overflow-x:hidden}
 .creator-product-variation-current-photo{display:flex;align-items:center;gap:9px;margin-top:7px;padding:7px;border:1px solid rgba(190,150,165,.28);border-radius:7px;background:rgba(35,22,29,.55)}.creator-product-variation-current-photo img{width:68px;height:68px;object-fit:cover;border-radius:5px;border:1px solid rgba(255,255,255,.18)}.creator-product-variation-current-photo span{font-size:11px;color:#d7c4cc}
 </style>
 
+<style id="creator-products-column-widths-side-by-side">
+/* Rebalance My Products columns and reserve enough room for Edit + View on one line. */
+.creator-seller-products-table th:nth-child(1),.creator-seller-products-table td:nth-child(1){width:3%!important}
+.creator-seller-products-table th:nth-child(2),.creator-seller-products-table td:nth-child(2){width:9%!important}
+.creator-seller-products-table th:nth-child(3),.creator-seller-products-table td:nth-child(3){width:8%!important}
+.creator-seller-products-table th:nth-child(4),.creator-seller-products-table td:nth-child(4){width:23%!important}
+.creator-seller-products-table th:nth-child(5),.creator-seller-products-table td:nth-child(5){width:5%!important}
+.creator-seller-products-table th:nth-child(6),.creator-seller-products-table td:nth-child(6){width:7%!important}
+.creator-seller-products-table th:nth-child(7),.creator-seller-products-table td:nth-child(7){width:16%!important}
+.creator-seller-products-table th:nth-child(8),.creator-seller-products-table td:nth-child(8){width:7%!important}
+.creator-seller-products-table th:nth-child(9),.creator-seller-products-table td:nth-child(9){width:6%!important}
+.creator-seller-products-table th:nth-child(10),.creator-seller-products-table td:nth-child(10){width:15%!important;min-width:124px!important}
+.creator-seller-products-table .creator-seller-product-actions{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:4px!important;flex-wrap:nowrap!important;white-space:nowrap!important}
+.creator-seller-products-table .creator-seller-product-actions .creator-seller-product-edit,
+.creator-seller-products-table .creator-seller-product-actions .creator-seller-product-view{flex:0 0 58px!important;width:58px!important;min-width:58px!important;margin:0!important}
+</style>
+
 <style>
 /* Dynamic Reorder Status colors in My Seller Page > Products > My Inventory > Add Inventory. */
 #ci-reorder-status.reorder-sufficient{background-color:#22c55e!important;border-color:#16a34a!important;color:#082b15!important;font-weight:700;appearance:none;-webkit-appearance:none}
