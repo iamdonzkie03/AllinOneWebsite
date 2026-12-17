@@ -2183,3 +2183,26 @@ body{min-height:100vh;overflow-x:hidden}
  outline:2px solid #e17a8d!important;outline-offset:2px!important;
 }
 </style>
+
+<style id="creator-products-match-inventory-typography">
+/* My Products table typography matches My Inventory: Ubuntu, 11px headers and records. */
+.creator-seller-products-table,
+.creator-seller-products-table thead,
+.creator-seller-products-table tbody,
+.creator-seller-products-table th,
+.creator-seller-products-table td,
+.creator-seller-products-table th *,
+.creator-seller-products-table td *,
+.creator-seller-products-table td small,
+.creator-seller-products-table td strong,
+.creator-seller-products-table td span,
+.creator-seller-products-table td a,
+.creator-seller-products-table td button{
+ font-family:Ubuntu,sans-serif!important;
+ font-size:11px!important;
+}
+.creator-seller-products-table th,
+.creator-seller-products-table td{
+ line-height:1.35!important;
+}
+</style>
