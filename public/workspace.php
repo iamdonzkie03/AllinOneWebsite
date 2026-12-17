@@ -2283,6 +2283,48 @@ body{min-height:100vh;overflow-x:hidden}
 #creator-inventory-delete-confirm-list .creator-inventory-delete-product-id{color:#f0c84b;font-weight:800}
 #creator-inventory-delete-confirm-list .creator-inventory-delete-product-name{color:#e34b62;font-weight:800}
 #marketplace-inventory-delete-confirm-modal .users-delete-modal-actions{display:flex;justify-content:center;gap:16px!important}
+
+/* My Inventory delete confirmation: requested typography, readable spacing, and separated actions. */
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-title{
+ font:700 25px/1.35 Ubuntu,sans-serif!important;
+ margin-bottom:16px!important;
+}
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-copy{
+ font:400 15px/1.7 Ubuntu,sans-serif!important;
+ line-height:1.7!important;
+ margin:0 0 16px!important;
+}
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-list,
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-list *{
+ font-family:Ubuntu,sans-serif!important;
+}
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-list .creator-inventory-delete-detail{
+ font-size:15px!important;
+ line-height:1.7!important;
+ margin:12px 0!important;
+}
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-list .creator-inventory-delete-detail span,
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-list .creator-inventory-delete-detail strong{
+ font-size:15px!important;
+ line-height:1.7!important;
+}
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-list table,
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-list th,
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-list td,
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-list .creator-inventory-delete-row-number,
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-list .creator-inventory-delete-product-id,
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-list .creator-inventory-delete-product-name{
+ font-size:14px!important;
+ line-height:1.65!important;
+}
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-list th,
+#creator-inventory-delete-confirm-modal #creator-inventory-delete-confirm-list td{
+ padding-top:10px!important;padding-bottom:10px!important;
+}
+#creator-inventory-delete-confirm-modal .creator-seller-delete-modal-actions{
+ gap:18px!important;
+ margin-top:24px!important;
+}
 </style>
 
 <script id="creator-inventory-delete-confirm-workflow">
