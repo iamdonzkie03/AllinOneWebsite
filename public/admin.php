@@ -6980,3 +6980,33 @@ body input[type="checkbox"]:not(.forum-status-toggle input):focus-visible{outlin
  border-bottom:0!important;
 }
 </style>
+
+
+<style id="admin-user-accounts-my-inventory-table-design">
+/* Registered User Accounts: use the compact My Inventory table layout. */
+#bulk-users .table-wrap{width:100%;max-width:100%;overflow-x:hidden;border:1px solid #4b303b;border-radius:9px}
+#bulk-users .users-table{
+ width:100%!important;min-width:0!important;max-width:100%;table-layout:fixed!important;
+ border-collapse:collapse!important;color:#f2e8ec;font:11px Ubuntu,sans-serif!important
+}
+#bulk-users .users-table th,#bulk-users .users-table td{
+ box-sizing:border-box;padding:7px 4px!important;border-bottom:1px solid #49313a!important;
+ text-align:left;vertical-align:top!important;overflow-wrap:anywhere;word-break:normal;
+ font:11px Ubuntu,sans-serif!important;line-height:1.35
+}
+#bulk-users .users-table th{background:#241820!important;color:#f1dce3!important;font-weight:700;text-transform:none;letter-spacing:normal}
+#bulk-users .users-table td small,#bulk-users .users-table td strong{font-size:11px!important;line-height:1.35}
+#bulk-users .users-table th:first-child,#bulk-users .users-table td:first-child{width:5%!important;text-align:center}
+#bulk-users .users-table th:nth-child(2){width:18%}
+#bulk-users .users-table th:nth-child(3){width:16%}
+#bulk-users .users-table th:nth-child(4){width:19%}
+#bulk-users .users-table th:nth-child(5){width:14%}
+#bulk-users .users-table th:nth-child(6){width:14%}
+#bulk-users .users-table th:nth-child(7){width:14%}
+#bulk-users .users-table .user-subdetails{font:11px/1.35 Ubuntu,sans-serif!important;margin-top:4px}
+#bulk-users .users-table tr.is-selected{background:#8b1f3024!important}
+#bulk-users .users-table tr.is-selected>td{background:transparent!important}
+@media(max-width:760px){
+ #bulk-users .users-table th,#bulk-users .users-table td{padding:6px 3px!important}
+}
+</style>
