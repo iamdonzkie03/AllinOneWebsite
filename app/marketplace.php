@@ -4019,6 +4019,6 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 #marketplace-inventory-tbody > tr > td.marketplace-inventory-product > *,
 #marketplace-inventory-tbody > tr > td.marketplace-inventory-product-search-clone > *{
  position:relative!important;
- left:-76px!important;
+ left:-65px!important;
 }
 </style>
