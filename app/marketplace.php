@@ -3795,3 +3795,22 @@ document.getElementById('marketplace-product-created-close')?.addEventListener('
 #marketplace-sellers-select-all:indeterminate,#marketplace-category-select-all:indeterminate,#marketplace-products-select-all:indeterminate,#marketplace-inventory-select-all:indeterminate{background:#a72d48!important}
 .marketplace-table input[type="checkbox"]:focus-visible,.marketplace-inventory-table input[type="checkbox"]:focus-visible{outline:2px solid #ed8498!important;outline-offset:2px!important}
 </style>
+
+
+<style id="marketplace-my-inventory-selected-row-highlight">
+/* Match My Inventory selection feedback: selected records receive a maroon row highlight. */
+.marketplace-table tbody tr:has(input[type="checkbox"]:checked) > td,
+.marketplace-inventory-table tbody tr:has(input[type="checkbox"]:checked) > td{
+ background:linear-gradient(90deg,rgba(151,35,61,.28),rgba(151,35,61,.16))!important;
+ border-top:1px solid rgba(237,132,152,.38)!important;
+ border-bottom:1px solid rgba(237,132,152,.38)!important;
+}
+.marketplace-table tbody tr:has(input[type="checkbox"]:checked) > td:first-child,
+.marketplace-inventory-table tbody tr:has(input[type="checkbox"]:checked) > td:first-child{
+ box-shadow:inset 3px 0 0 #c43d57!important;
+}
+.marketplace-table tbody tr:has(input[type="checkbox"]:checked):hover > td,
+.marketplace-inventory-table tbody tr:has(input[type="checkbox"]:checked):hover > td{
+ background:linear-gradient(90deg,rgba(177,43,72,.36),rgba(177,43,72,.22))!important;
+}
+</style>
